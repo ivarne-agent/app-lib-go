@@ -64,7 +64,7 @@ task.Validate(func(ctx context.Context, data app.DataAccessor) ([]validation.Iss
 | Can reach other data | No | Yes: other form data, attachments, add and remove data elements |
 | .NET counterpart | `IFormDataValidator`; the old `IDataProcessor` | `IDataWriteProcessor`, `ITaskValidator`, `IValidator` |
 
-A data type belongs to a task through `taskId` in the application metadata, so a data type hook needs no task
+A data type belongs to tasks through `taskIds` in the application metadata, so a data type hook needs no task
 argument. Order within a request: data type hooks first, in registration order, then the task hooks of the current
 task, in registration order. A task hook therefore sees what the data type hooks wrote.
 
