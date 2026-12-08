@@ -13,6 +13,10 @@ import (
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
 	"altinn.studio/app-lib-go/internal/config"
+	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
+	"altinn.studio/app-lib-go/internal/platform/profile"
+	"altinn.studio/app-lib-go/internal/platform/register"
+	"altinn.studio/app-lib-go/internal/platform/storage"
 )
 
 // Deps is everything the handlers need. Frontend and Refresher are optional.
@@ -26,6 +30,15 @@ type Deps struct {
 	Frontend fs.FS
 	// Refresher exchanges tokens for keepAlive; defaults to platform Authentication.
 	Refresher TokenRefresher
+
+	// Platform clients. Every call acts with the token of the current request; the runtime never calls the PDP
+	// (design/authorization.md). Nil clients make the routes that need them answer 501.
+	Storage  storage.API
+	Register register.Client
+	Profile  profile.Client
+	Parties  accessmanagement.Client
+	// Hooks runs the app's registered data processors and validators. Nil means the app registered none.
+	Hooks DataHooks
 }
 
 // Server holds the dependencies; it has no state of its own besides the CSRF key.
@@ -37,6 +50,12 @@ type Server struct {
 	refresher TokenRefresher
 	csrf      *csrf
 	index     *template.Template
+
+	storage  storage.API
+	register register.Client
+	profile  profile.Client
+	parties  accessmanagement.Client
+	hooks    DataHooks
 }
 
 // New returns the handler for the whole app, including /health.
@@ -49,7 +68,11 @@ func New(d Deps) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parsing index template: %w", err)
 	}
-	s := &Server{cfg: d.Config, files: d.Files, log: d.Log, frontend: d.Frontend, refresher: d.Refresher, csrf: c, index: idx}
+	s := &Server{cfg: d.Config, files: d.Files, log: d.Log, frontend: d.Frontend, refresher: d.Refresher, csrf: c, index: idx,
+		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks}
+	if s.hooks == nil {
+		s.hooks = noHooks{}
+	}
 	if s.refresher == nil {
 		s.refresher = newHTTPRefresher(d.Config.Platform.Authentication)
 	}
