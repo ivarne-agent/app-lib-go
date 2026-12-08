@@ -100,26 +100,44 @@ This excludes changes to Designer, the operator, charts and Studio UI. For compa
 instantiate → fill → validate → submit → PDF → end is roughly 45,000–50,000 lines of C#, about half of Core and Api.
 Signing, payment, eFormidling, FIKS, correspondence and notifications (about 24,000 lines) are outside the target.
 
+## Answered questions
+
+Answers from the decision maker, 2026-12-08.
+
+| Question | Answer |
+| --- | --- |
+| What is the motivation, and who writes Go apps? | This is a research project. The APIs should still be good enough for eventual public use outside Digdir |
+| Is a permanent second implementation acceptable? | Yes. If the project succeeds, the Go runtime is a permanent second implementation, kept in sync with .NET by AI agents |
+| What do eFormidling and FIKS get when form data is JSON? | Out of scope for now. eFormidling is not looked at yet. Nothing in the runtime itself needs XML |
+| Must Designer's editors work with Go apps? | No. Designer is not touched, and can be made to support pure Go apps later |
+| Should the Go runtime copy the authorization gaps found in the .NET API? | No. Every endpoint starts with a Storage read with the user's token ([`design/authorization.md`](design/authorization.md)) |
+
+What follows from the answers:
+
+- The public packages (`app`, `formdata`, `validation`, `instance`) are designed as if they were public: small,
+  documented, with examples. They may still change while this is research.
+- Keeping two implementations in sync by agents needs something to sync against. The shared expression tests, the
+  recorded .NET traffic in [`docs/m1-reference/`](docs/m1-reference/) and the smoke scripts are the start of that
+  conformance suite; each milestone should add to it.
+- The Go ADR in `Altinn/altinn-studio` (`docs/adr/2025-10-17-using-go.md`, Proposed) names app backend libraries as
+  a .NET case. It needs a new ADR if this leaves research.
+
 ## Open questions
 
-1. What is the motivation, and who writes Go apps: service owners (which needs a public SDK and docs) or only Digdir?
-2. Is a permanent second implementation of expressions, validation and process planning acceptable? The Go ADR
-   (`docs/adr/2025-10-17-using-go.md`, Proposed) names app backend libraries as a .NET case, so a new ADR is needed.
-3. Will the workflow engine and Storage teams accept a second consumer of the callback and mutation contracts, with
+1. Will the workflow engine and Storage teams accept a second consumer of the callback and mutation contracts, with
    shared contract tests, while v9 is in preview? Does the Go runtime wait for the engine to reach general production?
-4. Are Go apps always new services, or must they take over .NET apps with stored XML instances and in-flight
+   This decides when M3 can start.
+2. Are Go apps always new services, or must they take over .NET apps with stored XML instances and in-flight
    workflows?
-5. What do service owner systems, eFormidling and FIKS get when form data is JSON? Is a one-way XML export wanted?
-6. Do Go apps target only runtime version 9 behind the platform proxy? Is a Go app a `CustomApp` or a new kind in the
+3. What do service owner systems that fetch form data from Storage get when it is JSON? Is a one-way XML export
+   wanted later?
+4. Do Go apps target only runtime version 9 behind the platform proxy? Is a Go app a `CustomApp` or a new kind in the
    app contract?
-7. Must Designer's editors work with Go apps in the first phase, or are they developed outside Designer?
-8. How is a frontend build pinned to a Go runtime version?
-9. Where does the module live, under which import path and tag scheme? `altinn.studio/...` paths do not resolve
-   outside the monorepo.
-10. Which features are out for Go, and who owns that list and the conformance suite? The usage evidence here rests on
-    two apps and the docs, so a survey of real app repositories may be needed.
-11. Should the Go runtime close the authorization gaps found in the .NET API (payment, signing and lookup endpoints
-    without `[Authorize]`, read from code and not tested) or copy them?
+5. How is a frontend build pinned to a Go runtime version?
+6. Where does the module live, under which import path and tag scheme? `altinn.studio/...` paths do not resolve
+   outside the monorepo, which matters once the APIs are meant for public use.
+7. Which features are out for Go, and who owns that list and the conformance suite? The usage evidence here rests on
+   two apps and the docs, so a survey of real app repositories may be needed.
 
 ## M0 spike
 
