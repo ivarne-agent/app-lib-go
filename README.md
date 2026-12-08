@@ -15,6 +15,12 @@ Set by the decision maker during the research:
 - XML can be dropped, both on the APIs and as the storage format for form data. JSON only.
 - Typed data model objects are nice to have, not required. A dynamic model is acceptable.
 
+## Decisions
+
+| Date | Decision | Design |
+| --- | --- | --- |
+| 2026-12-08 | Form data is a dynamic document addressed by path strings, as `IFormDataWrapper` in .NET. Both the dotted path and JSON Pointer are accepted | [`design/form-data-document.md`](design/form-data-document.md) |
+
 ## Reports
 
 | Report | Question |
