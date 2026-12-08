@@ -1,0 +1,212 @@
+{
+  "applicationMetadata": {
+    "id": "ttd/dotnet-form-app",
+    "features": {},
+    "onEntry": {
+      "show": "new-instance"
+    },
+    "altinnNugetVersion": "9.0.0.0",
+    "externalApiIds": [],
+    "org": "ttd",
+    "title": {
+      "nb": "Go skjemaapp",
+      "en": "Go form app"
+    },
+    "dataTypes": [
+      {
+        "id": "skjema",
+        "allowedContentTypes": [
+          "application/json"
+        ],
+        "appLogic": {
+          "autoCreate": true,
+          "classRef": "Altinn.App.Models.skjema.skjema",
+          "allowAnonymousOnStateless": false,
+          "autoDeleteOnProcessEnd": false,
+          "disallowUserCreate": false,
+          "disallowUserDelete": false
+        },
+        "taskIds": [
+          "Task_1"
+        ],
+        "maxCount": 1,
+        "minCount": 1,
+        "enableFileScan": false,
+        "validationErrorOnPendingFileScan": false,
+        "enabledFileAnalysers": [],
+        "enabledFileValidators": []
+      }
+    ],
+    "partyTypesAllowed": {
+      "bankruptcyEstate": false,
+      "organisation": true,
+      "person": true,
+      "subUnit": false
+    },
+    "autoDeleteOnProcessEnd": false,
+    "disallowUserInstantiation": false,
+    "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/application/application-metadata.schema.v1.json"
+  },
+  "footer": {
+    "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/layout/footer.schema.v1.json",
+    "footer": [
+      {
+        "type": "Link",
+        "icon": "information",
+        "title": "general.accessibility",
+        "target": "general.accessibility_url"
+      }
+    ]
+  },
+  "ui": {
+    "folders": {
+      "Task_1": {
+        "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/layout/layoutSettings.schema.v1.json",
+        "defaultDataType": "skjema",
+        "pages": {
+          "order": [
+            "Side1"
+          ]
+        }
+      }
+    },
+    "settings": {
+      "hideCloseButton": false,
+      "showLanguageSelector": false,
+      "showExpandWidthButton": false,
+      "expandedWidth": false,
+      "showProgress": false,
+      "hideOptionalIndicator": false,
+      "autoSaveBehavior": "onChangeFormData"
+    }
+  },
+  "frontendSettings": {},
+  "availableLanguages": [
+    {
+      "language": "en"
+    },
+    {
+      "language": "nb"
+    }
+  ],
+  "userProfile": {
+    "userId": 30001,
+    "userUuid": "00000000-0000-0000-0000-000000530001",
+    "userName": "GunnarSkjema",
+    "externalIdentity": "",
+    "isReserved": false,
+    "phoneNumber": "+4799530001",
+    "email": "gunnar.skjema@example.com",
+    "partyId": 530001,
+    "party": {
+      "partyId": 530001,
+      "partyUuid": "00000000-0000-0000-0000-000000530001",
+      "partyTypeName": 1,
+      "ssn": "01019050188",
+      "name": "Gunnar Skjema",
+      "isDeleted": false,
+      "onlyHierarchyElementWithNoAccess": false,
+      "person": {
+        "ssn": "01019050188",
+        "name": "Gunnar Skjema",
+        "firstName": "Gunnar",
+        "lastName": "Skjema",
+        "mobileNumber": "+4799530001"
+      }
+    },
+    "userType": 1,
+    "profileSettingPreference": {
+      "language": "nb",
+      "preSelectedPartyId": 0,
+      "doNotPromptForParty": false
+    }
+  },
+  "selectedParty": {
+    "partyId": 530001,
+    "partyUuid": "00000000-0000-0000-0000-000000530001",
+    "partyTypeName": 1,
+    "ssn": "01019050188",
+    "name": "Gunnar Skjema",
+    "isDeleted": false,
+    "onlyHierarchyElementWithNoAccess": false,
+    "person": {
+      "ssn": "01019050188",
+      "name": "Gunnar Skjema",
+      "firstName": "Gunnar",
+      "lastName": "Skjema",
+      "mobileNumber": "+4799530001"
+    }
+  },
+  "textResources": {
+    "id": "ttd-dotnet-form-app-nb",
+    "org": "ttd",
+    "language": "nb",
+    "resources": [
+      {
+        "id": "appName",
+        "value": "Go skjemaapp"
+      },
+      {
+        "id": "page.title",
+        "value": "Registrering"
+      },
+      {
+        "id": "navn.title",
+        "value": "Fornavn"
+      },
+      {
+        "id": "etternavn.title",
+        "value": "Etternavn"
+      },
+      {
+        "id": "alder.title",
+        "value": "Alder"
+      },
+      {
+        "id": "status.title",
+        "value": "Har du kommentar?"
+      },
+      {
+        "id": "kommentar.title",
+        "value": "Kommentar"
+      },
+      {
+        "id": "kommentar.description",
+        "value": "Vises bare når du svarer ja"
+      },
+      {
+        "id": "varer.title",
+        "value": "Varer"
+      },
+      {
+        "id": "varer.add",
+        "value": "Legg til vare"
+      },
+      {
+        "id": "vare.navn",
+        "value": "Varenavn"
+      },
+      {
+        "id": "vare.antall",
+        "value": "Antall"
+      },
+      {
+        "id": "submit",
+        "value": "Send inn"
+      }
+    ]
+  },
+  "orgName": {
+    "nb": "Testdepartementet",
+    "nn": "Testdepartementet",
+    "en": "Test Ministry"
+  },
+  "orgLogoUrl": "https://altinncdn.no/orgs/ttd/ttd.png",
+  "platformFrontendSettings": {
+    "postalCodesUrl": "https://altinncdn.no/postcodes/registry.json",
+    "altinnLogoUrl": "https://altinncdn.no/img/Altinn-logo-blue.svg",
+    "helpCircleIllustrationUrl": "https://altinncdn.no/img/illustration-help-circle.svg",
+    "logoutUrl": "http://local.altinn.cloud:8000/authentication/api/v1/logout",
+    "arbeidsflateInboxUrl": "http://af.local.altinn.cloud:8000/"
+  }
+}

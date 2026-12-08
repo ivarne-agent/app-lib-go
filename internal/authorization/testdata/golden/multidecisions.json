@@ -1,0 +1,217 @@
+[
+  {
+    "name": "multi/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "requested": [
+      "read",
+      "write",
+      "sign",
+      "reject"
+    ],
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "category": [
+            {
+              "categoryId": "urn:oasis:names:tc:xacml:3.0:attribute-category:action",
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "read",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#string",
+                  "includeInResult": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "decision": "Deny",
+          "category": [
+            {
+              "categoryId": "urn:oasis:names:tc:xacml:3.0:attribute-category:action",
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "write",
+                  "includeInResult": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ],
+          "category": [
+            {
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "sign"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "decision": "Permit",
+          "category": [
+            {
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "unrequested"
+                },
+                {
+                  "attributeId": "urn:altinn:instance-id",
+                  "value": "1/2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "result": {
+      "read": true,
+      "write": false,
+      "sign": false,
+      "reject": false,
+      "unrequested": true
+    }
+  },
+  {
+    "name": "multi/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "requested": [
+      "read",
+      "write",
+      "sign",
+      "reject"
+    ],
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "category": [
+            {
+              "categoryId": "urn:oasis:names:tc:xacml:3.0:attribute-category:action",
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "read",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#string",
+                  "includeInResult": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "decision": "Deny",
+          "category": [
+            {
+              "categoryId": "urn:oasis:names:tc:xacml:3.0:attribute-category:action",
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "write",
+                  "includeInResult": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ],
+          "category": [
+            {
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "sign"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "decision": "Permit",
+          "category": [
+            {
+              "attribute": [
+                {
+                  "attributeId": "urn:oasis:names:tc:xacml:1.0:action:action-id",
+                  "value": "unrequested"
+                },
+                {
+                  "attributeId": "urn:altinn:instance-id",
+                  "value": "1/2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "result": {
+      "read": true,
+      "write": false,
+      "sign": false,
+      "reject": false,
+      "unrequested": true
+    }
+  }
+]

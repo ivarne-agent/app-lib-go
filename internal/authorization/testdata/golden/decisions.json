@@ -1,0 +1,3437 @@
+[
+  {
+    "name": "permit-no-obligation/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:ok"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-no-obligation/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:ok"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-no-obligation/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:ok"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-no-obligation/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:ok"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-no-obligation/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:ok"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-no-obligation/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:ok"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-no-obligation/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:ok"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-empty-obligations/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": []
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-empty-obligations/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": []
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-empty-obligations/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": []
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-empty-obligations/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": []
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-empty-obligations/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": []
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-empty-obligations/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": []
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "permit-empty-obligations/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": []
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "not-applicable/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "NotApplicable"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "not-applicable/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "NotApplicable"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "not-applicable/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "NotApplicable"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "not-applicable/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "NotApplicable"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "not-applicable/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "NotApplicable"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "not-applicable/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "NotApplicable"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "not-applicable/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "NotApplicable"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "indeterminate/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Indeterminate",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:syntax-error"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "indeterminate/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Indeterminate",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:syntax-error"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "indeterminate/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Indeterminate",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:syntax-error"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "indeterminate/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Indeterminate",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:syntax-error"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "indeterminate/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Indeterminate",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:syntax-error"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "indeterminate/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Indeterminate",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:syntax-error"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "indeterminate/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Indeterminate",
+          "status": {
+            "statusCode": {
+              "value": "urn:oasis:names:tc:xacml:1.0:status:syntax-error"
+            }
+          }
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "lowercase-permit/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "lowercase-permit/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "lowercase-permit/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "lowercase-permit/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "lowercase-permit/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "lowercase-permit/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "lowercase-permit/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "two-results/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit"
+        },
+        {
+          "decision": "Permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "two-results/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit"
+        },
+        {
+          "decision": "Permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "two-results/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit"
+        },
+        {
+          "decision": "Permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "two-results/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit"
+        },
+        {
+          "decision": "Permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "two-results/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit"
+        },
+        {
+          "decision": "Permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "two-results/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit"
+        },
+        {
+          "decision": "Permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "two-results/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit"
+        },
+        {
+          "decision": "Permit"
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "no-results/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": []
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "no-results/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": []
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "no-results/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": []
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "no-results/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": []
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "no-results/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": []
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "no-results/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": []
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "no-results/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": []
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "urn:altinn:obligation:authenticationLevel1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "urn:altinn:obligation:authenticationLevel1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "urn:altinn:obligation:authenticationLevel1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "urn:altinn:obligation:authenticationLevel1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "urn:altinn:obligation:authenticationLevel1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "urn:altinn:obligation:authenticationLevel1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "urn:altinn:obligation:authenticationLevel1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel",
+                  "dataType": "http://www.w3.org/2001/XMLSchema#integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-2/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            },
+            {
+              "id": "o2",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel-org",
+                  "value": "2",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-2/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            },
+            {
+              "id": "o2",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel-org",
+                  "value": "2",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-and-org-2/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            },
+            {
+              "id": "o2",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel-org",
+                  "value": "2",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-2/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            },
+            {
+              "id": "o2",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel-org",
+                  "value": "2",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-and-org-2/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            },
+            {
+              "id": "o2",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel-org",
+                  "value": "2",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-2/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            },
+            {
+              "id": "o2",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel-org",
+                  "value": "2",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-and-org-2/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            },
+            {
+              "id": "o2",
+              "attributeAssignment": [
+                {
+                  "attributeId": "urn:altinn:minimum-authenticationlevel-org",
+                  "value": "2",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-4/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-4/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-and-org-4/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-4/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-and-org-4/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-and-org-4/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-and-org-4/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-org"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-4-and-systemuser-3/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "4"
+  },
+  {
+    "name": "min-level-4-and-systemuser-3/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "4"
+  },
+  {
+    "name": "min-level-4-and-systemuser-3/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "4"
+  },
+  {
+    "name": "min-level-4-and-systemuser-3/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-4-and-systemuser-3/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-4-and-systemuser-3/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "4"
+  },
+  {
+    "name": "min-level-4-and-systemuser-3/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "4"
+  },
+  {
+    "name": "min-level-3-systemuser-only-obligation-4/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-systemuser-only-obligation-4/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-systemuser-only-obligation-4/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-systemuser-only-obligation-4/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-systemuser-only-obligation-4/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "min-level-3-systemuser-only-obligation-4/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": "3"
+  },
+  {
+    "name": "min-level-3-systemuser-only-obligation-4/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "3",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                },
+                {
+                  "attributeId": "y",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel-systemuser"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "obligation-other-category-only/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "9",
+                  "category": "urn:altinn:something-else"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "obligation-other-category-only/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "9",
+                  "category": "urn:altinn:something-else"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "obligation-other-category-only/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "9",
+                  "category": "urn:altinn:something-else"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "obligation-other-category-only/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "9",
+                  "category": "urn:altinn:something-else"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "obligation-other-category-only/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "9",
+                  "category": "urn:altinn:something-else"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "obligation-other-category-only/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "9",
+                  "category": "urn:altinn:something-else"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "obligation-other-category-only/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Permit",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "9",
+                  "category": "urn:altinn:something-else"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "true",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny-with-level-obligation/idporten-user-level3",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-1",
+      "urn:altinn:userid": "1337",
+      "urn:altinn:username": "ola",
+      "urn:altinn:partyid": 501337,
+      "urn:altinn:authenticatemethod": "BankID",
+      "urn:altinn:authlevel": 3,
+      "acr": "Level3",
+      "amr": [
+        "BankID"
+      ],
+      "scope": "altinn:instances.read altinn:instances.write",
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny-with-level-obligation/self-identified-user",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-2",
+      "urn:altinn:userid": "2001",
+      "urn:altinn:username": "selfie",
+      "urn:altinn:partyid": 502001,
+      "urn:altinn:authenticatemethod": "IdportenSelfIdentified",
+      "urn:altinn:authlevel": 0,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny-with-level-obligation/service-owner",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-4",
+      "scope": "altinn:serviceowner/instances.read altinn:serviceowner/instances.write",
+      "urn:altinn:org": "ttd",
+      "urn:altinn:orgNumber": "991825827",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:991825827"
+      },
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny-with-level-obligation/system-user-array",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-8",
+      "scope": "altinn:instances.read",
+      "authorization_details": [
+        {
+          "type": "urn:altinn:systemuser",
+          "systemuser_id": [
+            "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+          ],
+          "systemuser_org": {
+            "authority": "iso6523-actorid-upis",
+            "ID": "0192:974760673"
+          },
+          "system_id": "991825827_sys"
+        }
+      ],
+      "consumer": {
+        "authority": "iso6523-actorid-upis",
+        "ID": "0192:974760673"
+      },
+      "urn:altinn:authenticatemethod": "maskinporten"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny-with-level-obligation/system-user-object",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "scope": "altinn:instances.read",
+      "authorization_details": {
+        "type": "urn:altinn:systemuser",
+        "systemuser_id": [
+          "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+        ],
+        "system_id": "sys"
+      },
+      "urn:altinn:authlevel": 3,
+      "urn:altinn:userid": "99"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny-with-level-obligation/no-issuer",
+    "claims": {
+      "urn:altinn:userid": "7",
+      "urn:altinn:partyid": "70",
+      "urn:altinn:authlevel": "2"
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  },
+  {
+    "name": "deny-with-level-obligation/organisation-orgnumber",
+    "claims": {
+      "iss": "https://platform.altinn.no/authentication/api/v1/openid/",
+      "jti": "j-5",
+      "scope": "altinn:instances.read",
+      "urn:altinn:orgNumber": "974760673",
+      "urn:altinn:authenticatemethod": "maskinporten",
+      "urn:altinn:authlevel": 3,
+      "exp": 1999999999
+    },
+    "response": {
+      "response": [
+        {
+          "decision": "Deny",
+          "obligations": [
+            {
+              "id": "o1",
+              "attributeAssignment": [
+                {
+                  "attributeId": "x",
+                  "value": "4",
+                  "category": "urn:altinn:minimum-authenticationlevel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "authorized": "false",
+    "requiredAuthenticationLevel": null
+  }
+]

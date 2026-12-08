@@ -1,0 +1,49 @@
+{
+ "userId": 30001,
+ "userUuid": "00000000-0000-0000-0000-000000530001",
+ "userName": "GunnarSkjema",
+ "externalIdentity": "",
+ "isReserved": false,
+ "phoneNumber": "+4799530001",
+ "email": "gunnar.skjema@example.com",
+ "partyId": 530001,
+ "party": {
+  "partyId": 530001,
+  "partyUuid": "00000000-0000-0000-0000-000000530001",
+  "partyTypeName": 1,
+  "orgNumber": null,
+  "ssn": "01019050188",
+  "unitType": null,
+  "name": "Gunnar Skjema",
+  "isDeleted": false,
+  "onlyHierarchyElementWithNoAccess": false,
+  "person": {
+   "ssn": "01019050188",
+   "name": "Gunnar Skjema",
+   "firstName": "Gunnar",
+   "middleName": null,
+   "lastName": "Skjema",
+   "telephoneNumber": null,
+   "mobileNumber": "+4799530001",
+   "mailingAddress": null,
+   "mailingPostalCode": null,
+   "mailingPostalCity": null,
+   "addressMunicipalNumber": null,
+   "addressMunicipalName": null,
+   "addressStreetName": null,
+   "addressHouseNumber": null,
+   "addressHouseLetter": null,
+   "addressPostalCode": null,
+   "addressCity": null,
+   "dateOfDeath": null
+  },
+  "organization": null,
+  "childParties": null
+ },
+ "userType": 1,
+ "profileSettingPreference": {
+  "language": "nb",
+  "preSelectedPartyId": 0,
+  "doNotPromptForParty": false
+ }
+}

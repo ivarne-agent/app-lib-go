@@ -1,0 +1,95 @@
+{
+  "databaseId": "01a25622-6c4e-7738-b09f-f1f478e67aa6",
+  "collectionKey": "5ace6c3b-e76c-4ccf-a6da-de1e9957fddb",
+  "operationId": "Process next: StartEvent_1 -> Task_1",
+  "idempotencyKey": "process-next-operation-5ace6c3be76c4ccfa6dade1e9957fddb-1",
+  "namespace": "ttd/dotnet-form-app",
+  "createdAt": "2026-12-08T14:50:26.253217+00:00",
+  "updatedAt": "2026-12-08T14:50:26.439967+00:00",
+  "executionStartedAt": "2026-12-08T14:50:26.265776+00:00",
+  "labels": {
+    "processNextTargetTask": "Task_1",
+    "processNextInstanceGuid": "5ace6c3be76c4ccfa6dade1e9957fddb"
+  },
+  "overallStatus": "Completed",
+  "initialState": "{\"payload\":\"{\\u0022instance\\u0022:{\\u0022Id\\u0022:\\u0022530001/5ace6c3b-e76c-4ccf-a6da-de1e9957fddb\\u0022,\\u0022InstanceOwner\\u0022:{\\u0022PartyId\\u0022:\\u0022530001\\u0022,\\u0022PersonNumber\\u0022:\\u002201019050188\\u0022,\\u0022OrganisationNumber\\u0022:null,\\u0022Username\\u0022:null,\\u0022ExternalIde...<truncated, 1979 chars: signed callback state, JSON {payload, signature, secretId}>",
+  "role": "Primary",
+  "steps": [
+    {
+      "databaseId": "01a25622-6c4e-793d-bdf9-b71344e419a1",
+      "operationId": "AcquireProcessingStatus",
+      "processingOrder": 0,
+      "updatedAt": "2026-12-08T14:50:26.359759+00:00",
+      "executionStartedAt": "2026-12-08T14:50:26.265821+00:00",
+      "command": {
+        "type": "app"
+      },
+      "status": "Completed",
+      "retryCount": 0,
+      "deferCount": 0,
+      "stateOut": "{\"payload\":\"{\\u0022instance\\u0022:{\\u0022Id\\u0022:\\u0022530001/5ace6c3b-e76c-4ccf-a6da-de1e9957fddb\\u0022,\\u0022InstanceOwner\\u0022:{\\u0022PartyId\\u0022:\\u0022530001\\u0022,\\u0022PersonNumber\\u0022:\\u002201019050188\\u0022,\\u0022OrganisationNumber\\u0022:null,\\u0022Username\\u0022:null,\\u0022ExternalIde...<truncated, 2023 chars: signed callback state, JSON {payload, signature, secretId}>"
+    },
+    {
+      "databaseId": "01a25622-6c4e-7e36-99d0-258cae7c3c27",
+      "operationId": "CommitProcessState",
+      "processingOrder": 1,
+      "updatedAt": "2026-12-08T14:50:26.386913+00:00",
+      "executionStartedAt": "2026-12-08T14:50:26.361245+00:00",
+      "command": {
+        "type": "app"
+      },
+      "status": "Completed",
+      "retryCount": 0,
+      "deferCount": 0,
+      "stateOut": "{\"payload\":\"{\\u0022instance\\u0022:{\\u0022Id\\u0022:\\u0022530001/5ace6c3b-e76c-4ccf-a6da-de1e9957fddb\\u0022,\\u0022InstanceOwner\\u0022:{\\u0022PartyId\\u0022:\\u0022530001\\u0022,\\u0022PersonNumber\\u0022:\\u002201019050188\\u0022,\\u0022OrganisationNumber\\u0022:null,\\u0022Username\\u0022:null,\\u0022ExternalIde...<truncated, 2023 chars: signed callback state, JSON {payload, signature, secretId}>"
+    },
+    {
+      "databaseId": "01a25622-6c4e-762c-99f9-ae04c7be7fc0",
+      "operationId": "CleanupGeneratedFromTask",
+      "processingOrder": 2,
+      "updatedAt": "2026-12-08T14:50:26.392931+00:00",
+      "executionStartedAt": "2026-12-08T14:50:26.388699+00:00",
+      "labels": {
+        "processNextElement": "Task_1"
+      },
+      "command": {
+        "type": "app"
+      },
+      "status": "Completed",
+      "retryCount": 0,
+      "deferCount": 0,
+      "stateOut": "{\"payload\":\"{\\u0022instance\\u0022:{\\u0022Id\\u0022:\\u0022530001/5ace6c3b-e76c-4ccf-a6da-de1e9957fddb\\u0022,\\u0022InstanceOwner\\u0022:{\\u0022PartyId\\u0022:\\u0022530001\\u0022,\\u0022PersonNumber\\u0022:\\u002201019050188\\u0022,\\u0022OrganisationNumber\\u0022:null,\\u0022Username\\u0022:null,\\u0022ExternalIde...<truncated, 2023 chars: signed callback state, JSON {payload, signature, secretId}>"
+    },
+    {
+      "databaseId": "01a25622-6c4e-7db0-8e54-fc3f3daf57a0",
+      "operationId": "CommonTaskInitialization",
+      "processingOrder": 3,
+      "updatedAt": "2026-12-08T14:50:26.423289+00:00",
+      "executionStartedAt": "2026-12-08T14:50:26.393947+00:00",
+      "labels": {
+        "processNextElement": "Task_1"
+      },
+      "command": {
+        "type": "app"
+      },
+      "status": "Completed",
+      "retryCount": 0,
+      "deferCount": 0,
+      "stateOut": "{\"payload\":\"{\\u0022instance\\u0022:{\\u0022Id\\u0022:\\u0022530001/5ace6c3b-e76c-4ccf-a6da-de1e9957fddb\\u0022,\\u0022InstanceOwner\\u0022:{\\u0022PartyId\\u0022:\\u0022530001\\u0022,\\u0022PersonNumber\\u0022:\\u002201019050188\\u0022,\\u0022OrganisationNumber\\u0022:null,\\u0022Username\\u0022:null,\\u0022ExternalIde...<truncated, 3507 chars: signed callback state, JSON {payload, signature, secretId}>"
+    },
+    {
+      "databaseId": "01a25622-6c4e-70da-85e7-4b5c80068091",
+      "operationId": "ReleaseProcessingStatus",
+      "processingOrder": 4,
+      "updatedAt": "2026-12-08T14:50:26.438655+00:00",
+      "executionStartedAt": "2026-12-08T14:50:26.424679+00:00",
+      "command": {
+        "type": "app"
+      },
+      "status": "Completed",
+      "retryCount": 0,
+      "deferCount": 0,
+      "stateOut": "{\"payload\":\"{\\u0022instance\\u0022:{\\u0022Id\\u0022:\\u0022530001/5ace6c3b-e76c-4ccf-a6da-de1e9957fddb\\u0022,\\u0022InstanceOwner\\u0022:{\\u0022PartyId\\u0022:\\u0022530001\\u0022,\\u0022PersonNumber\\u0022:\\u002201019050188\\u0022,\\u0022OrganisationNumber\\u0022:null,\\u0022Username\\u0022:null,\\u0022ExternalIde...<truncated, 3506 chars: signed callback state, JSON {payload, signature, secretId}>"
+    }
+  ]
+}

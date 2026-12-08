@@ -1,0 +1,22 @@
+{
+ "data": [
+  {"partyUuid": "00000000-0000-0000-0000-000000000001", "partyId": 1, "name": "Ola", "organizationNumber": null, "personId": "01019050188", "type": "Person", "unitType": null,
+   "isDeleted": false, "onlyHierarchyElementWithNoAccess": false, "authorizedAccessPackages": [], "authorizedResources": [], "authorizedRoles": ["priv"], "authorizedInstances": [], "subunits": []},
+  {"partyUuid": "00000000-0000-0000-0000-000000000002", "partyId": 2, "name": "Hovedenhet AS", "organizationNumber": "910000001", "personId": null, "type": "Organization", "unitType": "AS",
+   "isDeleted": false, "onlyHierarchyElementWithNoAccess": false, "authorizedAccessPackages": ["pkg"], "authorizedResources": [], "authorizedRoles": [], "authorizedInstances": [],
+   "subunits": [
+     {"partyUuid": null, "partyId": 3, "name": "Underenhet", "organizationNumber": "910000002", "personId": null, "type": "Organization", "unitType": "BEDR",
+      "isDeleted": false, "onlyHierarchyElementWithNoAccess": false, "authorizedAccessPackages": ["pkg"], "authorizedResources": [], "authorizedRoles": [], "authorizedInstances": [], "subunits": []},
+     {"partyId": 4, "name": "Ingen tilgang", "organizationNumber": "910000003", "type": "Organization", "unitType": "BEDR", "isDeleted": false,
+      "onlyHierarchyElementWithNoAccess": true, "authorizedInstances": [], "subunits": []}
+   ]},
+  {"partyId": 5, "name": "Kun hierarki AS", "organizationNumber": "910000004", "type": "Organization", "unitType": "AS", "isDeleted": false,
+   "onlyHierarchyElementWithNoAccess": true, "authorizedRoles": ["x"],
+   "subunits": [{"partyId": 6, "name": "Barn", "organizationNumber": "910000005", "type": "Organization", "unitType": "BEDR", "isDeleted": false,
+                 "onlyHierarchyElementWithNoAccess": false, "authorizedRoles": ["r"], "subunits": []}]},
+  {"partyId": 7, "name": "Kun instans", "organizationNumber": "910000006", "type": "Organization", "unitType": "AS", "isDeleted": false,
+   "onlyHierarchyElementWithNoAccess": false, "authorizedInstances": [{"resourceId": "app_ttd_a", "instanceId": "7/abc"}], "subunits": []},
+  {"partyId": 8, "name": "Systembruker", "type": "SystemUser", "isDeleted": false, "onlyHierarchyElementWithNoAccess": false, "authorizedRoles": ["r"], "subunits": []},
+  {"partyId": 9, "name": "epost:a@b.no", "type": "SelfIdentified", "isDeleted": false, "onlyHierarchyElementWithNoAccess": false, "authorizedRoles": ["r"], "subunits": []}
+ ]
+}

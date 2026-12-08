@@ -1,0 +1,22 @@
+{
+ "data": [
+  {
+   "partyUuid": "00000000-0000-0000-0000-000000530001",
+   "partyId": 530001,
+   "name": "Gunnar Skjema",
+   "organizationNumber": null,
+   "personId": "01019050188",
+   "type": "Person",
+   "unitType": null,
+   "isDeleted": false,
+   "onlyHierarchyElementWithNoAccess": false,
+   "authorizedAccessPackages": [],
+   "authorizedResources": [],
+   "authorizedRoles": [
+    "priv"
+   ],
+   "authorizedInstances": [],
+   "subunits": []
+  }
+ ]
+}
