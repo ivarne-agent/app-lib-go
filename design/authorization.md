@@ -30,9 +30,9 @@ localtest stack's PDP, which permits everything.
 
 ## What .NET uses the PDP for that needs another answer
 
-| .NET behaviour | Source in `Altinn.App.Core` / `Altinn.App.Api` | Open question for Go |
+| .NET behaviour | Source in `Altinn.App.Core` / `Altinn.App.Api` | Answer for Go |
 | --- | --- | --- |
-| The frontend's process state carries `read`, `write` and `actions` for the current task, computed with a multi-decision request | `Internal/Process/ProcessStateEnricher.cs`, `Internal/Auth/AuthorizationService.cs` | Where these flags come from. Options: Storage returns them with the instance or process; a Storage endpoint that answers "which actions"; or this stays the one PDP call, which is why the decision says "mainly" |
+| The frontend's process state carries `read`, `write` and `actions` for the current task, computed with a multi-decision request | `Internal/Process/ProcessStateEnricher.cs`, `Internal/Auth/AuthorizationService.cs` | **Answered 2026-12-08:** Storage is getting this as part of the call that fetches an instance: the app sends the set of actions to authorize and gets the answer with the instance. The work is in progress in Storage, and the request and response shape are not known here yet. Until it exists the handlers assume the flags (see below) |
 | A 403 that tells the frontend which authentication level is required (`RequiredAuthenticationLevel`) so it can offer step-up | The controllers' own `Forbidden` helper | Whether Storage's 403 carries the required level. If not, the frontend cannot offer step-up for a Go app |
 | Authorizing a user action (`sign`, `pay`, `reject`, custom) before running app code | `ProcessController`, `ActionsController` | The app code runs before any Storage write. Either the first step is a Storage call that checks the action, or the action is checked when the process moves |
 | Work done inside workflow engine callbacks, where there is no user | Storage calls with a service owner token | Not a PDP question. The user was authorized when the request that queued the work came in |
@@ -40,8 +40,13 @@ localtest stack's PDP, which permits everything.
 ## State of the code
 
 `internal/authorization` was built before this decision: a XACML request builder and PDP client that match the .NET
-output for 84 requests. It is not wired into any handler. It stays in the tree, unused, until the first open
-question above is answered, and is removed if the answer is "Storage".
+output for 84 requests. It is not wired into any handler. The decision maker wants it kept for now.
+
+Until Storage can authorize a set of actions on the instance read, the M1 handlers assume the flags of the current
+task from the successful read: `read` and `write` true, and the actions of a data task. That is wrong for a user who
+may read but not write, and it is the one place to change when Storage's call exists. The plan for the Storage
+client is an option on the read, for example `GetInstance(ctx, id, storage.AuthorizeActions("read", "write",
+"confirm"))`, returning the instance and the permitted actions.
 
 ## Risks
 
