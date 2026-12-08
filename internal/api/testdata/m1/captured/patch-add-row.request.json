@@ -1,0 +1,28 @@
+{
+  "patches": [
+    {
+      "dataElementId": "f5352e79-7f5d-4375-9f47-3969a15ac31b",
+      "patch": [
+        {
+          "op": "test",
+          "path": "/varer",
+          "value": null
+        },
+        {
+          "op": "replace",
+          "path": "/varer",
+          "value": [
+            {
+              "altinnRowId": "e38cef79-069c-4dd6-9c5f-423bbffea25c"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ignoredValidators": [
+    "DataAnnotations",
+    "Required",
+    "Expression"
+  ]
+}

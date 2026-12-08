@@ -1,0 +1,27 @@
+{
+ "orgs": {
+  "ttd": {
+   "name": {
+    "en": "Test Ministry",
+    "nb": "Testdepartementet",
+    "nn": "Testdepartementet"
+   },
+   "logo": "https://altinncdn.no/orgs/ttd/ttd.png",
+   "emblem": "https://altinncdn.no/orgs/ttd/ttd.svg",
+   "orgnr": "",
+   "homepage": "",
+   "environments": [
+    "at22",
+    "at23",
+    "at24",
+    "tt02",
+    "yt01",
+    "production"
+   ],
+   "contact": {
+    "phone": "+4722451000",
+    "url": "https://altinn.studio/info/contact"
+   }
+  }
+ }
+}

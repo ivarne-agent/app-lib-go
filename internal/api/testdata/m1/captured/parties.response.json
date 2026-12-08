@@ -1,0 +1,16 @@
+[
+  {
+    "partyId": 530001,
+    "partyUuid": "00000000-0000-0000-0000-000000530001",
+    "partyTypeName": 1,
+    "orgNumber": null,
+    "ssn": "010190*****",
+    "unitType": null,
+    "name": "Gunnar Skjema",
+    "isDeleted": false,
+    "onlyHierarchyElementWithNoAccess": false,
+    "person": null,
+    "organization": null,
+    "childParties": []
+  }
+]

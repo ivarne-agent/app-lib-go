@@ -178,7 +178,7 @@ func TestTextAndLanguages(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(txt)
-	want := `{"id":"ttd-x-en","language":"en","org":"ttd","resources":[{"id":"a","value":"A","variables":[{"key":"k"}]},{"id":"b","value":null,"variables":null}]}`
+	want := `{"id":"ttd-x-en","org":"ttd","language":"en","resources":[{"id":"a","value":"A","variables":[{"key":"k"}]},{"id":"b","value":null,"variables":null}]}`
 	if string(b) != want {
 		t.Fatalf("with nulls:\n got %s\nwant %s", b, want)
 	}
@@ -231,4 +231,61 @@ func minimal(extra map[string]string) fstest.MapFS {
 		m[k] = &fstest.MapFile{Data: []byte(v)}
 	}
 	return m
+}
+
+// TestApplicationMetadataMatchesDotNet compares both serialisations with what the .NET reference app wrote for the
+// same applicationmetadata.json (testdata/dotnet-reference/README.md), byte for byte.
+func TestApplicationMetadataMatchesDotNet(t *testing.T) {
+	const dir = "testdata/dotnet-reference/"
+	read := func(name string) string {
+		b, err := os.ReadFile(dir + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	f, err := Load(minimal(map[string]string{"config/applicationmetadata.json": read("applicationmetadata.input.json")}), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name         string
+		includeNulls bool
+		want         string
+	}{
+		{"REST endpoint writes nulls", true, read("applicationmetadata.rest.json")},
+		{"global data omits nulls", false, read("applicationmetadata.global.json")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := json.Marshal(f.ApplicationMetadata(nil, tt.includeNulls))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tt.want {
+				t.Errorf("got  %s\nwant %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestApplicationMetadataDefaults(t *testing.T) {
+	f, err := Load(minimal(map[string]string{"config/applicationmetadata.json": `{
+		"id": "ttd/x", "externalApiIds": ["a"],
+		"dataTypes": [{"id": "d", "enablePdfCreation": false, "unknown": 1, "appLogic": {"disallowUserCreate": true}}]}`}), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := f.ApplicationMetadata(nil, false)
+	for key, want := range map[string]string{
+		"externalApiIds": `[]`, // set by the runtime, not read from the file
+		"dataTypes": `[{"id":"d","appLogic":{"allowAnonymousOnStateless":false,"autoDeleteOnProcessEnd":false,` +
+			`"disallowUserCreate":true,"disallowUserDelete":false},"maxCount":0,"minCount":0,"enablePdfCreation":false,` +
+			`"enableFileScan":false,"validationErrorOnPendingFileScan":false,"enabledFileAnalysers":[],"enabledFileValidators":[]}]`,
+		"altinnNugetVersion": `"9.0.0.0"`,
+	} {
+		got, ok := m.Get(key)
+		if !ok || string(got) != want {
+			t.Errorf("%s = %s (%v), want %s", key, got, ok, want)
+		}
+	}
 }

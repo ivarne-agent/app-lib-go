@@ -33,11 +33,20 @@ import (
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
 	"altinn.studio/app-lib-go/internal/config"
+	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
+	"altinn.studio/app-lib-go/internal/platform/accesstoken"
+	"altinn.studio/app-lib-go/internal/platform/profile"
+	"altinn.studio/app-lib-go/internal/platform/register"
+	"altinn.studio/app-lib-go/internal/platform/storage"
 )
 
 // frontendDistEnv names a directory with the frontend bundle, for runs that do not embed it or load it from a CDN.
 // It is specific to this runtime; .NET has no counterpart because the bundle ships inside the Altinn.App.Api package.
 const frontendDistEnv = "APP_FRONTEND_DIST"
+
+// orgListEnv overrides where the Altinn CDN's org list (orgName and orgLogoUrl of the global data) is read from, for
+// networks that cannot reach altinncdn.no. Specific to this runtime; .NET hard-codes the URL.
+const orgListEnv = "APP_ORG_LIST_URL"
 
 // shutdownTimeout is the .NET app's graceful shutdown timeout (ConfigureGracefulShutdown).
 const shutdownTimeout = 20 * time.Second
@@ -55,7 +64,15 @@ type options struct {
 	frontend     fs.FS
 	frontendRoot string
 	log          *slog.Logger
+
+	// hooks is the registry the handlers run data hooks through (api.Deps.Hooks). The hook registry sets it from
+	// an Option it defines; nil means the app registered no hooks.
+	hooks api.DataHooks
 }
+
+// withHooks passes a hook registry to the handlers. It is not exported: the options that register hooks build the
+// registry and call it (see docs/m1-foundation-notes.md).
+func withHooks(h api.DataHooks) Option { return func(o *options) { o.hooks = h } }
 
 // Option configures New.
 type Option func(*options)
@@ -110,12 +127,23 @@ func New(opts ...Option) (*App, error) {
 		frontend = os.DirFS(os.Getenv(frontendDistEnv))
 	}
 
+	pc, err := newPlatformClients(cfg, files, log)
+	if err != nil {
+		return nil, err
+	}
+
 	h, err := api.New(api.Deps{
 		Config:    cfg,
 		Files:     files,
 		Validator: auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
 		Log:       log,
 		Frontend:  frontend,
+		Storage:   pc.storage,
+		Register:  pc.register,
+		Profile:   pc.profile,
+		Parties:   pc.parties,
+		Orgs:      api.NewCDNOrgs(files.Org(), os.Getenv(orgListEnv)),
+		Hooks:     o.hooks,
 	})
 	if err != nil {
 		return nil, err
@@ -162,6 +190,80 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("serving: %w", err)
 	}
 	return nil
+}
+
+// platformClients are the clients of the Altinn platform that the handlers use.
+type platformClients struct {
+	storage  storage.API
+	register register.Client
+	profile  profile.Client
+	parties  accessmanagement.Client
+}
+
+// newPlatformClients builds the clients from the configuration. Storage takes the token of the request from the
+// authenticated principal in the context. Register and Profile send the PlatformAccessToken when a signing
+// certificate is available; without one (localtest, or runtime version 9 where the platform proxy adds the header)
+// they send none. The profile is cached for CacheSettings__ProfileCacheLifetimeSeconds, as in .NET.
+func newPlatformClients(cfg config.Config, files interface {
+	Org() string
+	App() string
+}, log *slog.Logger) (platformClients, error) {
+	pat := platformAccessToken(cfg, files, log)
+
+	st, err := storage.New(storage.Options{
+		BaseURL:         cfg.Platform.Storage,
+		SubscriptionKey: cfg.Platform.SubscriptionKey,
+		TokenFromContext: func(ctx context.Context) (string, bool) {
+			if p, ok := auth.FromContext(ctx); ok {
+				return p.Token, true
+			}
+			return "", false
+		},
+	})
+	if err != nil {
+		return platformClients{}, fmt.Errorf("storage client: %w", err)
+	}
+	reg, err := register.New(register.Config{BaseURL: cfg.Platform.Register, SubscriptionKey: cfg.Platform.SubscriptionKey, PlatformAccessToken: pat})
+	if err != nil {
+		return platformClients{}, fmt.Errorf("register client: %w", err)
+	}
+	prof, err := profile.New(profile.Config{BaseURL: cfg.Platform.Profile, SubscriptionKey: cfg.Platform.SubscriptionKey, PlatformAccessToken: pat})
+	if err != nil {
+		return platformClients{}, fmt.Errorf("profile client: %w", err)
+	}
+	// Authorized parties are read without a PlatformAccessToken, as .NET does.
+	am, err := accessmanagement.New(accessmanagement.Config{BaseURL: cfg.Platform.AccessManagement, SubscriptionKey: cfg.Platform.SubscriptionKey})
+	if err != nil {
+		return platformClients{}, fmt.Errorf("access management client: %w", err)
+	}
+	return platformClients{storage: st, register: reg, profile: profile.NewCached(prof, cfg.Cache.ProfileCacheLifetime), parties: am}, nil
+}
+
+// platformAccessToken returns the PlatformAccessToken source, or nil when no signing certificate can be used. A
+// certificate that is configured but unusable (for example an encrypted PKCS #12) is logged, not fatal: under
+// runtime version 9 the header is not needed.
+func platformAccessToken(cfg config.Config, files interface {
+	Org() string
+	App() string
+}, log *slog.Logger) func(context.Context) (string, error) {
+	wd, _ := os.Getwd()
+	path, configured := cfg.AccessToken.CertificatePath(wd)
+	creds, err := accesstoken.LoadCredentials(path)
+	if err != nil {
+		if configured || !errors.Is(err, fs.ErrNotExist) {
+			log.Warn("platform access token disabled: cannot use signing certificate", "path", path, "error", err)
+		}
+		return nil
+	}
+	gen, err := accesstoken.NewGenerator(accesstoken.Config{
+		Credentials: creds, Org: files.Org(), App: files.App(),
+		Lifetime: cfg.AccessToken.Lifetime, NotBeforeAdjustment: cfg.AccessToken.ValidFromAdjustment,
+	})
+	if err != nil {
+		log.Warn("platform access token disabled", "error", err)
+		return nil
+	}
+	return func(context.Context) (string, error) { return gen.Token() }
 }
 
 func rootOrDot(s string) string {

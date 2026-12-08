@@ -12,18 +12,10 @@ type stub struct {
 }
 
 var stubs = []stub{
-	{"GET /instances/{partyId}/{instanceGuid}/enriched", "instance read (enriched)", "M1"},
-	{"POST /instances", "instantiation", "M1"},
 	{"POST /instances/create", "simplified instantiation", "M1"},
-	{"GET /instances/{partyId}/active", "active instances", "M1"},
-	{"GET /instances/{partyId}/{instanceGuid}/bootstrap-form/{uiFolder}", "form bootstrap", "M1"},
-	{"GET /instances/{partyId}/{instanceGuid}/data/{dataGuid}", "form data read", "M1"},
-	{"PATCH /instances/{partyId}/{instanceGuid}/data", "form data patch", "M1"},
 	{"GET /instances/{partyId}/{instanceGuid}/validate", "validation", "M1"},
 	{"PUT /instances/{partyId}/{instanceGuid}/process/next", "process next", "M1"},
 	{"POST /instances/{partyId}/{instanceGuid}/process/resume", "process resume", "M1"},
-	{"GET /api/v1/parties", "party list (Register, Authorization)", "M1"},
-	{"PUT /api/v1/parties/{partyId}", "select party", "M1"},
 }
 
 func (s *Server) notImplemented(w http.ResponseWriter, feature, milestone string) {

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"altinn.studio/app-lib-go/internal/appfiles"
@@ -39,6 +40,8 @@ type Deps struct {
 	Parties  accessmanagement.Client
 	// Hooks runs the app's registered data processors and validators. Nil means the app registered none.
 	Hooks DataHooks
+	// Orgs supplies orgName and orgLogoUrl of the global data. Nil leaves both out.
+	Orgs OrgDirectory
 }
 
 // Server holds the dependencies; it has no state of its own besides the CSRF key.
@@ -56,6 +59,8 @@ type Server struct {
 	profile  profile.Client
 	parties  accessmanagement.Client
 	hooks    DataHooks
+	orgs     OrgDirectory
+	mux      *http.ServeMux
 }
 
 // New returns the handler for the whole app, including /health.
@@ -69,7 +74,7 @@ func New(d Deps) (http.Handler, error) {
 		return nil, fmt.Errorf("parsing index template: %w", err)
 	}
 	s := &Server{cfg: d.Config, files: d.Files, log: d.Log, frontend: d.Frontend, refresher: d.Refresher, csrf: c, index: idx,
-		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks}
+		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks, orgs: d.Orgs}
 	if s.hooks == nil {
 		s.hooks = noHooks{}
 	}
@@ -78,9 +83,10 @@ func New(d Deps) (http.Handler, error) {
 	}
 
 	mux := http.NewServeMux()
+	s.mux = mux
 	s.routes(mux)
 
-	var h http.Handler = mux
+	h := emptyUnmatched(mux)
 	h = s.csrfCheck(h)
 	h = auth.Middleware(d.Validator, d.Config.RuntimeCookieName, d.Log)(h)
 	h = securityHeaders(h)
@@ -148,16 +154,18 @@ func cutSpace(s string) (before, after string, ok bool) {
 
 func authFrom(r *http.Request) (*auth.Principal, bool) { return auth.FromContext(r.Context()) }
 
-// securityHeaders is SecurityHeadersMiddleware: the same five headers on every response. Handlers that set their own
+// securityHeaders is SecurityHeadersMiddleware: the same five headers on every response, plus the Request-Context
+// header that the telemetry middleware adds. Handlers that set their own
 // Cache-Control (application metadata) overwrite the default.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Frame-Options", "deny")
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-XSS-Protection", "0")
+		h["X-XSS-Protection"] = []string{"0"} // not Set: the canonical form of the key is X-Xss-Protection
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store,no-cache")
+		h.Set("Request-Context", "appId=") // Application Insights' header; the app id is empty without a key
 		next.ServeHTTP(w, r)
 	})
 }
@@ -166,7 +174,8 @@ func securityHeaders(next http.Handler) http.Handler {
 // (ValidateAntiforgeryTokenIfAuthCookieAuthorizationFilter).
 func (s *Server) csrfCheck(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.cfg.DisableCSRFCheck || safeMethod(r.Method) || csrfExempt(r.Method, r.URL.Path) {
+		// The antiforgery check is an MVC filter, so it only runs for a request that found a route.
+		if _, pattern := s.mux.Handler(r); pattern == "" || s.cfg.DisableCSRFCheck || safeMethod(r.Method) || csrfExempt(r.Method, r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -215,4 +224,42 @@ func (s *Server) recoverPanic(next http.Handler) http.Handler {
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// emptyUnmatched makes the answers for a route that does not exist and a route that does not allow the method what
+// ASP.NET gives: 404 and 405 (with Allow) with an empty body, instead of ServeMux's text.
+func emptyUnmatched(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h, pattern := mux.Handler(r)
+		if pattern != "" {
+			mux.ServeHTTP(w, r) // Handler does not set the path values; ServeHTTP does
+			return
+		}
+		probe := &statusProbe{header: http.Header{}}
+		h.ServeHTTP(probe, r)
+		switch probe.status {
+		case http.StatusNotFound, http.StatusMethodNotAllowed:
+			if allow := probe.header.Get("Allow"); allow != "" {
+				// ServeMux adds HEAD to GET; the .NET controllers answer 405 for HEAD.
+				w.Header().Set("Allow", strings.ReplaceAll(allow, "GET, HEAD", "GET"))
+			}
+			w.WriteHeader(probe.status)
+		default: // a redirect to the cleaned path
+			mux.ServeHTTP(w, r)
+		}
+	})
+}
+
+// statusProbe records what a handler would answer, without answering.
+type statusProbe struct {
+	header http.Header
+	status int
+}
+
+func (p *statusProbe) Header() http.Header         { return p.header }
+func (p *statusProbe) Write(b []byte) (int, error) { return len(b), nil }
+func (p *statusProbe) WriteHeader(code int) {
+	if p.status == 0 {
+		p.status = code
+	}
 }

@@ -1,0 +1,556 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+
+	"altinn.studio/app-lib-go/formdata"
+	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/platform/storage"
+)
+
+const jsonContentType = "application/json"
+
+func schemaOpts(sc *formdata.Schema) []formdata.Option {
+	if sc == nil {
+		return nil
+	}
+	return []formdata.Option{formdata.WithSchema(sc)}
+}
+
+// fillNulls gives the document the shape the .NET model has when it is serialized: every property of the schema is
+// there, null where it has no value, in every object and every row. The frontend depends on it: its JSON patches
+// start with a `test` of the old value, and `{"op":"test","path":"/navn","value":null}` fails on a missing property
+// (docs/m1-reference/README.md, PATCH details). A property that is removed by a patch is null again afterwards, as in
+// the capture (exchange 19).
+//
+// The nulls are added with `add` operations, because Document.Set removes a property instead of storing null when
+// the schema type is a non-nullable number.
+func fillNulls(doc *formdata.Document, sc *formdata.Schema) error {
+	if sc == nil {
+		return nil
+	}
+	var ops []formdata.PatchOperation
+	collectNulls(doc, formdata.Path{}, sc.Root(), &ops)
+	if len(ops) == 0 {
+		return nil
+	}
+	return doc.ApplyPatch(ops)
+}
+
+func collectNulls(doc *formdata.Document, at formdata.Path, t *formdata.Type, ops *[]formdata.PatchOperation) {
+	if t == nil {
+		return
+	}
+	switch t.Kind() {
+	case formdata.KindObject:
+		v := doc.GetPath(at)
+		if !v.IsObject() {
+			return
+		}
+		for _, name := range t.Properties() {
+			child := at.Child(name)
+			pt, _ := t.Property(name)
+			if !doc.GetPath(child).Exists() {
+				*ops = append(*ops, formdata.PatchOperation{Op: formdata.OpAdd, Path: child.Pointer(), Value: json.RawMessage("null")})
+				continue
+			}
+			collectNulls(doc, child, pt, ops)
+		}
+	case formdata.KindArray:
+		v := doc.GetPath(at)
+		if !v.IsArray() || t.Elem() == nil {
+			return
+		}
+		for i := range v.Len() {
+			collectNulls(doc, at.Row(i), t.Elem(), ops)
+		}
+	}
+}
+
+// shapeProblems are the CheckShape errors that .NET's deserialization would report: a null is never one of them,
+// because the model properties of optional fields are nullable even when the schema says "integer".
+func shapeProblems(doc *formdata.Document) []string {
+	var out []string
+	for _, e := range doc.CheckShape() {
+		if doc.GetPath(e.Path).IsNull() {
+			continue
+		}
+		out = append(out, e.Path.Pointer()+": "+e.Message)
+	}
+	return out
+}
+
+// dataLoader is the DataLoader of the hooks, over the Storage client and the token of the request.
+type dataLoader struct {
+	s    *Server
+	m    *appModel
+	in   *instance.Instance
+	docs map[string]*formdata.Document
+}
+
+// newLoader returns a loader that already holds the documents of work.Changed, so a hook that asks for an element
+// the request changed gets the changed state.
+func (s *Server) newLoader(m *appModel, in *instance.Instance, work *DataWork) *dataLoader {
+	l := &dataLoader{s: s, m: m, in: in, docs: map[string]*formdata.Document{}}
+	for _, c := range work.Changed {
+		if c.DataElement.ID != "" {
+			l.docs[c.DataElement.ID] = c.Current
+		}
+	}
+	return l
+}
+
+func (l *dataLoader) FormData(ctx context.Context, dataElementID string) (*formdata.Document, error) {
+	if d, ok := l.docs[dataElementID]; ok {
+		return d, nil
+	}
+	el, dt, err := l.s.findElement(l.m, l.in, dataElementID)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := l.s.readFormData(ctx, l.m, l.in, el, dt)
+	if err != nil {
+		return nil, err
+	}
+	l.docs[dataElementID] = doc
+	return doc, nil
+}
+
+func (l *dataLoader) Binary(ctx context.Context, dataElementID string) ([]byte, error) {
+	if _, _, err := l.s.findElement(l.m, l.in, dataElementID); err != nil {
+		return nil, err
+	}
+	c, err := l.s.storage.GetData(ctx, l.in.ID, dataElementID)
+	if err != nil {
+		return nil, fmt.Errorf("reading data element %s: %w", dataElementID, err)
+	}
+	return c.Bytes, nil
+}
+
+// findElement finds a data element of the instance and its data type in the application metadata.
+func (s *Server) findElement(m *appModel, in *instance.Instance, id string) (instance.DataElement, *dataType, error) {
+	for _, el := range in.Data {
+		if el.ID == id {
+			dt := m.dataType(el.DataType)
+			if dt == nil {
+				return el, nil, fmt.Errorf("data element %s has data type %q, which is not in applicationmetadata.json", id, el.DataType)
+			}
+			return el, dt, nil
+		}
+	}
+	return instance.DataElement{}, nil, fmt.Errorf("data element %s is not on instance %s", id, in.ID)
+}
+
+// readFormData reads a form data element from Storage and parses it with the schema of its data type. The document
+// has the .NET shape (fillNulls) but no row ids are added.
+func (s *Server) readFormData(ctx context.Context, m *appModel, in *instance.Instance, el instance.DataElement, dt *dataType) (*formdata.Document, error) {
+	c, err := s.storage.GetData(ctx, in.ID, el.ID)
+	if err != nil {
+		return nil, fmt.Errorf("reading data element %s: %w", el.ID, err)
+	}
+	sc, err := m.schema(dt.ID)
+	if err != nil {
+		return nil, err
+	}
+	body := c.Bytes
+	if len(bytes.TrimSpace(body)) == 0 {
+		body = []byte("{}")
+	}
+	doc, err := formdata.ParseDocument(body, schemaOpts(sc)...)
+	if err != nil {
+		return nil, fmt.Errorf("data element %s is not valid JSON form data: %w", el.ID, err)
+	}
+	if err := fillNulls(doc, sc); err != nil {
+		return nil, fmt.Errorf("shaping data element %s: %w", el.ID, err)
+	}
+	return doc, nil
+}
+
+// saveChanges stores every document that is new or differs from its previous state, one Storage write per element,
+// in order. Row ids are added first (GetDataElementChanges(initializeAltinnRowId: true) in .NET). Elements that were
+// written before a failing one stay written: the Go Storage client has no `mutations` call, which is atomic in .NET.
+// It updates the elements and times of in with what Storage answered, and ChangedData.DataElement of created ones.
+func (s *Server) saveChanges(ctx context.Context, in *instance.Instance, changes []ChangedData) error {
+	for i := range changes {
+		c := &changes[i]
+		c.Current.InitializeRowIDs()
+		body := c.Current.Bytes()
+		if c.Previous != nil && bytes.Equal(body, c.Previous.Bytes()) {
+			continue
+		}
+		var el *instance.DataElement
+		var err error
+		if c.Previous == nil {
+			el, err = s.storage.CreateData(ctx, in.ID, c.DataType, jsonContentType, body, storage.DataOptions{})
+			if err != nil {
+				return fmt.Errorf("creating data element of type %s: %w", c.DataType, err)
+			}
+			in.Data = append(in.Data, *el)
+		} else {
+			el, err = s.storage.ReplaceData(ctx, in.ID, c.DataElement.ID, jsonContentType, body, storage.DataOptions{})
+			if err != nil {
+				return fmt.Errorf("replacing data element %s: %w", c.DataElement.ID, err)
+			}
+			for j := range in.Data {
+				if in.Data[j].ID == el.ID {
+					in.Data[j] = *el
+				}
+			}
+		}
+		c.DataElement = *el
+		if el.LastChanged != nil {
+			in.LastChanged, in.LastChangedBy = el.LastChanged, el.LastChangedBy
+		}
+	}
+	return nil
+}
+
+// handleGetData is DataController.Get: form data as JSON (row ids only with includeRowId=true), binary data as is.
+func (s *Server) handleGetData(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.needAuth(w, r); !ok {
+		return
+	}
+	if s.storage == nil {
+		s.unavailable(w, "storage")
+		return
+	}
+	dataGuid := r.PathValue("dataGuid")
+	if !guidRe.MatchString(dataGuid) {
+		writeProblem(w, http.StatusNotFound, "", nil)
+		return
+	}
+	ref, ok := s.loadInstance(w, r)
+	if !ok {
+		return
+	}
+	m, err := s.model()
+	if err != nil {
+		s.log.ErrorContext(r.Context(), "reading the app model", "error", err)
+		writeProblem(w, http.StatusInternalServerError, "", nil)
+		return
+	}
+	el, dt, ok := s.elementOr(w, ref, m, dataGuid)
+	if !ok {
+		return
+	}
+	if want := r.PathValue("dataType"); want != "" && dt.ID != want {
+		writeTitled(w, http.StatusBadRequest, "", "Data type mismatch",
+			fmt.Sprintf("Data type %s does not match data element %s, which is of type %s", want, dataGuid, dt.ID), nil)
+		return
+	}
+	if !dt.isForm() {
+		c, err := s.storage.GetData(r.Context(), ref.id(), el.ID)
+		if err != nil {
+			s.storageError(w, r, fmt.Errorf("reading data element %s: %w", el.ID, err), "data element "+el.ID)
+			return
+		}
+		ct := c.ContentType
+		if ct == "" {
+			ct = el.ContentType
+		}
+		if el.Filename != "" {
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": el.Filename}))
+		}
+		writeBytes(w, http.StatusOK, ct, c.Bytes)
+		return
+	}
+	doc, err := s.readFormData(r.Context(), m, ref.Inst, el, dt)
+	if err != nil {
+		s.dataReadError(w, r, err, el.ID)
+		return
+	}
+	includeRowID := strings.EqualFold(r.URL.Query().Get("includeRowId"), "true")
+	if includeRowID {
+		// .NET stores the added ids when the element may be written; a refusal is ignored (it only means read access).
+		if doc.InitializeRowIDs() && dt.writable(ref.Inst, el) {
+			if _, err := s.storage.ReplaceData(r.Context(), ref.id(), el.ID, jsonContentType, doc.Bytes(), storage.DataOptions{}); err != nil {
+				s.log.InfoContext(r.Context(), "row ids were not stored", "element", el.ID, "error", err)
+			}
+		}
+	} else {
+		doc.RemoveRowIDs()
+	}
+	writeBytes(w, http.StatusOK, "application/json; charset=utf-8", doc.Bytes())
+}
+
+// elementOr finds the element and its data type or answers the .NET problem.
+func (s *Server) elementOr(w http.ResponseWriter, ref instanceRef, m *appModel, id string) (instance.DataElement, *dataType, bool) {
+	for _, el := range ref.Inst.Data {
+		if el.ID != id {
+			continue
+		}
+		dt := m.dataType(el.DataType)
+		if dt == nil {
+			writeTitled(w, http.StatusBadRequest, "", "Data Type Not Found",
+				fmt.Sprintf("Could not find the specified data type: %q in applicationmetadata.json", el.DataType), nil)
+			return el, nil, false
+		}
+		return el, dt, true
+	}
+	writeTitled(w, http.StatusNotFound, "", "Data Element Not Found",
+		fmt.Sprintf("Did not find data element %s on instance %s", id, ref.id()), nil)
+	return instance.DataElement{}, nil, false
+}
+
+// dataReadError answers for a failed read of a data element: a Storage status as itself, anything else (stored
+// content that is not valid form data, a broken schema) as 500.
+func (s *Server) dataReadError(w http.ResponseWriter, r *http.Request, err error, elementID string) {
+	if httpStatus(err) != 0 {
+		s.storageError(w, r, err, "data element "+elementID)
+		return
+	}
+	s.log.ErrorContext(r.Context(), "form data could not be read", "element", elementID, "error", err)
+	writeProblem(w, http.StatusInternalServerError, "", nil)
+}
+
+// patchRequest is DataPatchRequestMultiple.
+type patchRequest struct {
+	Patches *[]struct {
+		DataElementID string                    `json:"dataElementId"`
+		Patch         []formdata.PatchOperation `json:"patch"`
+	} `json:"patches"`
+	IgnoredValidators []string `json:"ignoredValidators"`
+}
+
+const maxPatchBody = 32 << 20
+
+func badRequest(w http.ResponseWriter, field, msg string) {
+	writeTitled(w, http.StatusBadRequest, "", "One or more validation errors occurred.", "", map[string]any{"errors": map[string][]string{field: {msg}}})
+}
+
+// handlePatchData is DataController.PatchFormDataMultiple.
+//
+// The sequence: Storage read of the instance (its 401/403/404 is the answer), checks, read of every patched element,
+// all patches applied to copies (any failure answers and nothing is written), data hooks, one Storage write per
+// changed element, response with the full new models. There is no lock: two overlapping requests for the same
+// element rely on the `test` operations, as in .NET, and on Storage.
+func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.needAuth(w, r); !ok {
+		return
+	}
+	if s.storage == nil {
+		s.unavailable(w, "storage")
+		return
+	}
+	var req patchRequest
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPatchBody))
+	if err != nil {
+		writeTitled(w, http.StatusBadRequest, "", "Bad Request", "The request body could not be read.", nil)
+		return
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		field := "$"
+		msg := "The request body is not valid."
+		if errors.Is(err, formdata.ErrInvalidPatch) {
+			field, msg = "patches", "A patch operation is not valid: "+err.Error()
+		}
+		badRequest(w, field, msg)
+		return
+	}
+	if req.Patches == nil {
+		badRequest(w, "patches", "The patches field is required.")
+		return
+	}
+	seen := map[string]bool{}
+	for _, pi := range *req.Patches {
+		if !guidRe.MatchString(pi.DataElementID) {
+			badRequest(w, "patches", "dataElementId must be a GUID.")
+			return
+		}
+		if seen[strings.ToLower(pi.DataElementID)] {
+			badRequest(w, "patches", "a data element can be patched only once per request.")
+			return
+		}
+		seen[strings.ToLower(pi.DataElementID)] = true
+		for _, op := range pi.Patch {
+			if op.Op == formdata.OpMove || op.Op == formdata.OpCopy {
+				badRequest(w, "patches", "the operations move and copy are not supported.")
+				return
+			}
+		}
+	}
+
+	ref, ok := s.loadInstance(w, r)
+	if !ok {
+		return
+	}
+	in := ref.Inst
+	m, err := s.model()
+	if err != nil {
+		s.log.ErrorContext(r.Context(), "reading the app model", "error", err)
+		writeProblem(w, http.StatusInternalServerError, "", nil)
+		return
+	}
+	if in.Process == nil || in.Process.CurrentTask == nil {
+		writeTitled(w, http.StatusConflict, "", "Instance Not In A Task", "The instance has no current task.", nil)
+		return
+	}
+	taskID := in.Process.CurrentTask.ElementID
+
+	type target struct {
+		el  instance.DataElement
+		dt  *dataType
+		id  string
+		raw []formdata.PatchOperation
+	}
+	var targets []target
+	for _, pi := range *req.Patches {
+		var el instance.DataElement
+		found := false
+		for _, e := range in.Data {
+			if strings.EqualFold(e.ID, pi.DataElementID) {
+				el, found = e, true
+			}
+		}
+		if !found {
+			writeTitled(w, http.StatusNotFound, "", "Data Element Not Found",
+				fmt.Sprintf("Did not find data element %s on instance %s", pi.DataElementID, ref.id()), nil)
+			return
+		}
+		dt := m.dataType(el.DataType)
+		if dt == nil {
+			writeTitled(w, http.StatusInternalServerError, "", "Data Type Not Found",
+				fmt.Sprintf("Data element %s requires data type %q, but it was not found in applicationmetadata.json", el.ID, el.DataType), nil)
+			return
+		}
+		if !dt.isForm() {
+			writeTitled(w, http.StatusBadRequest, "", "Not Form Data", fmt.Sprintf("Data element %s is of type %s, which has no app logic and cannot be patched.", el.ID, dt.ID), nil)
+			return
+		}
+		if prob := s.mutationProblem(in, dt); prob != nil {
+			prob.write(w)
+			return
+		}
+		targets = append(targets, target{el: el, dt: dt, id: pi.DataElementID, raw: pi.Patch})
+	}
+
+	changes := make([]ChangedData, 0, len(targets))
+	for _, t := range targets {
+		prev, err := s.readFormData(r.Context(), m, in, t.el, t.dt)
+		if err != nil {
+			s.dataReadError(w, r, err, t.el.ID)
+			return
+		}
+		cur := prev.Clone()
+		if err := cur.ApplyPatch(t.raw); err != nil {
+			s.patchFailed(w, r, err, prev, t.el.ID)
+			return
+		}
+		if probs := shapeProblems(cur); len(probs) > 0 {
+			writeTitled(w, http.StatusUnprocessableEntity, "https://datatracker.ietf.org/doc/html/rfc6902/", "Patch operation did not deserialize",
+				strings.Join(probs, "; "), nil)
+			return
+		}
+		sc, _ := m.schema(t.dt.ID)
+		if err := fillNulls(cur, sc); err != nil {
+			s.log.ErrorContext(r.Context(), "shaping the patched document", "element", t.el.ID, "error", err)
+			writeProblem(w, http.StatusInternalServerError, "", nil)
+			return
+		}
+		changes = append(changes, ChangedData{DataElement: t.el, DataType: t.dt.ID, Previous: prev, Current: cur})
+	}
+
+	work := DataWork{Instance: in, TaskID: taskID, Language: r.URL.Query().Get("language"), Changed: changes}
+	work.Loader = s.newLoader(m, in, &work)
+	if err := s.hooks.DataWritten(r.Context(), work); err != nil {
+		s.log.ErrorContext(r.Context(), "data hook failed", "instance", in.ID, "error", err)
+		writeProblem(w, http.StatusInternalServerError, "", nil)
+		return
+	}
+	// A hook may have changed a document to something the model does not fit, or removed properties.
+	for i := range work.Changed {
+		sc, _ := m.schema(work.Changed[i].DataType)
+		if err := fillNulls(work.Changed[i].Current, sc); err != nil {
+			s.log.ErrorContext(r.Context(), "shaping the document after the hooks", "error", err)
+			writeProblem(w, http.StatusInternalServerError, "", nil)
+			return
+		}
+	}
+	if err := s.saveChanges(r.Context(), in, work.Changed); err != nil {
+		s.log.ErrorContext(r.Context(), "saving form data failed", "instance", in.ID, "error", err)
+		if httpStatus(err) != 0 {
+			s.storageError(w, r, err, "saving form data")
+		} else {
+			writeProblem(w, http.StatusInternalServerError, "", nil)
+		}
+		return
+	}
+
+	type modelPair struct {
+		DataElementID string          `json:"dataElementId"`
+		Data          json.RawMessage `json:"data"`
+	}
+	models := make([]modelPair, 0, len(work.Changed))
+	for _, c := range work.Changed {
+		models = append(models, modelPair{DataElementID: c.DataElement.ID, Data: c.Current.Bytes()})
+	}
+	// No owner party and no enrichment in this response (capture 10-20).
+	writeJSON(w, http.StatusOK, struct {
+		ValidationIssues []any        `json:"validationIssues"`
+		NewDataModels    []modelPair  `json:"newDataModels"`
+		Instance         wireInstance `json:"instance"`
+	}{
+		ValidationIssues: []any{}, // validation is M2
+		NewDataModels:    models,
+		Instance:         instanceResponse(r, in, plainProcess(in.Process), nil),
+	})
+}
+
+type problemResult struct {
+	status          int
+	typ, title, det string
+	ext             map[string]any
+}
+
+func (p *problemResult) write(w http.ResponseWriter) {
+	writeTitled(w, p.status, p.typ, p.title, p.det, p.ext)
+}
+
+// mutationProblem is DataElementAccessChecker.GetUpdateProblem without the parts that are authorization: the task
+// binding of the data type, an archived or deleted instance and a process that is being moved.
+func (s *Server) mutationProblem(in *instance.Instance, dt *dataType) *problemResult {
+	if dt.conflictsWith(in) {
+		cur := currentTaskID(in)
+		detail := fmt.Sprintf("Data element of type %s can only be modified in %s (current task %s)", dt.ID, strings.Join(dt.TaskIDs, ", "), cur)
+		return &problemResult{status: http.StatusConflict, title: "Conflict with Current Task", det: detail}
+	}
+	if st := in.Status; st != nil && (st.IsArchived || st.IsSoftDeleted || st.IsHardDeleted) {
+		return &problemResult{status: http.StatusConflict, title: "Instance Not Active",
+			det: "Cannot update data element of archived or deleted instance " + in.ID}
+	}
+	if in.Process != nil && in.Process.Status != "" && in.Process.Status != instance.ProcessStatusIdle {
+		return &problemResult{status: http.StatusConflict, typ: "instance-processing", title: "Instance mutation blocked.",
+			det: "The instance cannot be changed while its process status is '" + strings.ToLower(string(in.Process.Status)) + "'.",
+			ext: map[string]any{"processStatus": string(in.Process.Status)}}
+	}
+	return nil
+}
+
+// patchFailed maps the error of ApplyPatch (InternalPatchService.ToPatchedModel): a failed `test` is 409 with the
+// previous model, any other operation that cannot be applied 422.
+func (s *Server) patchFailed(w http.ResponseWriter, r *http.Request, err error, prev *formdata.Document, elementID string) {
+	idx := 0
+	var pe *formdata.PatchError
+	if errors.As(err, &pe) {
+		idx = pe.Index
+	}
+	ext := map[string]any{"previousModel": json.RawMessage(prev.Bytes()), "dataElementId": elementID, "patchOperationIndex": idx}
+	const rfc6902 = "https://datatracker.ietf.org/doc/html/rfc6902/"
+	switch {
+	case errors.Is(err, formdata.ErrPatchTestFailed):
+		writeTitled(w, http.StatusConflict, rfc6902, "Precondition in patch failed", err.Error(), ext)
+	case errors.Is(err, formdata.ErrInvalidPatch):
+		badRequest(w, "patches", err.Error())
+	default:
+		writeTitled(w, http.StatusUnprocessableEntity, rfc6902, "Patch Operation Failed", err.Error(), ext)
+	}
+	s.log.InfoContext(r.Context(), "patch refused", "element", elementID, "operation", idx)
+}

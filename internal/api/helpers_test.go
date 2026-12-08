@@ -22,6 +22,9 @@ import (
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
 	"altinn.studio/app-lib-go/internal/config"
+	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
+	"altinn.studio/app-lib-go/internal/platform/profile"
+	"altinn.studio/app-lib-go/internal/platform/register"
 )
 
 // env is a running app under test with a fake identity provider.
@@ -37,6 +40,39 @@ type envOpts struct {
 	fsys      fs.FS
 	frontend  fs.FS
 	refresher api.TokenRefresher
+	// The platform clients; nil gets the fixture user of fixtureProfile.
+	profile  profile.Client
+	register register.Client
+	parties  accessmanagement.Client
+	orgs     api.OrgDirectory
+	// bare leaves the clients nil instead of using the fixture.
+	bare bool
+}
+
+func strPtr(s string) *string { return &s }
+
+// fixtureParty is the party of the fixture user (urn:altinn:partyid 50002).
+func fixtureParty() register.Party {
+	return register.Party{
+		PartyID: 50002, PartyUUID: strPtr("00000000-0000-0000-0000-000000050002"), PartyTypeName: register.PartyTypePerson,
+		SSN: strPtr("01019050188"), Name: "Ola Nordmann",
+		Person: &register.Person{SSN: "01019050188", Name: "Ola Nordmann", FirstName: strPtr("Ola"), LastName: "Nordmann"},
+	}
+}
+
+// orgParty is a second party the fixture user can act for (the AltinnPartyId cookie of some tests).
+func orgParty() register.Party {
+	return register.Party{PartyID: 777, PartyTypeName: register.PartyTypeOrganisation, OrgNumber: strPtr("910000001"), Name: "Firma AS"}
+}
+
+// fixtureProfile is the profile of the fixture user 1337. It asks not to be prompted for a party, so that a user who
+// can act for two parties still gets the app.
+func fixtureProfile() *profile.UserProfile {
+	party := fixtureParty()
+	return &profile.UserProfile{
+		UserID: 1337, UserName: strPtr("ola"), PartyID: 50002, Party: &party, UserType: profile.UserTypeSSNIdentified,
+		ProfileSettingPreference: &profile.ProfileSettingPreference{Language: strPtr("nb"), DoNotPromptForParty: true},
+	}
 }
 
 // newEnv builds the handler over the fixture app (or opts.fsys) with the fake IdP configured as OIDC issuer.
@@ -76,6 +112,18 @@ func newEnv(t *testing.T, o envOpts) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !o.bare {
+		if o.profile == nil {
+			o.profile = profile.NewFake(fixtureProfile())
+		}
+		if o.register == nil {
+			p, org := fixtureParty(), orgParty()
+			o.register = register.NewFake(&p, &org)
+		}
+		if o.parties == nil {
+			o.parties = accessmanagement.NewFake(fixtureParty(), orgParty())
+		}
+	}
 	h, err := api.New(api.Deps{
 		Config:    cfg,
 		Files:     files,
@@ -83,6 +131,10 @@ func newEnv(t *testing.T, o envOpts) *env {
 		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Frontend:  o.frontend,
 		Refresher: o.refresher,
+		Profile:   o.profile,
+		Register:  o.register,
+		Parties:   o.parties,
+		Orgs:      o.orgs,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +216,7 @@ func globalData(t *testing.T, html string) map[string]any {
 // mapApp is a minimal app directory for tests that need to vary a file.
 func mapApp(extra map[string]string) fstest.MapFS {
 	m := fstest.MapFS{
-		"config/applicationmetadata.json": {Data: []byte(`{"id":"ttd/small","org":"ttd","title":{"nb":"S"},"dataTypes":[]}`)},
+		"config/applicationmetadata.json": {Data: []byte(`{"id":"ttd/small","org":"ttd","title":{"nb":"S"},"dataTypes":[],"partyTypesAllowed":{"person":true,"organisation":true}}`)},
 		"ui/form/Settings.json":           {Data: []byte(`{"pages":{"order":["a"]}}`)},
 		"ui/form/layouts/a.json":          {Data: []byte(`{"data":{"layout":[]}}`)},
 		"config/texts/resource.nb.json":   {Data: []byte(`{"language":"nb","resources":[{"id":"a","value":"A"}]}`)},

@@ -43,9 +43,6 @@ var applicationProperties = []string{
 	"features", "logo", "altinnNugetVersion", "promptForParty", "externalApiIds", "onProcessEnd",
 }
 
-// RuntimeVersion is what altinnNugetVersion says. The frontend does not read it.
-const RuntimeVersion = "go-m0"
-
 func parseMetadata(b []byte) (map[string]json.RawMessage, string, string, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(b, &raw); err != nil || raw == nil {
@@ -61,55 +58,6 @@ func parseMetadata(b []byte) (map[string]json.RawMessage, string, string, error)
 		return nil, "", "", fmt.Errorf(`"id" must be "org/app", got %q`, id)
 	}
 	return m, org, app, nil
-}
-
-// ApplicationMetadata returns the metadata as the runtime serves it: the file, plus what app-lib adds (feature
-// toggles, the entry default, altinnNugetVersion) and the defaults of non-nullable properties. With includeNulls the
-// remaining unset Application properties appear as null, as on the REST endpoint; the global data omits them.
-//
-// Nested objects such as dataTypes are passed through untouched, so their defaults are not filled in.
-func (f *Files) ApplicationMetadata(features map[string]bool, includeNulls bool) map[string]any {
-	out := make(map[string]any, len(f.metadata)+len(applicationProperties))
-	for k, v := range f.metadata {
-		if string(bytes.TrimSpace(v)) == "null" {
-			continue
-		}
-		out[k] = v
-	}
-	setDefault := func(k string, v any) {
-		if _, ok := out[k]; !ok {
-			out[k] = v
-		}
-	}
-	setDefault("autoDeleteOnProcessEnd", false)
-	setDefault("disallowUserInstantiation", false)
-	out["altinnNugetVersion"] = RuntimeVersion
-	out["features"] = nonNil(features)
-
-	onEntry := map[string]json.RawMessage{}
-	if raw, ok := out["onEntry"].(json.RawMessage); ok {
-		_ = json.Unmarshal(raw, &onEntry)
-	}
-	if show, ok := onEntry["show"]; !ok || string(bytes.TrimSpace(show)) == "null" {
-		onEntry["show"] = json.RawMessage(`"new-instance"`)
-	}
-	out["onEntry"] = onEntry
-
-	if includeNulls {
-		for _, k := range applicationProperties {
-			if _, ok := out[k]; !ok {
-				out[k] = nil
-			}
-		}
-	}
-	return out
-}
-
-func nonNil(m map[string]bool) map[string]bool {
-	if m == nil {
-		return map[string]bool{}
-	}
-	return m
 }
 
 // Known properties of GlobalPageSettings, Pages and LayoutSettings. Unknown keys are dropped on a round trip through
@@ -141,10 +89,10 @@ func (f *Files) UIConfiguration() (map[string]any, error) {
 		if p, ok := s["pages"]; ok {
 			var pages map[string]json.RawMessage
 			if err := json.Unmarshal(p, &pages); err == nil && pages != nil {
-				s["pages"] = mustMarshal(dropNulls(canonicalKeys(pages, pagesProperties, false)))
+				s["pages"] = mustMarshal(orderBy(dropNulls(canonicalKeys(pages, pagesProperties, false)), pagesProperties))
 			}
 		}
-		folders[id] = dropNulls(s)
+		folders[id] = orderBy(dropNulls(s), layoutSettingsProperties)
 	}
 	if len(folders) == 0 {
 		return nil, errors.New("no UI configuration found: no ui/<folder>/Settings.json")
@@ -168,7 +116,7 @@ func (f *Files) UIConfiguration() (map[string]any, error) {
 			settings[k] = v
 		}
 	}
-	return map[string]any{"folders": folders, "settings": settings}, nil
+	return map[string]any{"folders": folders, "settings": orderBy(settings, globalSettingsProperties)}, nil
 }
 
 // Language is one entry of applicationlanguages.
@@ -207,7 +155,7 @@ func (f *Files) HasText(language string) bool {
 // Text returns the text resource for a language as the TextResource model serialises: id, org, language and
 // resources, where each resource has id, value and variables. The REST endpoint writes missing values as null,
 // the global data omits them.
-func (f *Files) Text(org, app, language string, includeNulls bool) (map[string]any, error) {
+func (f *Files) Text(org, app, language string, includeNulls bool) (any, error) {
 	tf, ok := f.texts[language]
 	if !ok {
 		return nil, nil
@@ -231,16 +179,13 @@ func (f *Files) Text(org, app, language string, includeNulls bool) (map[string]a
 		}
 		resources = append(resources, res)
 	}
-	doc := map[string]any{
-		"id":       org + "-" + app + "-" + language,
-		"org":      org,
-		"language": language,
-	}
+	// Order of TextResource: id, org, language, resources.
+	doc := orderedObject{{"id", org + "-" + app + "-" + language}, {"org", org}, {"language", language}}
 	switch {
 	case file.Resources != nil:
-		doc["resources"] = resources
+		doc = append(doc, member{"resources", resources})
 	case includeNulls:
-		doc["resources"] = nil
+		doc = append(doc, member{"resources", nil})
 	}
 	return doc, nil
 }
@@ -336,4 +281,40 @@ func mustMarshal(v any) json.RawMessage {
 		panic(err) // inputs are already valid JSON
 	}
 	return b
+}
+
+// orderBy puts the members of m in the given order (the .NET declaration order), and any others after them by name.
+func orderBy(m map[string]any, order []string) orderedObject {
+	out := make(orderedObject, 0, len(m))
+	for _, k := range order {
+		if v, ok := m[k]; ok {
+			out = append(out, member{k, v})
+		}
+	}
+	var rest []string
+	for k := range m {
+		if !slices.Contains(order, k) {
+			rest = append(rest, k)
+		}
+	}
+	slices.Sort(rest)
+	for _, k := range rest {
+		out = append(out, member{k, m[k]})
+	}
+	return out
+}
+
+// DefaultDataType is the defaultDataType of a ui folder's Settings.json, or "" when there is none.
+func (f *Files) DefaultDataType(folder string) string {
+	uf := f.folders[folder]
+	if uf == nil || uf.settings == nil {
+		return ""
+	}
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(uf.settings, &raw) != nil {
+		return ""
+	}
+	var id string
+	_ = json.Unmarshal(canonicalKeys(raw, layoutSettingsProperties, false)["defaultDataType"], &id)
+	return id
 }

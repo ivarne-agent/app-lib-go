@@ -2,15 +2,17 @@
 //
 // The names follow the .NET configuration binding ("Section__Key") because that is what the app runners
 // (studioctl, Aspire) and the deployment already set; see CONVENTIONS.md in localtest and
-// src/common/app-contract. Only values the M0 endpoints use are read.
+// src/common/app-contract. Only values the runtime uses are read.
 package config
 
 import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Config is the immutable configuration of one app process.
@@ -36,6 +38,8 @@ type Config struct {
 
 	Platform         Platform
 	PlatformFrontend PlatformFrontend
+	AccessToken      AccessToken
+	Cache            Cache
 
 	// FrontEndSettings is the FrontEndSettings section: free-form string settings passed to the frontend.
 	FrontEndSettings map[string]string
@@ -50,14 +54,50 @@ type Platform struct {
 	Profile        string
 	Authentication string
 	Authorization  string
+	// AccessManagement is PlatformSettings__ApiAccessManagementEndpoint, the source of the authorized parties.
+	AccessManagement string
+	// WorkflowEngine is PlatformSettings__ApiWorkflowEngineEndpoint. Empty when unset; not used before M3.
+	WorkflowEngine string
+	// SubscriptionKey is PlatformSettings__SubscriptionKey, sent as Ocp-Apim-Subscription-Key when not empty.
+	SubscriptionKey string
+}
+
+// AccessToken is the AccessTokenSettings section: where the certificate that signs the PlatformAccessToken is.
+type AccessToken struct {
+	// SigningCertificateFullPath is AccessTokenSettings__AccessTokenSigningCertificateFullPath. When empty, the
+	// certificate is looked for at CertificatePath's default.
+	SigningCertificateFullPath string
+	// SigningKeysFolder and SigningCertificateFileName are the .NET defaults "accesstoken/" and
+	// "accesstokencredentials.pfx".
+	SigningKeysFolder          string
+	SigningCertificateFileName string
+	// Lifetime is TokenLifetimeInSeconds (300 s). ValidFromAdjustment is ValidFromAdjustmentSeconds (-5 s).
+	Lifetime            time.Duration
+	ValidFromAdjustment time.Duration
+}
+
+// CertificatePath is the file the platform access token is signed with: the full path when set, otherwise the
+// keys folder under the parent of the working directory (how the .NET library resolves it). configured is true
+// when the full path was set explicitly, so that a missing file is an error rather than "no token".
+func (a AccessToken) CertificatePath(workingDir string) (path string, configured bool) {
+	if a.SigningCertificateFullPath != "" {
+		return a.SigningCertificateFullPath, true
+	}
+	return filepath.Join(filepath.Dir(workingDir), a.SigningKeysFolder, a.SigningCertificateFileName), false
+}
+
+// Cache is the CacheSettings section.
+type Cache struct {
+	// ProfileCacheLifetime is CacheSettings__ProfileCacheLifetimeSeconds (default 540 s).
+	ProfileCacheLifetime time.Duration
 }
 
 // PlatformFrontend is the PlatformFrontendSettings section, serialised as platformFrontendSettings in the global data.
-// Empty strings are omitted from the JSON, as null is in .NET.
+// Empty strings are omitted from the JSON, as null is in .NET. The fields keep the declaration order of the .NET class.
 type PlatformFrontend struct {
+	PostalCodesURL                 string `json:"postalCodesUrl"`
 	AltinnLogoURL                  string `json:"altinnLogoUrl"`
 	HelpCircleIllustrationURL      string `json:"helpCircleIllustrationUrl"`
-	PostalCodesURL                 string `json:"postalCodesUrl"`
 	LogoutURL                      string `json:"logoutUrl,omitempty"`
 	LoginURL                       string `json:"loginUrl,omitempty"`
 	UpgradeAuthenticationLevelURL  string `json:"upgradeAuthenticationLevelUrl,omitempty"`
@@ -111,6 +151,25 @@ func FromEnv(environ []string) (Config, error) {
 		Profile:        withTrailingSlash(get("PlatformSettings__ApiProfileEndpoint", base+"/profile/api/v1/")),
 		Authentication: withTrailingSlash(get("PlatformSettings__ApiAuthenticationEndpoint", base+"/authentication/api/v1/")),
 		Authorization:  withTrailingSlash(get("PlatformSettings__ApiAuthorizationEndpoint", base+"/authorization/api/v1/")),
+
+		AccessManagement: withTrailingSlash(get("PlatformSettings__ApiAccessManagementEndpoint", base+"/accessmanagement/api/v1/")),
+		WorkflowEngine:   withTrailingSlash(get("PlatformSettings__ApiWorkflowEngineEndpoint", "")),
+		SubscriptionKey:  get("PlatformSettings__SubscriptionKey", ""),
+	}
+
+	cfg.AccessToken = AccessToken{
+		SigningCertificateFullPath: get("AccessTokenSettings__AccessTokenSigningCertificateFullPath", ""),
+		SigningKeysFolder:          get("AccessTokenSettings__AccessTokenSigningKeysFolder", "accesstoken/"),
+		SigningCertificateFileName: get("AccessTokenSettings__AccessTokenSigningCertificateFileName", "accesstokencredentials.pfx"),
+	}
+	if cfg.AccessToken.Lifetime, err = secondsValue(get("AccessTokenSettings__TokenLifetimeInSeconds", "300")); err != nil {
+		return Config{}, fmt.Errorf("AccessTokenSettings__TokenLifetimeInSeconds: %w", err)
+	}
+	if cfg.AccessToken.ValidFromAdjustment, err = secondsValue(get("AccessTokenSettings__ValidFromAdjustmentSeconds", "-5")); err != nil {
+		return Config{}, fmt.Errorf("AccessTokenSettings__ValidFromAdjustmentSeconds: %w", err)
+	}
+	if cfg.Cache.ProfileCacheLifetime, err = secondsValue(get("CacheSettings__ProfileCacheLifetimeSeconds", "540")); err != nil {
+		return Config{}, fmt.Errorf("CacheSettings__ProfileCacheLifetimeSeconds: %w", err)
 	}
 
 	for k, v := range section(env, "featuremanagement__") {
@@ -215,6 +274,14 @@ func boolValue(s string) (bool, error) {
 		return false, fmt.Errorf("must be true or false, got %q", s)
 	}
 	return b, nil
+}
+
+func secondsValue(s string) (time.Duration, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil {
+		return 0, fmt.Errorf("must be a whole number of seconds, got %q", s)
+	}
+	return time.Duration(n) * time.Second, nil
 }
 
 func withTrailingSlash(s string) string {

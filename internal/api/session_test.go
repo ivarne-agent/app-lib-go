@@ -21,19 +21,12 @@ func (f *fakeRefresher) Refresh(_ context.Context, token string) (string, error)
 
 func TestStubsAnswer501Problem(t *testing.T) {
 	e := newEnv(t, envOpts{})
+	// The routes still in stubs.go; the handlers replace them one by one.
 	tests := []struct{ method, path string }{
-		{"GET", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/enriched"},
-		{"POST", "/ttd/testapp/instances?instanceOwnerPartyId=50002&language=nb"},
 		{"POST", "/ttd/testapp/instances/create?language=nb"},
-		{"GET", "/ttd/testapp/instances/50002/active"},
-		{"GET", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/bootstrap-form/form"},
-		{"GET", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/data/1d2c3b4a-0000-0000-0000-000000000000"},
-		{"PATCH", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/data"},
 		{"GET", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/validate"},
 		{"PUT", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/next"},
 		{"POST", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/resume"},
-		{"GET", "/ttd/testapp/api/v1/parties?allowedtoinstantiatefilter=true"},
-		{"PUT", "/ttd/testapp/api/v1/parties/50002"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {

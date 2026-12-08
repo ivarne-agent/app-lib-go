@@ -3,15 +3,19 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
 )
 
 // The page IndexPageGenerator.Generate writes in .NET (Altinn.App.Core/Internal/App/IndexPageGenerator.cs), as a
@@ -67,24 +71,36 @@ const appDistBaseURL = "https://altinn.studio/designer/app-dist"
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.FromContext(r.Context())
 
-	// Always issue the antiforgery pair, also when about to redirect, as .NET does.
+	// Always issue the antiforgery pair, also when about to redirect, as .NET does. The antiforgery service also
+	// writes Pragma: no-cache on this action's responses.
 	if err := s.csrf.issue(w, r, subjectOf(p)); err != nil {
 		s.fail(w, r, "issuing xsrf token", err)
 		return
 	}
+	w.Header().Set("Pragma", "no-cache")
 
 	if p == nil && !s.anonymousStateless() {
-		http.Redirect(w, r, s.loginURL(r), http.StatusFound)
+		redirect(w, s.loginURL(r))
 		return
 	}
 
-	// The party-selection redirects of HomeController.GetPartySelectionRedirect need Register, Profile and
-	// Authorization. Not in M0; the frontend's own index loader redirects to /party-selection when no party is selected.
+	var details *lazyDetails
+	if p != nil && p.Kind == auth.KindUser {
+		details = s.userDetails(r, p)
+		to, err := s.partySelectionRedirect(r, details)
+		if err != nil {
+			s.failPlatform(w, r, "loading user details", err)
+			return
+		}
+		if to != "" {
+			redirect(w, to)
+			return
+		}
+	}
 
-	// Authenticated is not enough for a stateful app here either, but all of this needs the platform.
-	data, err := s.globalData(r, p)
+	data, err := s.globalData(r, p, details)
 	if err != nil {
-		s.fail(w, r, "building global data", err)
+		s.failPlatform(w, r, "building global data", err)
 		return
 	}
 	body, err := s.renderIndex(r, data)
@@ -95,7 +111,64 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	writeBytes(w, http.StatusOK, "text/html; charset=utf-8", body)
 }
 
-func (s *Server) renderIndex(r *http.Request, global map[string]any) ([]byte, error) {
+// failPlatform is fail, except that a missing platform client is the 501 of an unfinished runtime.
+func (s *Server) failPlatform(w http.ResponseWriter, r *http.Request, what string, err error) {
+	if errors.Is(err, errNoPlatform) {
+		s.notImplemented(w, what+" (platform clients are not configured)", "M1")
+		return
+	}
+	s.fail(w, r, what, err)
+}
+
+// redirect answers 302 with no body, as ASP.NET's Redirect does.
+func redirect(w http.ResponseWriter, location string) {
+	w.Header().Set("Location", location)
+	w.WriteHeader(http.StatusFound)
+}
+
+// partySelectionRedirect is HomeController.GetPartySelectionRedirect for a logged-in user: where the browser goes
+// before the app, or "" for none. Every redirect goes to /{org}/{app}/party-selection/403 (the user cannot act for
+// the selected party, or no party may instantiate) or /party-selection/explained (more than one party to choose
+// from, and the user or the app wants to be asked).
+func (s *Server) partySelectionRedirect(r *http.Request, details *lazyDetails) (string, error) {
+	path := strings.ToLower(r.URL.Path)
+	if strings.Contains(path, "/party-selection/") || strings.HasSuffix(path, "/party-selection") || strings.Contains(path, "/instance/") {
+		return "", nil
+	}
+	if dt := s.statelessDataType(); s.isStateless() && dt != nil && dt.AllowAnonymousOnStateless {
+		return "", nil
+	}
+
+	prefix := "/" + s.files.Org() + "/" + s.files.App() + "/party-selection/"
+	d, err := details.get()
+	switch {
+	case errors.Is(err, accessmanagement.ErrNoUserDetails):
+		// AuthenticationContextException: the profile, or the selected party, could not be loaded.
+		return prefix + "403", nil
+	case err != nil:
+		return "", err
+	case d.CanRepresent == nil || !*d.CanRepresent, len(d.PartiesAllowedToInstantiate) == 0:
+		return prefix + "403", nil
+	case len(d.PartiesAllowedToInstantiate) == 1:
+		return "", nil
+	}
+
+	var prompt string
+	if raw, ok := s.files.ApplicationMetadata(nil, false).Get("promptForParty"); ok {
+		_ = json.Unmarshal(raw, &prompt)
+	}
+	switch {
+	case strings.EqualFold(prompt, "always"):
+		return prefix + "explained", nil
+	case strings.EqualFold(prompt, "never"):
+		return "", nil
+	case d.Profile.ProfileSettingPreference != nil && d.Profile.ProfileSettingPreference.DoNotPromptForParty:
+		return "", nil
+	}
+	return prefix + "explained", nil
+}
+
+func (s *Server) renderIndex(r *http.Request, global *globalState) ([]byte, error) {
 	globalJSON, err := json.Marshal(global)
 	if err != nil {
 		return nil, fmt.Errorf("encoding global data: %w", err)
@@ -177,57 +250,64 @@ func subjectOf(p *auth.Principal) string {
 	return strconv.Itoa(p.UserID) + "/" + p.Org + "/" + p.OrgNumber
 }
 
+// onEntryShow is applicationMetadata.onEntry.show.
+func (s *Server) onEntryShow() string {
+	raw, _ := s.files.ApplicationMetadata(nil, false).Get("onEntry")
+	var onEntry struct{ Show string }
+	_ = json.Unmarshal(raw, &onEntry)
+	return onEntry.Show
+}
+
+// isStateless reports whether the app starts without an instance (HomeController.IsStatelessApp).
+func (s *Server) isStateless() bool {
+	show := s.onEntryShow()
+	return show != "new-instance" && show != "select-instance"
+}
+
+type statelessType struct {
+	ID                        string
+	AllowAnonymousOnStateless bool
+}
+
+// statelessDataType is HomeController.GetStatelessDataType: the entry folder's default data type, else a logic
+// data type bound to the folder's task, else any logic data type. Nil when there is none.
+func (s *Server) statelessDataType() *statelessType {
+	show := s.onEntryShow()
+	var dts []dataTypeLogic
+	raw, _ := s.files.ApplicationMetadata(nil, false).Get("dataTypes")
+	_ = json.Unmarshal(raw, &dts)
+
+	folderDefault := s.files.DefaultDataType(show)
+	pick := slices.IndexFunc(dts, func(d dataTypeLogic) bool { return folderDefault != "" && d.ID == folderDefault })
+	if pick < 0 { // DataType.IsBoundToTask: v9 reads taskIds only
+		pick = slices.IndexFunc(dts, func(d dataTypeLogic) bool { return slices.Contains(d.TaskIDs, show) && d.hasLogic() })
+	}
+	if pick < 0 {
+		pick = slices.IndexFunc(dts, dataTypeLogic.hasLogic)
+	}
+	if pick < 0 {
+		return nil
+	}
+	return &statelessType{ID: dts[pick].ID, AllowAnonymousOnStateless: dts[pick].AppLogic != nil && dts[pick].AppLogic.AllowAnonymousOnStateless}
+}
+
+type dataTypeLogic struct {
+	ID       string   `json:"id"`
+	TaskIDs  []string `json:"taskIds"`
+	AppLogic *struct {
+		ClassRef                  *string `json:"classRef"`
+		AllowAnonymousOnStateless bool    `json:"allowAnonymousOnStateless"`
+	} `json:"appLogic"`
+}
+
+func (d dataTypeLogic) hasLogic() bool { return d.AppLogic != nil && d.AppLogic.ClassRef != nil }
+
 // anonymousStateless reports whether an anonymous browser may see the app: a stateless app whose entry data type
 // allows anonymous use (HomeController.ShouldShowAppView).
 func (s *Server) anonymousStateless() bool {
-	meta := s.files.ApplicationMetadata(nil, false)
-	var onEntry struct{ Show string }
-	raw, _ := json.Marshal(meta["onEntry"])
-	_ = json.Unmarshal(raw, &onEntry)
-	if onEntry.Show == "new-instance" || onEntry.Show == "select-instance" {
+	if !s.isStateless() {
 		return false
 	}
-
-	var dts []struct {
-		ID       string `json:"id"`
-		TaskID   string `json:"taskId"`
-		AppLogic *struct {
-			ClassRef                  *string `json:"classRef"`
-			AllowAnonymousOnStateless bool    `json:"allowAnonymousOnStateless"`
-		} `json:"appLogic"`
-	}
-	raw, _ = json.Marshal(meta["dataTypes"])
-	_ = json.Unmarshal(raw, &dts)
-
-	// GetStatelessDataType: the folder's default data type, else a logic data type bound to the folder's task,
-	// else any logic data type.
-	var folderDefault string
-	if ui, err := s.files.UIConfiguration(); err == nil {
-		if folders, ok := ui["folders"].(map[string]any); ok {
-			if f, ok := folders[onEntry.Show].(map[string]any); ok {
-				if m, ok := f["defaultDataType"].(json.RawMessage); ok {
-					_ = json.Unmarshal(m, &folderDefault)
-				}
-			}
-		}
-	}
-	hasLogic := func(i int) bool { return dts[i].AppLogic != nil && dts[i].AppLogic.ClassRef != nil }
-	pick := -1
-	for i := range dts {
-		if folderDefault != "" && dts[i].ID == folderDefault {
-			pick = i
-			break
-		}
-	}
-	for i := range dts {
-		if pick < 0 && dts[i].TaskID == onEntry.Show && hasLogic(i) {
-			pick = i
-		}
-	}
-	for i := range dts {
-		if pick < 0 && hasLogic(i) {
-			pick = i
-		}
-	}
-	return pick >= 0 && dts[pick].AppLogic != nil && dts[pick].AppLogic.AllowAnonymousOnStateless
+	dt := s.statelessDataType()
+	return dt != nil && dt.AllowAnonymousOnStateless
 }

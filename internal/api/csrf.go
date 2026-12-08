@@ -40,7 +40,8 @@ func (c *csrf) requestToken(cookieToken, subject string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
-// issue sets both cookies, reusing the cookie token when the browser already has a well-formed one.
+// issue sets both cookies like .NET: AS-XSRF-TOKEN with SameSite=Strict and HttpOnly, XSRF-TOKEN with neither
+// (the framework's defaults; the index action only clears HttpOnly on the second), reusing the cookie token when the browser already has a well-formed one.
 func (c *csrf) issue(w http.ResponseWriter, r *http.Request, subject string) error {
 	cookieToken := ""
 	if ck, err := r.Cookie(csrfCookieTokenName); err == nil && validCookieToken(ck.Value) {
@@ -51,9 +52,9 @@ func (c *csrf) issue(w http.ResponseWriter, r *http.Request, subject string) err
 			return err
 		}
 		cookieToken = base64.RawURLEncoding.EncodeToString(b)
-		http.SetCookie(w, &http.Cookie{Name: csrfCookieTokenName, Value: cookieToken, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		http.SetCookie(w, &http.Cookie{Name: csrfCookieTokenName, Value: cookieToken, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	}
-	http.SetCookie(w, &http.Cookie{Name: csrfRequestCookie, Value: c.requestToken(cookieToken, subject), Path: "/", SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: csrfRequestCookie, Value: c.requestToken(cookieToken, subject), Path: "/"})
 	return nil
 }
 

@@ -21,7 +21,7 @@ func TestAppFileEndpoints(t *testing.T) {
 		{"metadata", "/ttd/testapp/api/v1/applicationmetadata", 200, "application/json", []string{`"id":"ttd/testapp"`, `"versionId":null`, `"autoDeleteOnProcessEnd":false`, `"altinnNugetVersion":`, `"show":"new-instance"`, `"features":{}`}, nil},
 		{"metadata for another app is a conflict", "/ttd/other/api/v1/applicationmetadata", 409, "text/plain", []string{"This is ttd/testapp, and not the app you are looking for: ttd/other!"}, nil},
 		{"metadata checkOrgApp=false", "/ttd/other/api/v1/applicationmetadata?checkOrgApp=false", 200, "application/json", []string{`"id":"ttd/testapp"`}, nil},
-		{"metadata bad bool", "/ttd/testapp/api/v1/applicationmetadata?checkOrgApp=maybe", 400, "application/problem+json", nil, nil},
+		{"metadata bad bool", "/ttd/testapp/api/v1/applicationmetadata?checkOrgApp=maybe", 400, "application/problem+json", []string{`"title":"One or more validation errors occurred."`, `"errors":{"checkOrgApp":["The value 'maybe' is not valid."]}`}, nil},
 		{"policy", "/ttd/testapp/api/v1/meta/authorizationpolicy", 200, "text/xml", []string{"<xacml:Policy"}, []string{"\ufeff"}},
 		{"policy for another app", "/ttd/other/api/v1/meta/authorizationpolicy", 409, "text/plain", nil, nil},
 		{"process", "/ttd/testapp/api/v1/meta/process", 200, "text/xml", []string{"<bpmn:definitions"}, []string{"\ufeff"}},
@@ -31,19 +31,19 @@ func TestAppFileEndpoints(t *testing.T) {
 		{"texts falls back to nb", "/ttd/testapp/api/v1/texts/sv", 200, "application/json", []string{`"language":"nb"`}, nil},
 		{"texts bad language", "/ttd/testapp/api/v1/texts/nob", 400, "text/plain", []string{"Language code should consists of two characters"}, nil},
 		{"settings", "/ttd/testapp/api/v1/applicationsettings", 200, "application/json", []string{`"someSetting":"x"`, `"appOidcProvider":"idporten"`}, nil},
-		{"footer", "/ttd/testapp/api/v1/footer", 200, "application/json", []string{`"general.accessibility"`}, nil},
-		{"jsonschema", "/ttd/testapp/api/jsonschema/model", 200, "application/json", []string{`"properties"`}, nil},
+		{"footer", "/ttd/testapp/api/v1/footer", 200, "text/plain", []string{`"general.accessibility"`}, nil},
+		{"jsonschema", "/ttd/testapp/api/jsonschema/model", 200, "text/plain", []string{`"properties"`}, nil},
 		{"jsonschema unknown", "/ttd/testapp/api/jsonschema/nope", 404, "application/problem+json", nil, nil},
 		{"xsdschema", "/ttd/testapp/api/xsdschema/model", 200, "application/xml", []string{"<xsd:schema"}, nil},
-		{"xsdschema unknown", "/ttd/testapp/api/xsdschema/nope", 404, "", nil, nil},
+		{"xsdschema unknown", "/ttd/testapp/api/xsdschema/nope", 404, "application/problem+json", []string{`"title":"Not Found"`, `"traceId":"00-`}, nil},
 		{"validationconfig absent", "/ttd/testapp/api/validationconfig/model", 204, "", nil, nil},
-		{"layouts", "/ttd/testapp/api/layouts/form", 200, "application/json", []string{`{"Side1":{`, `"type":"Header"`}, nil},
-		{"layouts unknown folder", "/ttd/testapp/api/layouts/nope", 200, "application/json", []string{`{}`}, nil},
-		{"layoutsettings", "/ttd/testapp/api/layoutsettings/form", 200, "application/json", []string{`"order"`}, nil},
+		{"layouts", "/ttd/testapp/api/layouts/form", 200, "text/plain", []string{`{"Side1":{`, `"type":"Header"`}, nil},
+		{"layouts unknown folder", "/ttd/testapp/api/layouts/nope", 200, "text/plain", []string{`{}`}, nil},
+		{"layoutsettings", "/ttd/testapp/api/layoutsettings/form", 200, "text/plain", []string{`"order"`}, nil},
 		{"layoutsettings unknown", "/ttd/testapp/api/layoutsettings/nope", 204, "", nil, nil},
 		{"layoutsets is obsolete", "/ttd/testapp/api/layoutsets", 400, "text/plain", []string{"Layout-sets no longer exist"}, nil},
 		{"options", "/ttd/testapp/api/options/fruits", 200, "application/json", []string{`{"value":"apple","label":"Eple","description":"Rod frukt"}`, `{"value":2,"label":"Tall"}`, `{"value":true,"label":"Ja","helpText":"hjelp"}`}, nil},
-		{"options unknown", "/ttd/testapp/api/options/nope", 404, "", nil, nil},
+		{"options unknown", "/ttd/testapp/api/options/nope", 404, "application/problem+json", []string{`"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5"`}, nil},
 		{"options library ref", "/ttd/testapp/api/options/lib**ttd**colors**1", 501, "application/problem+json", nil, nil},
 	}
 	for _, tt := range tests {
@@ -199,7 +199,7 @@ func TestHealthAndSecurityHeaders(t *testing.T) {
 			"X-Frame-Options": "deny", "X-Content-Type-Options": "nosniff", "X-XSS-Protection": "0",
 			"Referrer-Policy": "no-referrer", "Cache-Control": "no-store,no-cache",
 		} {
-			if got := w.Header().Get(k); got != want {
+			if got := headerValue(w.Header(), k); got != want {
 				t.Errorf("%s: %s = %q, want %q", path, k, got, want)
 			}
 		}
@@ -215,4 +215,59 @@ func TestMethodNotAllowed(t *testing.T) {
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d", w.Code)
 	}
+}
+
+// The .NET answers for what is not a route (empty 404), a route with another method (empty 405 with Allow) and a
+// controller's NotFound() (problem+json), captured from the reference app on 2026-12-08.
+func TestUnmatchedRequestsAnswerLikeAspNet(t *testing.T) {
+	e := newEnv(t, envOpts{})
+	tests := []struct {
+		name, method, path string
+		status             int
+		allow              string
+	}{
+		{"unknown route", "GET", "/ttd/testapp/api/v1/nope", 404, ""},
+		{"unknown file", "GET", "/ttd/testapp/nothing.txt", 404, ""},
+		{"wrong method", "POST", "/ttd/testapp/api/v1/applicationmetadata", 405, "GET"},
+		{"wrong method on a parameterised route", "DELETE", "/ttd/testapp/api/v1/texts/nb", 405, "GET"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := e.do(request{method: tt.method, path: tt.path})
+			if w.Code != tt.status || w.Body.Len() != 0 || w.Header().Get("Content-Type") != "" {
+				t.Fatalf("got %d %q (%q), want an empty %d", w.Code, w.Body, w.Header().Get("Content-Type"), tt.status)
+			}
+			if got := w.Header().Get("Allow"); tt.allow != "" && !strings.Contains(got, tt.allow) {
+				t.Fatalf("Allow = %q, want %q", got, tt.allow)
+			}
+		})
+	}
+}
+
+func TestResponsesCarryTheDotNetHeaders(t *testing.T) {
+	w := newEnv(t, envOpts{}).get("/ttd/testapp/api/v1/applicationlanguages")
+	for k, want := range map[string]string{
+		"Request-Context": "appId=", "X-Frame-Options": "deny", "X-Content-Type-Options": "nosniff",
+		"Referrer-Policy": "no-referrer", "Cache-Control": "no-store,no-cache",
+	} {
+		if got := w.Header().Get(k); got != want {
+			t.Errorf("%s = %q, want %q", k, got, want)
+		}
+	}
+	if got := w.Header()["X-XSS-Protection"]; len(got) != 1 || got[0] != "0" { // written in the case .NET uses
+		t.Errorf("X-XSS-Protection = %q", got)
+	}
+	if got := w.Header().Get("Pragma"); got != "" {
+		t.Errorf("Pragma = %q, only the index page sets it", got)
+	}
+}
+
+// headerValue reads a header case-insensitively: the security middleware writes X-XSS-Protection in the case .NET uses.
+func headerValue(h http.Header, key string) string {
+	for k, v := range h {
+		if strings.EqualFold(k, key) && len(v) > 0 {
+			return v[0]
+		}
+	}
+	return ""
 }

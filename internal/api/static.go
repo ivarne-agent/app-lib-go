@@ -11,17 +11,17 @@ import (
 // so no listing is ever produced.
 func serveFS(w http.ResponseWriter, r *http.Request, fsys fs.FS, rel string) {
 	if fsys == nil {
-		http.NotFound(w, r)
+		writeEmptyStatus(w, http.StatusNotFound)
 		return
 	}
 	rel = path.Clean("/" + rel)[1:] // collapses "..", fs.FS would refuse them anyway
 	if rel == "" {
-		http.NotFound(w, r)
+		writeEmptyStatus(w, http.StatusNotFound)
 		return
 	}
 	st, err := fs.Stat(fsys, rel)
 	if err != nil || st.IsDir() {
-		http.NotFound(w, r)
+		writeEmptyStatus(w, http.StatusNotFound)
 		return
 	}
 	http.ServeFileFS(w, r, fsys, rel)

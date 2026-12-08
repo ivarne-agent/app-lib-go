@@ -10,6 +10,10 @@ import (
 
 const metadataCacheControl = "public,max-age=60"
 
+// contentTypeText is what the controllers that return JSON held in a string (ContentResult) answer with: the app
+// files layouts, layoutsettings, footer and jsonschema are text/plain in .NET, although their body is JSON.
+const contentTypeText = "text/plain; charset=utf-8"
+
 // checkOrgApp mirrors the 409 the metadata controller returns when the URL names another app.
 func (s *Server) checkOrgApp(w http.ResponseWriter, r *http.Request) bool {
 	org, app := r.PathValue("org"), r.PathValue("app")
@@ -30,7 +34,7 @@ func (s *Server) handleApplicationMetadata(w http.ResponseWriter, r *http.Reques
 		case "false":
 			check = false
 		default:
-			writeProblem(w, http.StatusBadRequest, "The value '"+v+"' is not valid for checkOrgApp.", nil)
+			writeValidationProblem(w, map[string][]string{"checkOrgApp": {"The value '" + v + "' is not valid."}})
 			return
 		}
 	}
@@ -49,7 +53,7 @@ func (s *Server) xmlFile(content func() []byte) http.HandlerFunc {
 		}
 		b := content()
 		if b == nil {
-			http.NotFound(w, r)
+			writeNotFound(w)
 			return
 		}
 		writeBytes(w, http.StatusOK, "text/xml; charset=utf-8", b)
@@ -77,7 +81,7 @@ func (s *Server) handleTexts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if text == nil {
-		http.NotFound(w, r)
+		writeNotFound(w)
 		return
 	}
 	writeJSON(w, http.StatusOK, text)
@@ -110,14 +114,14 @@ func (s *Server) handleJSONSchema(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusNotFound, "Could not find the json schema for data type '"+r.PathValue("id")+"'", nil)
 		return
 	}
-	writeBytes(w, http.StatusOK, "application/json; charset=utf-8", m.JSONSchema)
+	writeBytes(w, http.StatusOK, contentTypeText, m.JSONSchema)
 }
 
 // GET api/xsdschema/{id}
 func (s *Server) handleXSDSchema(w http.ResponseWriter, r *http.Request) {
 	m := s.files.Model(r.PathValue("id"))
 	if m == nil || m.XSD == nil {
-		http.NotFound(w, r)
+		writeNotFound(w)
 		return
 	}
 	writeBytes(w, http.StatusOK, "application/xml; charset=utf-8", m.XSD)
@@ -135,7 +139,7 @@ func (s *Server) handleValidationConfig(w http.ResponseWriter, r *http.Request) 
 
 // GET api/layouts/{id}
 func (s *Server) handleLayouts(w http.ResponseWriter, r *http.Request) {
-	writeBytes(w, http.StatusOK, "application/json; charset=utf-8", s.files.Layouts(r.PathValue("id")))
+	writeBytes(w, http.StatusOK, contentTypeText, s.files.Layouts(r.PathValue("id")))
 }
 
 // GET api/layoutsettings/{id}: 204 for an unknown folder, as Ok(null) gives.
@@ -145,7 +149,7 @@ func (s *Server) handleLayoutSettings(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	writeBytes(w, http.StatusOK, "application/json; charset=utf-8", b)
+	writeBytes(w, http.StatusOK, contentTypeText, b)
 }
 
 // GET api/layoutsets: obsolete in .NET, always 400.
@@ -160,7 +164,7 @@ func (s *Server) handleFooter(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	writeBytes(w, http.StatusOK, "application/json; charset=utf-8", b)
+	writeBytes(w, http.StatusOK, contentTypeText, b)
 }
 
 // GET api/options/{optionsIdOrLibraryRef}: options from options/<id>.json only.
@@ -177,7 +181,7 @@ func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if opts == nil {
-		http.NotFound(w, r)
+		writeNotFound(w)
 		return
 	}
 	// A static file provider has no downstream parameters, so the header is present and empty.

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/application/application-metadata.schema.v1.json",
+  "id": "ttd/dotnet-form-app",
+  "org": "ttd",
+  "title": { "nb": "Go skjemaapp", "en": "Go form app" },
+  "dataTypes": [
+    {
+      "id": "skjema",
+      "allowedContentTypes": ["application/json"],
+      "appLogic": {
+        "autoCreate": true,
+        "classRef": "Altinn.App.Models.skjema.skjema",
+        "allowAnonymousOnStateless": false,
+        "autoDeleteOnProcessEnd": false
+      },
+      "taskIds": ["Task_1"],
+      "maxCount": 1,
+      "minCount": 1,
+      "enableFileScan": false,
+      "validationErrorOnPendingFileScan": false,
+      "enabledFileAnalysers": [],
+      "enabledFileValidators": []
+    }
+  ],
+  "partyTypesAllowed": {
+    "bankruptcyEstate": false,
+    "organisation": true,
+    "person": true,
+    "subUnit": false
+  },
+  "autoDeleteOnProcessEnd": false
+}

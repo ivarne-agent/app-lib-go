@@ -1,8 +1,10 @@
 package config
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestDefaults(t *testing.T) {
@@ -86,9 +88,71 @@ func TestListenAddr(t *testing.T) {
 func TestInvalidValues(t *testing.T) {
 	for _, env := range []string{
 		"AppSettings__DisableCsrfCheck=maybe", "FeatureManagement__X=1x", "PlatformFrontendSettings__Development=nah",
+		"CacheSettings__ProfileCacheLifetimeSeconds=ten", "AccessTokenSettings__TokenLifetimeInSeconds=1.5",
 	} {
 		if _, err := FromEnv([]string{env}); err == nil {
 			t.Errorf("%s: expected an error", env)
 		}
+	}
+}
+
+func TestPlatformClientSettings(t *testing.T) {
+	d, err := FromEnv(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDefault := Platform{
+		Storage:          "http://local.altinn.cloud:8000/storage/api/v1/",
+		Register:         "http://local.altinn.cloud:8000/register/api/v1/",
+		Profile:          "http://local.altinn.cloud:8000/profile/api/v1/",
+		Authentication:   "http://local.altinn.cloud:8000/authentication/api/v1/",
+		Authorization:    "http://local.altinn.cloud:8000/authorization/api/v1/",
+		AccessManagement: "http://local.altinn.cloud:8000/accessmanagement/api/v1/",
+	}
+	if d.Platform != wantDefault {
+		t.Errorf("platform defaults = %+v, want %+v", d.Platform, wantDefault)
+	}
+	if d.Cache.ProfileCacheLifetime != 540*time.Second {
+		t.Errorf("profile cache lifetime = %v, want 540s", d.Cache.ProfileCacheLifetime)
+	}
+	wantToken := AccessToken{
+		SigningKeysFolder: "accesstoken/", SigningCertificateFileName: "accesstokencredentials.pfx",
+		Lifetime: 300 * time.Second, ValidFromAdjustment: -5 * time.Second,
+	}
+	if d.AccessToken != wantToken {
+		t.Errorf("access token defaults = %+v, want %+v", d.AccessToken, wantToken)
+	}
+
+	c, err := FromEnv([]string{
+		"PlatformSettings__ApiAccessManagementEndpoint=http://x/accessmanagement/api/v1",
+		"PlatformSettings__ApiWorkflowEngineEndpoint=http://wf/api/v1",
+		"PlatformSettings__SubscriptionKey=secret",
+		"AccessTokenSettings__AccessTokenSigningCertificateFullPath=/certs/a.pfx",
+		"AccessTokenSettings__TokenLifetimeInSeconds=60",
+		"AccessTokenSettings__ValidFromAdjustmentSeconds=-10",
+		"CacheSettings__ProfileCacheLifetimeSeconds=30",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Platform.AccessManagement != "http://x/accessmanagement/api/v1/" || c.Platform.WorkflowEngine != "http://wf/api/v1/" ||
+		c.Platform.SubscriptionKey != "secret" {
+		t.Errorf("platform = %+v", c.Platform)
+	}
+	if c.AccessToken.SigningCertificateFullPath != "/certs/a.pfx" || c.AccessToken.Lifetime != time.Minute ||
+		c.AccessToken.ValidFromAdjustment != -10*time.Second || c.Cache.ProfileCacheLifetime != 30*time.Second {
+		t.Errorf("access token / cache = %+v / %+v", c.AccessToken, c.Cache)
+	}
+}
+
+func TestCertificatePath(t *testing.T) {
+	def := AccessToken{SigningKeysFolder: "accesstoken/", SigningCertificateFileName: "accesstokencredentials.pfx"}
+	if p, configured := def.CertificatePath("/srv/app/run"); p != filepath.FromSlash("/srv/app/accesstoken/accesstokencredentials.pfx") || configured {
+		t.Errorf("default = %q, %v", p, configured)
+	}
+	set := def
+	set.SigningCertificateFullPath = "/certs/a.pfx"
+	if p, configured := set.CertificatePath("/srv/app/run"); p != "/certs/a.pfx" || !configured {
+		t.Errorf("full path = %q, %v", p, configured)
 	}
 }

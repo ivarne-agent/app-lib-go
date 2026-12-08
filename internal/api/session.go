@@ -65,7 +65,7 @@ func (s *Server) handleKeepAlive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: s.cfg.RuntimeCookieName, Value: token, Domain: s.cfg.HostName,
+		Name: s.cfg.RuntimeCookieName, Value: token, Domain: s.cfg.HostName, Path: "/",
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	})
 	w.WriteHeader(http.StatusOK)
