@@ -40,14 +40,6 @@ import (
 	"altinn.studio/app-lib-go/internal/platform/storage"
 )
 
-// frontendDistEnv names a directory with the frontend bundle, for runs that do not embed it or load it from a CDN.
-// It is specific to this runtime; .NET has no counterpart because the bundle ships inside the Altinn.App.Api package.
-const frontendDistEnv = "APP_FRONTEND_DIST"
-
-// orgListEnv overrides where the Altinn CDN's org list (orgName and orgLogoUrl of the global data) is read from, for
-// networks that cannot reach altinncdn.no. Specific to this runtime; .NET hard-codes the URL.
-const orgListEnv = "APP_ORG_LIST_URL"
-
 // shutdownTimeout is the .NET app's graceful shutdown timeout (ConfigureGracefulShutdown).
 const shutdownTimeout = 20 * time.Second
 
@@ -123,8 +115,8 @@ func New(opts ...Option) (*App, error) {
 		if frontend, err = fs.Sub(o.frontend, rootOrDot(o.frontendRoot)); err != nil {
 			return nil, fmt.Errorf("frontend files: %w", err)
 		}
-	case os.Getenv(frontendDistEnv) != "":
-		frontend = os.DirFS(os.Getenv(frontendDistEnv))
+	case cfg.FrontendDist != "":
+		frontend = os.DirFS(cfg.FrontendDist)
 	}
 
 	pc, err := newPlatformClients(cfg, files, log)
@@ -149,7 +141,7 @@ func New(opts ...Option) (*App, error) {
 		Register:  pc.register,
 		Profile:   pc.profile,
 		Parties:   pc.parties,
-		Orgs:      api.NewCDNOrgs(files.Org(), os.Getenv(orgListEnv)),
+		Orgs:      api.NewCDNOrgs(files.Org(), cfg.OrgListURL),
 		Hooks:     a.registry(),
 	})
 	if err != nil {
@@ -168,16 +160,7 @@ func (a *App) CheckRegistrations() error {
 	if a.files == nil {
 		return errNotCreated
 	}
-	dataTypes, _ := a.files.ApplicationMetadata(nil, false).Get("dataTypes")
-	if len(dataTypes) == 0 {
-		dataTypes = []byte("[]")
-	}
-	return a.checkHooksFromFiles(dataTypes, a.files.Process(), func(dataType string) []byte {
-		if m := a.files.Model(dataType); m != nil {
-			return m.JSONSchema
-		}
-		return nil
-	})
+	return a.registry().check(a.files)
 }
 
 // Handler returns the HTTP handler for the whole app, for tests and for embedding in another server.
@@ -254,14 +237,9 @@ func newPlatformClients(cfg config.Config, files interface {
 	pat := platformAccessToken(cfg, files, log)
 
 	st, err := storage.New(storage.Options{
-		BaseURL:         cfg.Platform.Storage,
-		SubscriptionKey: cfg.Platform.SubscriptionKey,
-		TokenFromContext: func(ctx context.Context) (string, bool) {
-			if p, ok := auth.FromContext(ctx); ok {
-				return p.Token, true
-			}
-			return "", false
-		},
+		BaseURL:          cfg.Platform.Storage,
+		SubscriptionKey:  cfg.Platform.SubscriptionKey,
+		TokenFromContext: auth.TokenFromContext,
 	})
 	if err != nil {
 		return platformClients{}, fmt.Errorf("storage client: %w", err)

@@ -48,7 +48,7 @@ func queryBool(r *http.Request, name string) bool {
 }
 
 // handleParties is PartiesController.Get. Users get the parties they can represent (or those that may instantiate
-// with allowedtoinstantiatefilter=true), masked. Other kinds of callers are not supported in M1.
+// with allowedtoinstantiatefilter=true), masked. Other kinds of callers are not supported.
 func (s *Server) handleParties(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.needAuth(w, r)
 	if !ok {

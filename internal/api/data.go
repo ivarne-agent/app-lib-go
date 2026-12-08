@@ -1,6 +1,7 @@
 package api
 
 import (
+	"altinn.studio/app-lib-go/internal/guid"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/storage"
 )
@@ -27,15 +29,20 @@ func schemaOpts(sc *formdata.Schema) []formdata.Option {
 	return []formdata.Option{formdata.WithSchema(sc)}
 }
 
-// fillNulls gives the document the shape the .NET model has when it is serialized: every property of the schema is
-// there, null where it has no value, in every object and every row. The frontend depends on it: its JSON patches
-// start with a `test` of the old value, and `{"op":"test","path":"/navn","value":null}` fails on a missing property
-// (docs/m1-reference/README.md, PATCH details). A property that is removed by a patch is null again afterwards, as in
-// the capture (exchange 19).
+// shape gives a document of the data type the shape the .NET model has when it is serialized: every property of the
+// schema is there, null where it has no value, in every object and every row. It is the only place that does it, and
+// it is called where a document enters or changes: when it is created (autoCreateForTask), read (readFormData),
+// patched (handlePatch, so the hooks see the shape) and before it is saved (saveWork, after the hooks may have
+// changed it).
+//
+// The frontend depends on the shape: its JSON patches start with a `test` of the old value, and
+// `{"op":"test","path":"/navn","value":null}` fails on a missing property (docs/m1-reference/README.md, PATCH
+// details). A property that is removed by a patch is null again afterwards, as in the capture (exchange 19).
 //
 // The nulls are added with `add` operations, because Document.Set removes a property instead of storing null when
 // the schema type is a non-nullable number.
-func fillNulls(doc *formdata.Document, sc *formdata.Schema) error {
+func (s *Server) shape(doc *formdata.Document, dataTypeID string) error {
+	sc := s.files.Schema(dataTypeID)
 	if sc == nil {
 		return nil
 	}
@@ -93,15 +100,14 @@ func shapeProblems(doc *formdata.Document) []string {
 // dataLoader is the DataLoader of the hooks, over the Storage client and the token of the request.
 type dataLoader struct {
 	s    *Server
-	m    *appModel
 	in   *instance.Instance
 	docs map[string]*formdata.Document
 }
 
 // newLoader returns a loader that already holds the documents of work.Changed, so a hook that asks for an element
 // the request changed gets the changed state.
-func (s *Server) newLoader(m *appModel, in *instance.Instance, work *DataWork) *dataLoader {
-	l := &dataLoader{s: s, m: m, in: in, docs: map[string]*formdata.Document{}}
+func (s *Server) newLoader(in *instance.Instance, work *DataWork) *dataLoader {
+	l := &dataLoader{s: s, in: in, docs: map[string]*formdata.Document{}}
 	for _, c := range work.Changed {
 		if c.DataElement.ID != "" {
 			l.docs[c.DataElement.ID] = c.Current
@@ -114,11 +120,11 @@ func (l *dataLoader) FormData(ctx context.Context, dataElementID string) (*formd
 	if d, ok := l.docs[dataElementID]; ok {
 		return d, nil
 	}
-	el, dt, err := l.s.findElement(l.m, l.in, dataElementID)
+	el, dt, err := l.s.findElement(l.in, dataElementID)
 	if err != nil {
 		return nil, err
 	}
-	doc, err := l.s.readFormData(ctx, l.m, l.in, el, dt)
+	doc, err := l.s.readFormData(ctx, l.in, el, dt)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +133,7 @@ func (l *dataLoader) FormData(ctx context.Context, dataElementID string) (*formd
 }
 
 func (l *dataLoader) Binary(ctx context.Context, dataElementID string) ([]byte, error) {
-	if _, _, err := l.s.findElement(l.m, l.in, dataElementID); err != nil {
+	if _, _, err := l.s.findElement(l.in, dataElementID); err != nil {
 		return nil, err
 	}
 	c, err := l.s.storage.GetData(ctx, l.in.ID, dataElementID)
@@ -138,10 +144,10 @@ func (l *dataLoader) Binary(ctx context.Context, dataElementID string) ([]byte, 
 }
 
 // findElement finds a data element of the instance and its data type in the application metadata.
-func (s *Server) findElement(m *appModel, in *instance.Instance, id string) (instance.DataElement, *dataType, error) {
+func (s *Server) findElement(in *instance.Instance, id string) (instance.DataElement, *appfiles.DataType, error) {
 	for _, el := range in.Data {
 		if el.ID == id {
-			dt := m.dataType(el.DataType)
+			dt := s.files.DataType(el.DataType)
 			if dt == nil {
 				return el, nil, fmt.Errorf("data element %s has data type %q, which is not in applicationmetadata.json", id, el.DataType)
 			}
@@ -152,25 +158,21 @@ func (s *Server) findElement(m *appModel, in *instance.Instance, id string) (ins
 }
 
 // readFormData reads a form data element from Storage and parses it with the schema of its data type. The document
-// has the .NET shape (fillNulls) but no row ids are added.
-func (s *Server) readFormData(ctx context.Context, m *appModel, in *instance.Instance, el instance.DataElement, dt *dataType) (*formdata.Document, error) {
+// has the .NET shape (shape) but no row ids are added.
+func (s *Server) readFormData(ctx context.Context, in *instance.Instance, el instance.DataElement, dt *appfiles.DataType) (*formdata.Document, error) {
 	c, err := s.storage.GetData(ctx, in.ID, el.ID)
 	if err != nil {
 		return nil, fmt.Errorf("reading data element %s: %w", el.ID, err)
-	}
-	sc, err := m.schema(dt.ID)
-	if err != nil {
-		return nil, err
 	}
 	body := c.Bytes
 	if len(bytes.TrimSpace(body)) == 0 {
 		body = []byte("{}")
 	}
-	doc, err := formdata.ParseDocument(body, schemaOpts(sc)...)
+	doc, err := formdata.ParseDocument(body, schemaOpts(s.files.Schema(dt.ID))...)
 	if err != nil {
 		return nil, fmt.Errorf("data element %s is not valid JSON form data: %w", el.ID, err)
 	}
-	if err := fillNulls(doc, sc); err != nil {
+	if err := s.shape(doc, dt.ID); err != nil {
 		return nil, fmt.Errorf("shaping data element %s: %w", el.ID, err)
 	}
 	return doc, nil
@@ -218,10 +220,10 @@ func (s *Server) saveChanges(ctx context.Context, in *instance.Instance, changes
 // saveWork is the save step after the hooks, for instantiation and PATCH alike. It saves the documents of changed and
 // of the outcome (each only when it differs from its previous state), then creates the added elements, replaces
 // updated binaries and deletes removed elements, one Storage call each. A removed element is not saved. Documents get
-// the .NET shape (fillNulls) and row ids first. It returns the form data that was created or updated, with the ids
+// the .NET shape and row ids first. It returns the form data that was created or updated, with the ids
 // Storage assigned: what the PATCH response lists as newDataModels (GetNewDataModels in .NET: every form data change
 // that is not a deletion). Nothing here is atomic; see saveChanges.
-func (s *Server) saveWork(ctx context.Context, m *appModel, in *instance.Instance, changed []ChangedData, o DataOutcome) ([]ChangedData, error) {
+func (s *Server) saveWork(ctx context.Context, in *instance.Instance, changed []ChangedData, o DataOutcome) ([]ChangedData, error) {
 	removed := map[string]bool{}
 	for _, id := range o.Removed {
 		removed[id] = true
@@ -232,10 +234,29 @@ func (s *Server) saveWork(ctx context.Context, m *appModel, in *instance.Instanc
 			docs = append(docs, c)
 		}
 	}
-	for i := range docs {
-		sc, _ := m.schema(docs[i].DataType)
-		if err := fillNulls(docs[i].Current, sc); err != nil {
-			return nil, hookError{fmt.Errorf("shaping the document of data element %s after the hooks: %w", docs[i].DataElement.ID, err)}
+	// Every document that is saved leaves here with the .NET shape: the changed ones, which a hook may have changed
+	// after the patch was shaped, and the form data the hooks add.
+	type shaped struct {
+		doc      *formdata.Document
+		dataType string
+		what     string
+	}
+	var toShape []shaped
+	for _, c := range docs {
+		toShape = append(toShape, shaped{c.Current, c.DataType, "the document of data element " + c.DataElement.ID})
+	}
+	for _, a := range o.Added {
+		if a.Document == nil {
+			continue
+		}
+		if dt := s.files.DataType(a.DataType); dt == nil || !dt.IsFormData() {
+			return nil, internalError{fmt.Errorf("a hook added form data of data type %q, which is not a data type with appLogic in applicationmetadata.json", a.DataType)}
+		}
+		toShape = append(toShape, shaped{a.Document, a.DataType, "the added data element " + a.TempID})
+	}
+	for _, x := range toShape {
+		if err := s.shape(x.doc, x.dataType); err != nil {
+			return nil, internalError{fmt.Errorf("shaping %s after the hooks: %w", x.what, err)}
 		}
 	}
 	if err := s.saveChanges(ctx, in, docs); err != nil {
@@ -246,17 +267,6 @@ func (s *Server) saveWork(ctx context.Context, m *appModel, in *instance.Instanc
 		var body []byte
 		ct := a.ContentType
 		if a.Document != nil {
-			dt := m.dataType(a.DataType)
-			if dt == nil || !dt.isForm() {
-				return nil, hookError{fmt.Errorf("a hook added form data of data type %q, which is not a data type with appLogic in applicationmetadata.json", a.DataType)}
-			}
-			sc, err := m.schema(dt.ID)
-			if err != nil {
-				return nil, hookError{err}
-			}
-			if err := fillNulls(a.Document, sc); err != nil {
-				return nil, hookError{fmt.Errorf("shaping the added data element %s: %w", a.TempID, err)}
-			}
 			a.Document.InitializeRowIDs()
 			body, ct = a.Document.Bytes(), jsonContentType
 		} else {
@@ -313,7 +323,7 @@ func (s *Server) handleGetData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dataGuid := r.PathValue("dataGuid")
-	if !guidRe.MatchString(dataGuid) {
+	if !guid.Valid(dataGuid) {
 		writeProblem(w, http.StatusNotFound, "", nil)
 		return
 	}
@@ -321,13 +331,7 @@ func (s *Server) handleGetData(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	m, err := s.model()
-	if err != nil {
-		s.log.ErrorContext(r.Context(), "reading the app model", "error", err)
-		writeProblem(w, http.StatusInternalServerError, "", nil)
-		return
-	}
-	el, dt, ok := s.elementOr(w, ref, m, dataGuid)
+	el, dt, ok := s.elementOr(w, ref, dataGuid)
 	if !ok {
 		return
 	}
@@ -336,7 +340,7 @@ func (s *Server) handleGetData(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("Data type %s does not match data element %s, which is of type %s", want, dataGuid, dt.ID), nil)
 		return
 	}
-	if !dt.isForm() {
+	if !dt.IsFormData() {
 		c, err := s.storage.GetData(r.Context(), ref.id(), el.ID)
 		if err != nil {
 			s.storageError(w, r, fmt.Errorf("reading data element %s: %w", el.ID, err), "data element "+el.ID)
@@ -352,7 +356,7 @@ func (s *Server) handleGetData(w http.ResponseWriter, r *http.Request) {
 		writeBytes(w, http.StatusOK, ct, c.Bytes)
 		return
 	}
-	doc, err := s.readFormData(r.Context(), m, ref.Inst, el, dt)
+	doc, err := s.readFormData(r.Context(), ref.Inst, el, dt)
 	if err != nil {
 		s.dataReadError(w, r, err, el.ID)
 		return
@@ -360,7 +364,7 @@ func (s *Server) handleGetData(w http.ResponseWriter, r *http.Request) {
 	includeRowID := strings.EqualFold(r.URL.Query().Get("includeRowId"), "true")
 	if includeRowID {
 		// .NET stores the added ids when the element may be written; a refusal is ignored (it only means read access).
-		if doc.InitializeRowIDs() && dt.writable(ref.Inst, el) {
+		if doc.InitializeRowIDs() && writable(dt, ref.Inst, el) {
 			if _, err := s.storage.ReplaceData(r.Context(), ref.id(), el.ID, jsonContentType, doc.Bytes(), storage.DataOptions{}); err != nil {
 				s.log.InfoContext(r.Context(), "row ids were not stored", "element", el.ID, "error", err)
 			}
@@ -372,12 +376,12 @@ func (s *Server) handleGetData(w http.ResponseWriter, r *http.Request) {
 }
 
 // elementOr finds the element and its data type or answers the .NET problem.
-func (s *Server) elementOr(w http.ResponseWriter, ref instanceRef, m *appModel, id string) (instance.DataElement, *dataType, bool) {
+func (s *Server) elementOr(w http.ResponseWriter, ref instanceRef, id string) (instance.DataElement, *appfiles.DataType, bool) {
 	for _, el := range ref.Inst.Data {
 		if el.ID != id {
 			continue
 		}
-		dt := m.dataType(el.DataType)
+		dt := s.files.DataType(el.DataType)
 		if dt == nil {
 			writeTitled(w, http.StatusBadRequest, "", "Data Type Not Found",
 				fmt.Sprintf("Could not find the specified data type: %q in applicationmetadata.json", el.DataType), nil)
@@ -411,10 +415,6 @@ type patchRequest struct {
 }
 
 const maxPatchBody = 32 << 20
-
-func badRequest(w http.ResponseWriter, field, msg string) {
-	writeTitled(w, http.StatusBadRequest, "", "One or more validation errors occurred.", "", map[string]any{"errors": map[string][]string{field: {msg}}})
-}
 
 // handlePatchData is DataController.PatchFormDataMultiple.
 //
@@ -451,7 +451,7 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 	}
 	seen := map[string]bool{}
 	for _, pi := range *req.Patches {
-		if !guidRe.MatchString(pi.DataElementID) {
+		if !guid.Valid(pi.DataElementID) {
 			badRequest(w, "patches", "dataElementId must be a GUID.")
 			return
 		}
@@ -473,12 +473,6 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := ref.Inst
-	m, err := s.model()
-	if err != nil {
-		s.log.ErrorContext(r.Context(), "reading the app model", "error", err)
-		writeProblem(w, http.StatusInternalServerError, "", nil)
-		return
-	}
 	if in.Process == nil || in.Process.CurrentTask == nil {
 		writeTitled(w, http.StatusConflict, "", "Instance Not In A Task", "The instance has no current task.", nil)
 		return
@@ -487,7 +481,7 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 
 	type target struct {
 		el  instance.DataElement
-		dt  *dataType
+		dt  *appfiles.DataType
 		id  string
 		raw []formdata.PatchOperation
 	}
@@ -505,13 +499,13 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 				fmt.Sprintf("Did not find data element %s on instance %s", pi.DataElementID, ref.id()), nil)
 			return
 		}
-		dt := m.dataType(el.DataType)
+		dt := s.files.DataType(el.DataType)
 		if dt == nil {
 			writeTitled(w, http.StatusInternalServerError, "", "Data Type Not Found",
 				fmt.Sprintf("Data element %s requires data type %q, but it was not found in applicationmetadata.json", el.ID, el.DataType), nil)
 			return
 		}
-		if !dt.isForm() {
+		if !dt.IsFormData() {
 			writeTitled(w, http.StatusBadRequest, "", "Not Form Data", fmt.Sprintf("Data element %s is of type %s, which has no app logic and cannot be patched.", el.ID, dt.ID), nil)
 			return
 		}
@@ -524,7 +518,7 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 
 	changes := make([]ChangedData, 0, len(targets))
 	for _, t := range targets {
-		prev, err := s.readFormData(r.Context(), m, in, t.el, t.dt)
+		prev, err := s.readFormData(r.Context(), in, t.el, t.dt)
 		if err != nil {
 			s.dataReadError(w, r, err, t.el.ID)
 			return
@@ -539,8 +533,7 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 				strings.Join(probs, "; "), nil)
 			return
 		}
-		sc, _ := m.schema(t.dt.ID)
-		if err := fillNulls(cur, sc); err != nil {
+		if err := s.shape(cur, t.dt.ID); err != nil {
 			s.log.ErrorContext(r.Context(), "shaping the patched document", "element", t.el.ID, "error", err)
 			writeProblem(w, http.StatusInternalServerError, "", nil)
 			return
@@ -549,14 +542,14 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 	}
 
 	work := DataWork{Instance: in, TaskID: taskID, Language: r.URL.Query().Get("language"), Changed: changes}
-	work.Loader = s.newLoader(m, in, &work)
+	work.Loader = s.newLoader(in, &work)
 	outcome, err := s.hooks.DataWritten(r.Context(), work)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "data hook failed", "instance", in.ID, "error", err)
 		writeProblem(w, http.StatusInternalServerError, "", nil)
 		return
 	}
-	saved, err := s.saveWork(r.Context(), m, in, work.Changed, outcome)
+	saved, err := s.saveWork(r.Context(), in, work.Changed, outcome)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "saving form data failed", "instance", in.ID, "error", err)
 		if httpx.StatusOf(err) != 0 {
@@ -581,7 +574,7 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 		NewDataModels    []modelPair  `json:"newDataModels"`
 		Instance         wireInstance `json:"instance"`
 	}{
-		ValidationIssues: []any{}, // validation is M2
+		ValidationIssues: []any{}, // no validation yet
 		NewDataModels:    models,
 		Instance:         instanceResponse(r, in, plainProcess(in.Process), nil),
 	})
@@ -599,8 +592,8 @@ func (p *problemResult) write(w http.ResponseWriter) {
 
 // mutationProblem is DataElementAccessChecker.GetUpdateProblem without the parts that are authorization: the task
 // binding of the data type, an archived or deleted instance and a process that is being moved.
-func (s *Server) mutationProblem(in *instance.Instance, dt *dataType) *problemResult {
-	if dt.conflictsWith(in) {
+func (s *Server) mutationProblem(in *instance.Instance, dt *appfiles.DataType) *problemResult {
+	if conflictsWith(dt, in) {
 		cur := currentTaskID(in)
 		detail := fmt.Sprintf("Data element of type %s can only be modified in %s (current task %s)", dt.ID, strings.Join(dt.TaskIDs, ", "), cur)
 		return &problemResult{status: http.StatusConflict, title: "Conflict with Current Task", det: detail}

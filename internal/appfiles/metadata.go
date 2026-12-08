@@ -28,18 +28,6 @@ type member struct {
 // MarshalJSON writes the members in order.
 func (m *Metadata) MarshalJSON() ([]byte, error) { return marshalMembers(m.members) }
 
-// Get returns the raw JSON of a top-level property. Properties that are objects the runtime built itself (onEntry,
-// dataTypes, partyTypesAllowed) are marshalled first, so every value comes back as JSON.
-func (m *Metadata) Get(key string) (json.RawMessage, bool) {
-	for _, mem := range m.members {
-		if mem.key == key {
-			b, err := json.Marshal(mem.value)
-			return b, err == nil
-		}
-	}
-	return nil, false
-}
-
 // orderedObject is a JSON object that keeps the order of its members.
 type orderedObject []member
 

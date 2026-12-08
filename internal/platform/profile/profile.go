@@ -6,18 +6,17 @@
 package profile
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"altinn.studio/app-lib-go/internal/httpx"
+	"altinn.studio/app-lib-go/internal/jsonenum"
 	"altinn.studio/app-lib-go/internal/platform/register"
 )
 
@@ -67,28 +66,16 @@ const (
 	UserTypePSA
 )
 
+var userTypeNames = map[string]int{
+	"none": int(UserTypeNone), "ssnidentified": int(UserTypeSSNIdentified), "selfidentified": int(UserTypeSelfIdentified),
+	"enterpriseidentified": int(UserTypeEnterpriseIdentified), "agencyuser": int(UserTypeAgencyUser),
+	"psan": int(UserTypePSAN), "psa": int(UserTypePSA),
+}
+
 // UnmarshalJSON accepts the number or the enum name.
 func (t *UserType) UnmarshalJSON(b []byte) error {
-	b = bytes.TrimSpace(b)
-	if len(b) > 0 && b[0] == '"' {
-		var s string
-		if err := json.Unmarshal(b, &s); err != nil {
-			return err
-		}
-		if n, err := strconv.Atoi(s); err == nil {
-			*t = UserType(n)
-			return nil
-		}
-		for i, name := range []string{"none", "ssnidentified", "selfidentified", "enterpriseidentified", "agencyuser", "psan", "psa"} {
-			if strings.EqualFold(s, name) {
-				*t = UserType(i)
-				return nil
-			}
-		}
-		return fmt.Errorf("unknown user type %q", s)
-	}
-	var n int
-	if err := json.Unmarshal(b, &n); err != nil {
+	n, err := jsonenum.Decode(b, "user type", userTypeNames)
+	if err != nil {
 		return err
 	}
 	*t = UserType(n)
@@ -184,7 +171,7 @@ func New(cfg Config) (*HTTPClient, error) {
 				return fmt.Errorf("platform access token: %w", err)
 			}
 			if pat != "" {
-				req.Header.Set("PlatformAccessToken", pat)
+				req.Header.Set(httpx.HeaderPlatformAccessToken, pat)
 			}
 			return nil
 		}))
@@ -206,7 +193,7 @@ func (c *HTTPClient) GetUserProfile(ctx context.Context, token string, userID in
 		h.Set("Authorization", "Bearer "+token)
 	}
 	if c.subKey != "" {
-		h.Set("Ocp-Apim-Subscription-Key", c.subKey)
+		h.Set(httpx.HeaderSubscriptionKey, c.subKey)
 	}
 	var p UserProfile
 	_, err := c.http.DoJSON(ctx, httpx.Request{Method: http.MethodGet, Path: "users/" + strconv.Itoa(userID), Header: h}, nil, &p)

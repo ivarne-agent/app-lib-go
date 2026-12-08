@@ -12,7 +12,7 @@ import (
 // handleBootstrapForm is FormBootstrapController.GetInstanceFormBootstrap: layouts, the data models the layouts
 // refer to (schema, initial data with row ids, writable) and static options, in one response.
 //
-// Validation is M2: the response has no validationIssues and no initialValidationIssues (the same shape as .NET when
+// There is no validation yet: the response has no validationIssues and no initialValidationIssues (the same shape as .NET when
 // there are no issues). expressionValidationConfig and calculationConfig are passed through from the app files.
 func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.needAuth(w, r); !ok {
@@ -29,12 +29,6 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 	folder := r.PathValue("uiFolder")
 	if s.files.FolderSettings(folder) == nil {
 		writeTitled(w, http.StatusNotFound, "", "UI folder not found", fmt.Sprintf("UI folder '%s' not found", folder), nil)
-		return
-	}
-	m, err := s.model()
-	if err != nil {
-		s.log.ErrorContext(r.Context(), "reading the app model", "error", err)
-		writeProblem(w, http.StatusInternalServerError, "", nil)
 		return
 	}
 	defaultType := s.files.DefaultDataType(folder)
@@ -68,8 +62,8 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 
 	models := map[string]json.RawMessage{}
 	for _, id := range types {
-		dt := m.dataType(id)
-		if dt == nil || !dt.isForm() {
+		dt := s.files.DataType(id)
+		if dt == nil || !dt.IsFormData() {
 			continue // .NET logs "missing AppLogic.ClassRef" and skips it
 		}
 		var el = in.DataElementsOfType(id)
@@ -85,7 +79,7 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 			writeTitled(w, http.StatusBadRequest, "", "Failed to load form data", fmt.Sprintf("Multiple data elements found for data type '%s'", id), nil)
 			return
 		}
-		doc, err := s.readFormData(r.Context(), m, in, el[0], dt)
+		doc, err := s.readFormData(r.Context(), in, el[0], dt)
 		if err != nil {
 			s.dataReadError(w, r, err, el[0].ID)
 			return
@@ -98,7 +92,7 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 			Writable                   bool            `json:"writable"`
 			ExpressionValidationConfig json.RawMessage `json:"expressionValidationConfig,omitempty"`
 			CalculationConfig          json.RawMessage `json:"calculationConfig,omitempty"`
-		}{Schema: json.RawMessage("{}"), InitialData: doc.Bytes(), DataElementID: el[0].ID, Writable: dt.writable(in, el[0])}
+		}{Schema: json.RawMessage("{}"), InitialData: doc.Bytes(), DataElementID: el[0].ID, Writable: writable(dt, in, el[0])}
 		if files := s.files.Model(id); files != nil {
 			if len(files.JSONSchema) > 0 {
 				info.Schema = files.JSONSchema
@@ -122,7 +116,7 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 
 	staticOptions := map[string]any{}
 	for _, id := range options {
-		if opts, err := s.files.Options(id); err == nil && opts != nil {
+		if opts, ok := s.files.Options(id); ok {
 			staticOptions[id] = map[string]any{"options": opts}
 		}
 	}

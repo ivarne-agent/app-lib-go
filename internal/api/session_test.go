@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -25,11 +26,11 @@ func (f *fakeRefresher) Refresh(_ context.Context, token string) (string, error)
 func TestStubsAnswer501Problem(t *testing.T) {
 	e := newEnv(t, envOpts{})
 	// The routes still in stubs.go; the handlers replace them one by one.
-	tests := []struct{ method, path string }{
-		{"POST", "/ttd/testapp/instances/create?language=nb"},
-		{"GET", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/validate"},
-		{"PUT", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/next"},
-		{"POST", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/resume"},
+	tests := []struct{ method, path, milestone string }{
+		{"POST", "/ttd/testapp/instances/create?language=nb", "later"},
+		{"GET", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/validate", "M2"},
+		{"PUT", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/next", "M3"},
+		{"POST", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/resume", "M3"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
@@ -42,11 +43,11 @@ func TestStubsAnswer501Problem(t *testing.T) {
 				t.Fatalf("content-type = %q", ct)
 			}
 			var p map[string]any
-			if err := jsonUnmarshal(w.Body.Bytes(), &p); err != nil {
+			if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil {
 				t.Fatal(err)
 			}
-			if p["status"] != float64(501) || p["title"] != "Not Implemented" || p["milestone"] != "M1" ||
-				!strings.Contains(p["detail"].(string), "M1") || p["type"] == "" {
+			if p["status"] != float64(501) || p["title"] != "Not Implemented" || p["milestone"] != tt.milestone ||
+				!strings.Contains(p["detail"].(string), tt.milestone) || p["type"] == "" {
 				t.Fatalf("problem = %v", p)
 			}
 		})

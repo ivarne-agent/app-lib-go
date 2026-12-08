@@ -3,17 +3,9 @@ package register
 import (
 	"strconv"
 	"strings"
-)
 
-// Owner holds the instance owner identity fields that InstantiationHelper.PartyToInstanceOwner derives from a party.
-// The instantiate handler copies them into the Storage instance owner.
-type Owner struct {
-	PartyID            string
-	PersonNumber       string
-	OrganisationNumber string
-	Username           string
-	ExternalIdentifier string
-}
+	"altinn.studio/app-lib-go/instance"
+)
 
 const (
 	urnSelfIdentifiedEmail  = "urn:altinn:person:idporten-email"
@@ -28,8 +20,8 @@ const (
 // name
 // ("epost:x" gives urn:altinn:person:idporten-email:x, any other name urn:altinn:person:legacy-selfidentified:name).
 // Any other party gets only its id (instanceOwnerPartyType "unknown").
-func OwnerOf(p *Party, externalIdentity *string) Owner {
-	o := Owner{PartyID: strconv.Itoa(p.PartyID)}
+func OwnerOf(p *Party, externalIdentity *string) instance.InstanceOwner {
+	o := instance.InstanceOwner{PartyID: strconv.Itoa(p.PartyID)}
 	switch {
 	case deref(p.SSN) != "":
 		o.PersonNumber = *p.SSN

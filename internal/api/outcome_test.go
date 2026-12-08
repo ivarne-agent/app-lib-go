@@ -20,9 +20,9 @@ func newDoc(t *testing.T, s string) *formdata.Document {
 }
 
 // instanceDataIDs lists the data element ids of the instance as Storage has it.
-func (e *m1Env) instanceDataIDs(guid string) []string {
+func (e *platformEnv) instanceDataIDs(guid string) []string {
 	e.t.Helper()
-	in, err := e.store.GetInstance(context.Background(), "530001/"+guid)
+	in, err := e.store.GetInstance(e.ctx(), "530001/"+guid)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -54,8 +54,7 @@ func responseDataIDs(t *testing.T, resp map[string]any) []string {
 
 // TestPatchOutcome runs every kind of DataOutcome through the PATCH handler.
 func TestPatchOutcome(t *testing.T) {
-	ctx := context.Background()
-	patch := func(e *m1Env, guid, el string) map[string]any {
+	patch := func(e *platformEnv, guid, el string) map[string]any {
 		t.Helper()
 		w := e.patch(guid, patchBody(el, `[{"op":"replace","path":"/navn","value":"Ola"}]`))
 		if w.Code != 200 {
@@ -65,11 +64,11 @@ func TestPatchOutcome(t *testing.T) {
 	}
 
 	t.Run("changed document of another element is saved and listed", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		el := dataElementID(t, resp)
-		other, _ := e.store.CreateData(ctx, "530001/"+guid, "skjema", "application/json", []byte(`{"navn":"Andre"}`), storageOpts())
-		e.hooks.onWritten = func(w api.DataWork) error {
+		other, _ := e.store.CreateData(e.ctx(), "530001/"+guid, "skjema", "application/json", []byte(`{"navn":"Andre"}`), storageOpts())
+		e.hooks.onWritten = func(ctx context.Context, w api.DataWork) error {
 			prev, _ := w.Loader.FormData(ctx, other.ID)
 			cur := prev.Clone()
 			if err := cur.Set("etternavn", "Fra hook"); err != nil {
@@ -89,11 +88,11 @@ func TestPatchOutcome(t *testing.T) {
 	})
 
 	t.Run("an unchanged outcome document is not written", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		el := dataElementID(t, resp)
-		other, _ := e.store.CreateData(ctx, "530001/"+guid, "skjema", "application/json", []byte(`{"navn":"Andre"}`), storageOpts())
-		e.hooks.onWritten = func(w api.DataWork) error {
+		other, _ := e.store.CreateData(e.ctx(), "530001/"+guid, "skjema", "application/json", []byte(`{"navn":"Andre"}`), storageOpts())
+		e.hooks.onWritten = func(ctx context.Context, w api.DataWork) error {
 			d, _ := w.Loader.FormData(ctx, other.ID)
 			e.hooks.outcome = api.DataOutcome{Changed: []api.ChangedData{{DataElement: *other, DataType: "skjema", Previous: d, Current: d.Clone()}}}
 			return nil
@@ -105,7 +104,7 @@ func TestPatchOutcome(t *testing.T) {
 	})
 
 	t.Run("added form data is created and listed with its real id", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		el := dataElementID(t, resp)
 		e.hooks.outcome = api.DataOutcome{Added: []api.AddedData{{TempID: "pending-1", DataType: "skjema",
@@ -120,7 +119,7 @@ func TestPatchOutcome(t *testing.T) {
 		if m == nil || m["navn"] != "Ny" || m["alder"] != nil {
 			t.Fatalf("newDataModels lacks the added element: %v", got["newDataModels"])
 		}
-		if row := m["varer"].([]any)[0].(map[string]any); !guidRe.MatchString(row["altinnRowId"].(string)) {
+		if row := m["varer"].([]any)[0].(map[string]any); !isGUID(row["altinnRowId"].(string)) {
 			t.Errorf("row id missing: %v", row)
 		}
 		if strings.Contains(string(mustJSON(t, got)), "pending-1") {
@@ -135,7 +134,7 @@ func TestPatchOutcome(t *testing.T) {
 	})
 
 	t.Run("added binary data is created and is not a data model", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		el := dataElementID(t, resp)
 		e.hooks.outcome = api.DataOutcome{Added: []api.AddedData{{TempID: "pending-1", DataType: "vedlegg", ContentType: "text/plain", Filename: "a.txt", Content: []byte("hei")}}}
@@ -147,7 +146,7 @@ func TestPatchOutcome(t *testing.T) {
 		if c, ct := e.stored(guid, ids[1]); c != "hei" || ct != "text/plain" {
 			t.Errorf("stored %q as %s", c, ct)
 		}
-		in, _ := e.store.GetInstance(ctx, "530001/"+guid)
+		in, _ := e.store.GetInstance(e.ctx(), "530001/"+guid)
 		if in.Data[1].Filename != "a.txt" {
 			t.Errorf("file name %q", in.Data[1].Filename)
 		}
@@ -160,10 +159,10 @@ func TestPatchOutcome(t *testing.T) {
 	})
 
 	t.Run("updated binary replaces the content", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		el := dataElementID(t, resp)
-		att, _ := e.store.CreateData(ctx, "530001/"+guid, "vedlegg", "text/plain", []byte("gammelt"), storageOpts())
+		att, _ := e.store.CreateData(e.ctx(), "530001/"+guid, "vedlegg", "text/plain", []byte("gammelt"), storageOpts())
 		e.hooks.outcome = api.DataOutcome{Updated: []api.UpdatedBinary{{ID: att.ID, ContentType: "text/csv", Content: []byte("nytt")}}}
 		patch(e, guid, el)
 		if c, ct := e.stored(guid, att.ID); c != "nytt" || ct != "text/csv" {
@@ -172,12 +171,12 @@ func TestPatchOutcome(t *testing.T) {
 	})
 
 	t.Run("removed data is deleted, not saved and not listed", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		el := dataElementID(t, resp)
-		other, _ := e.store.CreateData(ctx, "530001/"+guid, "skjema", "application/json", []byte(`{"navn":"Andre"}`), storageOpts())
-		att, _ := e.store.CreateData(ctx, "530001/"+guid, "vedlegg", "text/plain", []byte("x"), storageOpts())
-		e.hooks.onWritten = func(w api.DataWork) error {
+		other, _ := e.store.CreateData(e.ctx(), "530001/"+guid, "skjema", "application/json", []byte(`{"navn":"Andre"}`), storageOpts())
+		att, _ := e.store.CreateData(e.ctx(), "530001/"+guid, "vedlegg", "text/plain", []byte("x"), storageOpts())
+		e.hooks.onWritten = func(ctx context.Context, w api.DataWork) error {
 			prev, _ := w.Loader.FormData(ctx, other.ID)
 			cur := prev.Clone()
 			_ = cur.Set("navn", "Endret og fjernet")
@@ -200,7 +199,7 @@ func TestPatchOutcome(t *testing.T) {
 	})
 
 	t.Run("an added element of an unknown data type is a 500 for form data", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		e.hooks.outcome = api.DataOutcome{Added: []api.AddedData{{TempID: "pending-1", DataType: "nope", Document: newDoc(t, `{}`)}}}
 		if w := e.patch(guid, patchBody(dataElementID(t, resp), `[{"op":"replace","path":"/navn","value":"x"}]`)); w.Code != 500 {
@@ -209,7 +208,7 @@ func TestPatchOutcome(t *testing.T) {
 	})
 
 	t.Run("a storage failure while carrying out the outcome is its status", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
+		e := newPlatformEnv(t, platformOpts{})
 		guid, resp := e.instantiate()
 		e.hooks.outcome = api.DataOutcome{Removed: []string{"5ace6c3b-e76c-4ccf-a6da-de1e9957fddb"}}
 		if w := e.patch(guid, patchBody(dataElementID(t, resp), `[{"op":"replace","path":"/navn","value":"x"}]`)); w.Code != 404 {
@@ -222,8 +221,8 @@ func TestPatchOutcome(t *testing.T) {
 func TestInstantiateOutcome(t *testing.T) {
 	ctx := context.Background()
 	t.Run("added form data and binary, removed element", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
-		e.hooks.onInstantiated = func(w api.DataWork) error {
+		e := newPlatformEnv(t, platformOpts{})
+		e.hooks.onInstantiated = func(ctx context.Context, w api.DataWork) error {
 			e.hooks.outcome = api.DataOutcome{Added: []api.AddedData{
 				{TempID: "pending-1", DataType: "skjema", Document: newDoc(t, `{"navn":"Ekstra"}`)},
 				{TempID: "pending-2", DataType: "vedlegg", ContentType: "text/plain", Filename: "b.txt", Content: []byte("b")},
@@ -246,8 +245,8 @@ func TestInstantiateOutcome(t *testing.T) {
 		}
 	})
 	t.Run("a hook removes the auto-created element", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
-		e.hooks.onInstantiated = func(w api.DataWork) error {
+		e := newPlatformEnv(t, platformOpts{})
+		e.hooks.onInstantiated = func(ctx context.Context, w api.DataWork) error {
 			e.hooks.outcome = api.DataOutcome{Removed: []string{w.Changed[0].DataElement.ID}}
 			return nil
 		}
@@ -260,8 +259,8 @@ func TestInstantiateOutcome(t *testing.T) {
 		}
 	})
 	t.Run("a changed document of the instantiation work and a changed one from the loader", func(t *testing.T) {
-		e := newM1Env(t, m1Opts{})
-		e.hooks.onInstantiated = func(w api.DataWork) error {
+		e := newPlatformEnv(t, platformOpts{})
+		e.hooks.onInstantiated = func(ctx context.Context, w api.DataWork) error {
 			return w.Changed[0].Current.Set("navn", "A")
 		}
 		guid, resp := e.instantiate()

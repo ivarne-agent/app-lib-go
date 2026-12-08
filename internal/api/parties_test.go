@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -10,13 +11,13 @@ import (
 )
 
 func TestParties(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	w := e.do(call{path: "/api/v1/parties?allowedtoinstantiatefilter=true"})
 	if w.Code != 200 || w.Header().Get("Content-Type") != "application/json; charset=utf-8" {
 		t.Fatalf("%d %s %s", w.Code, w.Header().Get("Content-Type"), w.Body)
 	}
 	var got any
-	if err := jsonUnmarshal(w.Body.Bytes(), &got); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
 	sameJSON(t, "GET parties", got, capture(t, "parties.response.json"))
@@ -25,7 +26,7 @@ func TestParties(t *testing.T) {
 	}
 
 	t.Run("without the filter every party the user represents", func(t *testing.T) {
-		e.parties.Parties = append(e.parties.Parties, register.Party{PartyID: 530002, PartyTypeName: register.PartyTypeOrganisation, UnitType: sp("BEDR"), OrgNumber: sp("910000001"), Name: "Underenhet"})
+		e.parties.Parties = append(e.parties.Parties, register.Party{PartyID: 530002, PartyTypeName: register.PartyTypeOrganisation, UnitType: new("BEDR"), OrgNumber: new("910000001"), Name: "Underenhet"})
 		all := e.do(call{path: "/api/v1/parties"})
 		filtered := e.do(call{path: "/api/v1/parties?allowedToInstantiateFilter=true"})
 		if strings.Count(all.Body.String(), `"partyId"`) != 2 || strings.Count(filtered.Body.String(), `"partyId"`) != 1 {
@@ -37,7 +38,7 @@ func TestParties(t *testing.T) {
 // The frontend's parties query refetches an errored query in a loop (see docs/m1-handlers-notes.md), so the endpoint
 // must answer 200 whenever it can: a failing Access Management gives the user's own party, as in .NET.
 func TestPartiesDegradeInsteadOfFailing(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	e.parties.Err = errors.New("access management is down")
 	w := e.do(call{path: "/api/v1/parties?allowedtoinstantiatefilter=true"})
 	if w.Code != 200 || strings.Count(w.Body.String(), `"partyId"`) != 1 {
@@ -48,20 +49,20 @@ func TestPartiesDegradeInsteadOfFailing(t *testing.T) {
 func TestPartiesErrors(t *testing.T) {
 	tests := []struct {
 		name   string
-		opts   m1Opts
+		opts   platformOpts
 		call   call
-		setup  func(*m1Env)
+		setup  func(*platformEnv)
 		status int
 	}{
-		{"anonymous", m1Opts{}, call{path: "/api/v1/parties", anonymous: true}, nil, 401},
-		{"profile missing", m1Opts{}, call{path: "/api/v1/parties"}, func(e *m1Env) { delete(e.prof.Profiles, 30001) }, 500},
-		{"no profile client", m1Opts{noProfile: true}, call{path: "/api/v1/parties"}, nil, 501},
-		{"no register client", m1Opts{noRegister: true}, call{path: "/api/v1/parties"}, nil, 501},
-		{"no access management client", m1Opts{noParties: true}, call{path: "/api/v1/parties"}, nil, 501},
+		{"anonymous", platformOpts{}, call{path: "/api/v1/parties", anonymous: true}, nil, 401},
+		{"profile missing", platformOpts{}, call{path: "/api/v1/parties"}, func(e *platformEnv) { delete(e.prof.Profiles, 30001) }, 500},
+		{"no profile client", platformOpts{noProfile: true}, call{path: "/api/v1/parties"}, nil, 501},
+		{"no register client", platformOpts{noRegister: true}, call{path: "/api/v1/parties"}, nil, 501},
+		{"no access management client", platformOpts{noParties: true}, call{path: "/api/v1/parties"}, nil, 501},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			e := newM1Env(t, tc.opts)
+			e := newPlatformEnv(t, tc.opts)
 			if tc.setup != nil {
 				tc.setup(e)
 			}
@@ -77,7 +78,7 @@ func TestPartiesErrors(t *testing.T) {
 }
 
 func TestSelectParty(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	// No XSRF header: PUT parties is exempt, as in .NET.
 	w := e.do(call{method: "PUT", path: "/api/v1/parties/530001", noXSRF: true})
 	if w.Code != 200 || w.Body.String() != "Party successfully updated" || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
@@ -106,7 +107,7 @@ func TestSelectParty(t *testing.T) {
 }
 
 func TestValidateInstantiation(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	w := e.do(call{method: "POST", path: "/api/v1/parties/validateInstantiation?partyId=530001", noXSRF: true})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"valid":true`) || !strings.Contains(w.Body.String(), `"message":null`) {
 		t.Errorf("%d %s", w.Code, w.Body)
@@ -118,7 +119,7 @@ func TestValidateInstantiation(t *testing.T) {
 }
 
 func TestStubsThatRemain(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	guid, _ := e.instantiate()
 	for _, c := range []call{
 		{path: "/instances/530001/" + guid + "/validate"},

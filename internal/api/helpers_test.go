@@ -1,8 +1,6 @@
 package api_test
 
 import (
-	"crypto/rand"
-	"crypto/rsa"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -15,12 +13,10 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
-	"github.com/go-jose/go-jose/v4/jwt"
-
 	"altinn.studio/app-lib-go/internal/api"
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/auth/authtest"
 	"altinn.studio/app-lib-go/internal/config"
 	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
 	"altinn.studio/app-lib-go/internal/platform/profile"
@@ -31,8 +27,7 @@ import (
 type env struct {
 	t       *testing.T
 	handler http.Handler
-	key     *rsa.PrivateKey
-	idp     *httptest.Server
+	idp     *authtest.IDP
 }
 
 type envOpts struct {
@@ -49,20 +44,18 @@ type envOpts struct {
 	bare bool
 }
 
-func strPtr(s string) *string { return &s }
-
 // fixtureParty is the party of the fixture user (urn:altinn:partyid 50002).
 func fixtureParty() register.Party {
 	return register.Party{
-		PartyID: 50002, PartyUUID: strPtr("00000000-0000-0000-0000-000000050002"), PartyTypeName: register.PartyTypePerson,
-		SSN: strPtr("01019050188"), Name: "Ola Nordmann",
-		Person: &register.Person{SSN: "01019050188", Name: "Ola Nordmann", FirstName: strPtr("Ola"), LastName: "Nordmann"},
+		PartyID: 50002, PartyUUID: new("00000000-0000-0000-0000-000000050002"), PartyTypeName: register.PartyTypePerson,
+		SSN: new("01019050188"), Name: "Ola Nordmann",
+		Person: &register.Person{SSN: "01019050188", Name: "Ola Nordmann", FirstName: new("Ola"), LastName: "Nordmann"},
 	}
 }
 
 // orgParty is a second party the fixture user can act for (the AltinnPartyId cookie of some tests).
 func orgParty() register.Party {
-	return register.Party{PartyID: 777, PartyTypeName: register.PartyTypeOrganisation, OrgNumber: strPtr("910000001"), Name: "Firma AS"}
+	return register.Party{PartyID: 777, PartyTypeName: register.PartyTypeOrganisation, OrgNumber: new("910000001"), Name: "Firma AS"}
 }
 
 // fixtureProfile is the profile of the fixture user 1337. It asks not to be prompted for a party, so that a user who
@@ -70,32 +63,19 @@ func orgParty() register.Party {
 func fixtureProfile() *profile.UserProfile {
 	party := fixtureParty()
 	return &profile.UserProfile{
-		UserID: 1337, UserName: strPtr("ola"), PartyID: 50002, Party: &party, UserType: profile.UserTypeSSNIdentified,
-		ProfileSettingPreference: &profile.ProfileSettingPreference{Language: strPtr("nb"), DoNotPromptForParty: true},
+		UserID: 1337, UserName: new("ola"), PartyID: 50002, Party: &party, UserType: profile.UserTypeSSNIdentified,
+		ProfileSettingPreference: &profile.ProfileSettingPreference{Language: new("nb"), DoNotPromptForParty: true},
 	}
 }
 
 // newEnv builds the handler over the fixture app (or opts.fsys) with the fake IdP configured as OIDC issuer.
 func newEnv(t *testing.T, o envOpts) *env {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e := &env{t: t, key: key}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /openid/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{"jwks_uri": e.idp.URL + "/openid/jwks"})
-	})
-	mux.HandleFunc("GET /openid/jwks", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k1", Algorithm: "RS256", Use: "sig"}}})
-	})
-	e.idp = httptest.NewServer(mux)
-	t.Cleanup(e.idp.Close)
+	e := &env{t: t, idp: authtest.New(t)}
 
 	environ := append([]string{
 		"ASPNETCORE_ENVIRONMENT=Development",
-		"AppSettings__OpenIdWellKnownEndpoint=" + e.idp.URL + "/openid/",
+		"AppSettings__OpenIdWellKnownEndpoint=" + e.idp.WellKnown(),
 		"PlatformSettings__ApiAuthenticationEndpoint=http://platform.test/authentication/api/v1/",
 		"GeneralSettings__HostName=local.altinn.cloud",
 	}, o.environ...)
@@ -146,25 +126,7 @@ func newEnv(t *testing.T, o envOpts) *env {
 // token issues a user token the validator accepts.
 func (e *env) token(claims map[string]any) string {
 	e.t.Helper()
-	c := map[string]any{
-		"urn:altinn:userid":    "1337",
-		"urn:altinn:partyid":   "50002",
-		"urn:altinn:authlevel": "3",
-		"urn:altinn:username":  "ola",
-		"exp":                  time.Now().Add(time.Hour).Unix(),
-	}
-	for k, v := range claims {
-		c[k] = v
-	}
-	s, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: e.key}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "k1"))
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	tok, err := jwt.Signed(s).Claims(c).Serialize()
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return tok
+	return e.idp.Token(e.t, authtest.UserClaims(time.Now().Add(time.Hour), claims))
 }
 
 type request struct {
@@ -235,5 +197,3 @@ func jsonString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
-
-func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }

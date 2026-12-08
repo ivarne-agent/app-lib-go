@@ -1,11 +1,9 @@
 package register
 
 import (
-	"bytes"
 	"encoding/json"
-	"fmt"
-	"strconv"
-	"strings"
+
+	"altinn.studio/app-lib-go/internal/jsonenum"
 )
 
 // PartyType is Altinn.Platform.Register.Enums.PartyType. The frontend reads it as a number
@@ -22,32 +20,15 @@ const (
 	PartyTypeBankruptcyEstate
 )
 
-var partyTypeNames = map[string]PartyType{
-	"person": PartyTypePerson, "organisation": PartyTypeOrganisation, "organization": PartyTypeOrganisation,
-	"selfidentified": PartyTypeSelfIdentified, "subunit": PartyTypeSubUnit, "bankruptcyestate": PartyTypeBankruptcyEstate,
+var partyTypeNames = map[string]int{
+	"person": int(PartyTypePerson), "organisation": int(PartyTypeOrganisation), "organization": int(PartyTypeOrganisation),
+	"selfidentified": int(PartyTypeSelfIdentified), "subunit": int(PartyTypeSubUnit), "bankruptcyestate": int(PartyTypeBankruptcyEstate),
 }
 
 // UnmarshalJSON accepts the number or the name, as the .NET reader with JsonStringEnumConverter does.
 func (t *PartyType) UnmarshalJSON(b []byte) error {
-	b = bytes.TrimSpace(b)
-	if len(b) > 0 && b[0] == '"' {
-		var s string
-		if err := json.Unmarshal(b, &s); err != nil {
-			return err
-		}
-		if n, err := strconv.Atoi(s); err == nil {
-			*t = PartyType(n)
-			return nil
-		}
-		v, ok := partyTypeNames[strings.ToLower(s)]
-		if !ok {
-			return fmt.Errorf("unknown party type %q", s)
-		}
-		*t = v
-		return nil
-	}
-	var n int
-	if err := json.Unmarshal(b, &n); err != nil {
+	n, err := jsonenum.Decode(b, "party type", partyTypeNames)
+	if err != nil {
 		return err
 	}
 	*t = PartyType(n)

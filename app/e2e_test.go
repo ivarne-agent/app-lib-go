@@ -2,8 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
-	"github.com/go-jose/go-jose/v4/jwt"
-
+	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/auth/authtest"
 	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
 	"altinn.studio/app-lib-go/internal/platform/profile"
 	"altinn.studio/app-lib-go/internal/platform/register"
+	"altinn.studio/app-lib-go/internal/platform/storage"
 	"altinn.studio/app-lib-go/internal/platform/storage/storagetest"
 )
 
@@ -33,39 +31,30 @@ const e2eBase = "/ttd/go-form-app"
 type e2e struct {
 	t     *testing.T
 	a     *App
-	key   *rsa.PrivateKey
+	idp   *authtest.IDP
 	store *storagetest.Fake
 }
 
 func newE2E(t *testing.T) *e2e {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var idp *httptest.Server
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /openid/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{"jwks_uri": idp.URL + "/openid/jwks"})
-	})
-	mux.HandleFunc("GET /openid/jwks", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k1", Algorithm: "RS256", Use: "sig"}}})
-	})
-	idp = httptest.NewServer(mux)
-	t.Cleanup(idp.Close)
+	idp := authtest.New(t)
 	for k, v := range map[string]string{
 		"ASPNETCORE_ENVIRONMENT":                      "Development",
-		"AppSettings__OpenIdWellKnownEndpoint":        idp.URL + "/openid/",
+		"AppSettings__OpenIdWellKnownEndpoint":        idp.WellKnown(),
 		"PlatformSettings__ApiAuthenticationEndpoint": "http://platform.test/authentication/api/v1/",
 		"GeneralSettings__HostName":                   "local.altinn.cloud",
 	} {
 		t.Setenv(k, v)
 	}
-	e := &e2e{t: t, key: key, store: storagetest.New()}
+	e := &e2e{t: t, idp: idp, store: storagetest.New()}
+	// Storage refuses a call without the request's token, found as the real client finds it, and do checks the
+	// token of every call a request made.
+	e.store.RequireToken = true
+	e.store.TokenFromContext = auth.TokenFromContext
 	s := func(v string) *string { return &v }
 	owner := &register.Party{PartyID: 530001, PartyUUID: s("00000000-0000-0000-0000-000000530001"), PartyTypeName: register.PartyTypePerson,
 		SSN: s("01019050188"), Name: "Gunnar Skjema", ChildParties: []register.Party{}}
-	a, err := New(WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))), WithFiles(os.DirFS("../internal/api/testdata/m1"), "App"),
+	a, err := New(WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))), WithFiles(os.DirFS("../internal/api/testdata/form-app"), "App"),
 		withPlatform(func(pc *platformClients) {
 			pc.storage = e.store
 			pc.register = register.NewFake(owner)
@@ -81,16 +70,8 @@ func newE2E(t *testing.T) *e2e {
 }
 
 func (e *e2e) token() string {
-	sg, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: e.key}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "k1"))
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	tok, err := jwt.Signed(sg).Claims(map[string]any{"urn:altinn:userid": "30001", "urn:altinn:partyid": "530001", "urn:altinn:authlevel": "3",
-		"urn:altinn:username": "gunnar", "exp": time.Now().Add(time.Hour).Unix()}).Serialize()
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return tok
+	return e.idp.Token(e.t, authtest.UserClaims(time.Now().Add(time.Hour), map[string]any{
+		"urn:altinn:userid": "30001", "urn:altinn:partyid": "530001", "urn:altinn:username": "gunnar"}))
 }
 
 func (e *e2e) do(method, path, body string) *httptest.ResponseRecorder {
@@ -103,11 +84,12 @@ func (e *e2e) do(method, path, body string) *httptest.ResponseRecorder {
 	if body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}
-	r.AddCookie(&http.Cookie{Name: "AltinnStudioRuntime", Value: e.token()})
+	tok := e.token()
+	r.AddCookie(&http.Cookie{Name: "AltinnStudioRuntime", Value: tok})
 	if method != http.MethodGet {
 		xr := httptest.NewRequest(http.MethodGet, e2eBase+"/", nil)
 		xr.Host = "local.altinn.cloud:8000"
-		xr.AddCookie(&http.Cookie{Name: "AltinnStudioRuntime", Value: e.token()})
+		xr.AddCookie(&http.Cookie{Name: "AltinnStudioRuntime", Value: tok})
 		xw := httptest.NewRecorder()
 		e.a.Handler().ServeHTTP(xw, xr)
 		for _, ck := range xw.Result().Cookies() {
@@ -120,7 +102,13 @@ func (e *e2e) do(method, path, body string) *httptest.ResponseRecorder {
 		}
 	}
 	w := httptest.NewRecorder()
+	before := len(e.store.Record())
 	e.a.Handler().ServeHTTP(w, r)
+	for _, c := range e.store.Record()[before:] {
+		if c.Token != tok {
+			e.t.Errorf("%s %s: Storage call %s(%s) did not carry the token of the request", method, path, c.Op, c.InstanceID)
+		}
+	}
 	return w
 }
 
@@ -148,7 +136,7 @@ func (e *e2e) patch(instanceID, elementID, field, value string) *httptest.Respon
 
 func (e *e2e) stored(instanceID, elementID string) string {
 	e.t.Helper()
-	c, err := e.store.GetData(context.Background(), instanceID, elementID)
+	c, err := e.store.GetData(storage.WithUserToken(context.Background(), e.token()), instanceID, elementID)
 	if err != nil {
 		e.t.Fatal(err)
 	}

@@ -13,10 +13,12 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"altinn.studio/app-lib-go/internal/httpx"
 )
 
 // Header is the request header the platform reads the token from.
-const Header = "PlatformAccessToken"
+const Header = httpx.HeaderPlatformAccessToken
 
 const (
 	// audience is what AccessTokenGenerator sets; the platform does not check it.

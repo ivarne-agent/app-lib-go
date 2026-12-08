@@ -72,13 +72,9 @@ func (s *Server) handleTexts(w http.ResponseWriter, r *http.Request) {
 		writeText(w, http.StatusBadRequest, "Provided language "+lang+" is invalid. Language code should consists of two characters.")
 		return
 	}
-	text, err := s.files.Text(r.PathValue("org"), r.PathValue("app"), lang, true)
-	if err == nil && text == nil && lang != "nb" {
-		text, err = s.files.Text(r.PathValue("org"), r.PathValue("app"), "nb", true)
-	}
-	if err != nil {
-		s.fail(w, r, "reading text resource", err)
-		return
+	text := s.files.Text(r.PathValue("org"), r.PathValue("app"), lang, true)
+	if text == nil && lang != "nb" {
+		text = s.files.Text(r.PathValue("org"), r.PathValue("app"), "nb", true)
 	}
 	if text == nil {
 		writeNotFound(w)
@@ -89,21 +85,11 @@ func (s *Server) handleTexts(w http.ResponseWriter, r *http.Request) {
 
 // GET api/v1/applicationsettings
 func (s *Server) handleApplicationSettings(w http.ResponseWriter, r *http.Request) {
-	out := map[string]string{}
-	for k, v := range s.cfg.FrontEndSettings {
-		out[camel(k)] = v // this endpoint, unlike the global data, camel-cases the keys
-	}
+	out := s.cfg.FrontEndSettingsCamelCase()
 	if _, ok := out["appOidcProvider"]; !ok && s.cfg.AppOIDCProvider != "" {
 		out["appOidcProvider"] = s.cfg.AppOIDCProvider
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-func camel(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToLower(s[:1]) + s[1:]
 }
 
 // GET api/jsonschema/{id}
@@ -175,12 +161,8 @@ func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request) {
 		s.notImplemented(w, "library code lists ("+id+")", "M3")
 		return
 	}
-	opts, err := s.files.Options(id)
-	if err != nil {
-		s.fail(w, r, "reading options", err)
-		return
-	}
-	if opts == nil {
+	opts, ok := s.files.Options(id)
+	if !ok {
 		writeNotFound(w)
 		return
 	}

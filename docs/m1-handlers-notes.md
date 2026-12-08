@@ -1,7 +1,8 @@
 # M1 notes: HTTP handlers for instances, parties and form data
 
 Package `internal/api`; files `instances*.go`, `data.go`, `bootstrap.go`, `parties.go`, tests `*_test.go` next to them,
-fixtures `internal/api/testdata/m1/` (`App/` is `examples/form-app/App`, `captured/` are bodies copied from
+fixtures `internal/api/testdata/form-app/` (`App/` is the form app as the .NET captures were taken with it, frozen; it started as a copy of
+`examples/form-app/App`, which has grown since, and a test lists the files that may differ; `captured/` are bodies copied from
 `docs/m1-reference/exchanges`, see its README). Smoke test: `scripts/smoke-m1.sh`.
 
 Verified: `go test -race ./internal/api/` (fakes: `storagetest.Fake`, register, profile, accessmanagement), and
@@ -36,7 +37,7 @@ Errors use problem JSON with the .NET titles (`writeTitled`): "Instance Not Foun
 
 .NET serializes its model with every property, `null` where unset, and the frontend's patches start with
 `{"op":"test","path":"/navn","value":null}`. The Go document is a JSON tree: a test of a missing path fails with 422
-(`formdata` follows .NET here). So the handlers keep the .NET shape: `fillNulls` adds a `null` for every schema property
+(`formdata` follows .NET here). So the handlers keep the .NET shape: `Server.shape` adds a `null` for every schema property
 of every object and row (via `add` operations, because `Document.Set` removes a non-nullable number instead of storing
 null). Done at creation (`{}` becomes the 93 byte document of the capture), on every read, and after every patch/hook
 (a removed property is null again, ex. 19). `CheckShape` errors on a value that is `null` are ignored: .NET's models of
@@ -46,7 +47,7 @@ remove/re-add differs from .NET (appended); JSON-equal.
 
 ## Instantiate sequence (as implemented)
 
-1. caller, clients, process definition (first task after the start event of `process.bpmn`, `encoding/xml`, no engine).
+1. caller, clients, process definition (first task after the start event of `process.bpmn`, read by `appfiles` at startup, no engine; a gateway directly after the start event is a 500 with a clear log line, gateways are not evaluated yet).
 2. Party: query `instanceOwnerPartyId` or a JSON template (`instanceOwner.partyId|personNumber|organisationNumber`; both -> 400).
    Register `GetParty` with the user's token (404 text on failure), `IsPartyAllowedToInstantiate` with `partyTypesAllowed` (403 text),
    `disallowUserInstantiation` in Production (403 text).
@@ -82,11 +83,11 @@ Difference from .NET (read: `CommonTaskInitialization.Execute`, `InstancesContro
 Body `{patches:[{dataElementId,patch}], ignoredValidators, expectedProcessStateVersion}`: bad JSON/missing `patches`/non-GUID id/same
 element twice/`move`/`copy`/malformed op -> 400 (ValidationProblemDetails-like). Then: instance read; element and data type exist
 (404, 500 for a type missing in the metadata), element is form data (400); mutation checks (task binding 409, archived/deleted 409, process
-status not idle 409, no current task 409). Then per element: `GetData` -> parse with schema -> `fillNulls` -> clone -> `ApplyPatch`:
+status not idle 409, no current task 409). Then per element: `GetData` -> parse with schema -> `shape` -> clone -> `ApplyPatch`:
 `ErrPatchTestFailed` -> **409** "Precondition in patch failed" with `previousModel`, `dataElementId`, `patchOperationIndex`;
 `ErrPatchFailed` (a test of a missing path included) -> **422** "Patch Operation Failed" (same extensions); non-fitting value/unknown
 property (`CheckShape`) -> **422** "Patch operation did not deserialize". All patches are applied before anything is written (all or none).
-Then `hooks.DataWritten` (returns a `DataOutcome`), `saveWork` (`fillNulls` again, `saveChanges`: `PUT data` for every document whose bytes differ from its previous state, then
+Then `hooks.DataWritten` (returns a `DataOutcome`), `saveWork` (`shape` again for the changed and the added documents, `saveChanges`: `PUT data` for every document whose bytes differ from its previous state, then
 the outcome: added elements created, binaries replaced, removed elements deleted), response
 `{validationIssues: [], newDataModels: [every patched element, in request order, unchanged ones too; then the outcome's changed documents; then the added form data with its real id; never a removed element], instance}` where the instance has no owner party and no
 enrichment, with the written elements and `lastChanged` taken from Storage's answers (no re-read, as .NET).
@@ -122,7 +123,7 @@ as .NET), 501 (client not configured). **Browser step: check that none of these 
 
 ## Assumptions and open points
 
-- **Authorization flags (open: design/authorization.md question 1).** One function, `Server.taskPermissions` (`instances_permissions.go`), is used by every handler
+- **Authorization flags (open: where the actions come from, design/authorization.md "State of the code").** One function, `Server.taskPermissions` (`instances_permissions.go`), is used by every handler
   that emits `read`/`write`/`actions`/`userActions`: read and write are true, the actions are read, write and those the task declares in `process.bpmn`, all
   authorized (type `ProcessAction`/`ServerAction`). Wrong for a user who may read but not write. Replace with the actions Storage returns with the instance read
   (planned: `GetInstance(ctx, id, storage.AuthorizeActions(...))`). The runtime never calls the PDP and does not import `internal/authorization`.
@@ -133,13 +134,14 @@ as .NET), 501 (client not configured). **Browser step: check that none of these 
 - `selfLinks.apps` is `https://` + request host + path up to `/instances` (SelfLinkHelper), also behind a plain-http front door, as in the capture.
 - The Fake Storage does not set `platform` links on data elements or `isRead: false`; the comparison with the capture normalises those.
 
-## Helpers that should move to `appfiles`
+## What `appfiles` answers
 
-`instances_model.go` reads through `Files.ApplicationMetadata` (marshalled) and `Files.Process/Model/Layouts/FolderSettings/DefaultDataType/Options`:
-data types with `appLogic`/`taskIds` (`dataType`), `partyTypesAllowed`, `disallowUserInstantiation`, the parsed schema per data type, and the BPMN reader
-(`parseProcess`: start event, tasks with `altinn:taskType` and actions, first task). These belong in `appfiles` (`Files.DataTypes()`, `Files.Process()` as a model,
-`Files.Schema(dataType)`), and the process reader will be needed by the M3 engine. `analyzeLayouts` (data types and options referenced by layouts, `LayoutAnalysisService`)
-is the other candidate, with the layout-set handling.
+The handlers do not read the application metadata or `process.bpmn` themselves. `appfiles.Load` parses them once, and the files that cannot be parsed
+(metadata, `process.bpmn`, JSON schemas, options, texts, layouts, settings) fail `Load` with the file name: `Files.DataTypes()`/`DataType(id)`
+(`ID`, `TaskIDs`, `AppLogic` with `ClassRef`/`AutoCreate`/`AllowAnonymousOnStateless`, `IsFormData()` = non-empty `classRef`), `PartyTypesAllowed()`,
+`DisallowUserInstantiation()`, `PromptForParty()`, `OnEntryShow()`, `Schema(dataType)` (the parsed JSON schema), `Process()` (start event, tasks with
+`altinn:taskType` and actions, `FirstTask()`), `Options(id)`. `analyzeLayouts` (data types and options referenced by layouts, `LayoutAnalysisService`)
+is still in `api`, with the layout-set handling.
 
 ## Open questions
 

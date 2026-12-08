@@ -1,6 +1,6 @@
 # M1 notes: the hook API of package `app` (and package `validation`)
 
-Written 2026-12-08. Code: `app/hooks.go`, `app/hooks_run.go`, `app/hooks_startup.go`, `app/data.go`, `app/task.go`,
+Written 2026-12-08. Code: `app/hooks.go`, `app/hooks_run.go`, `app/data.go`, `app/task.go`,
 `validation/validation.go`, with tests and an `Example` in `app/hooks*_test.go`, `validation/validation_test.go`.
 Standard library only. Spec: `design/hooks.md`. `go vet`, `gofmt`, `go test -race` clean; coverage `app` hook files
 about 94 %, `validation` 90 %.
@@ -61,11 +61,10 @@ func (h *hooks) Instantiated(ctx, api.DataWork) (DataOutcome, error)   // api.Da
 func (h *hooks) DataWritten(ctx, api.DataWork) (DataOutcome, error)    // api.DataHooks, the seam
 func (h *hooks) RunValidators(ctx, api.DataWork) ([]validation.Issue, error)   // M2 calls this
 func (a *App) CheckRegistrations() error        // public; Run calls it first
-func (a *App) checkHooks(dataTypes []DataTypeInfo, taskIDs []string) error
-func (a *App) checkHooksFromFiles(dataTypesJSON, processBPMN []byte) error
+func (h *hooks) check(files *appfiles.Files) error   // the startup check: data types, tasks and declared paths, from the parsed app files
 ```
 
-`DataOutcome`, `AddedData` and `UpdatedBinary` are defined in `internal/api/hooks.go` (the seam); `app` has aliases. The handlers carry the outcome
+`DataOutcome`, `AddedData` and `UpdatedBinary` are defined in `internal/api/hooks.go` (the seam); package `app` uses them as `api.*` and exports no alias. The handlers carry the outcome
 out (`Server.saveWork` in `internal/api/data.go`): see `docs/m1-result.md`. `ErrOutcomeNotSupported` and the old `RunInstantiation`/`RunDataWrite`
 are gone.
 

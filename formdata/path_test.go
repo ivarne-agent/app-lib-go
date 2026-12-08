@@ -182,3 +182,50 @@ func FuzzParsePath(f *testing.F) {
 		}
 	})
 }
+
+func TestIsPointerIndex(t *testing.T) {
+	for tok, want := range map[string]bool{"0": true, "7": true, "123456789": true, "01": false, "1234567890": false, "": false, "-": false, "1a": false} {
+		if got := isPointerIndex(tok); got != want {
+			t.Errorf("isPointerIndex(%q) = %v", tok, got)
+		}
+	}
+}
+
+func TestPathOverlaps(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"a.b", "a.b", true},
+		{"a", "a.b", true},
+		{"a.b", "a", true},
+		{"", "a.b", true},
+		{"a.b", "a.c", false},
+		{"a.b[1]", "a.b[2]", false},
+		{"a[1].x", "a[1]", true},
+		{"a[1].x", "a[2].x", false},
+		{"a.x", "a[2].x", true}, // a dotted name without a row index covers every row
+		{"a[2].x", "a.x", true},
+		{"a.x", "a[2]", true},
+		{"/a/x", "/a/2/x", false}, // pointers keep a numeric token as it is
+		{"/a/2/x", "/a/2/x", true},
+		{"/a/2/b", "a.b", false}, // "2" may be an object key, not a row
+		{"a.b", "/a/2/b", false},
+	}
+	for _, tt := range tests {
+		a, err := Parse(tt.a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := Parse(tt.b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := a.Overlaps(b); got != tt.want {
+			t.Errorf("%q.Overlaps(%q) = %v, want %v", tt.a, tt.b, got, tt.want)
+		}
+		if got := b.Overlaps(a); got != tt.want {
+			t.Errorf("%q.Overlaps(%q) = %v, want %v", tt.b, tt.a, got, tt.want)
+		}
+	}
+}

@@ -14,6 +14,7 @@ import (
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/validation"
 )
 
@@ -293,34 +294,27 @@ func (a *App) Task(taskID string) *Task {
 	return t
 }
 
-// dataTypeInfo is what the startup check needs to know about a data type of the application metadata.
-type dataTypeInfo struct {
-	ID          string
-	HasAppLogic bool
-	Schema      *formdata.Schema // the JSON schema of the data model, nil when there is none
-}
-
 // check verifies the registrations against the application metadata and the tasks of process.bpmn. It reports
 // every problem at once, each with the place it was registered.
-func (h *hooks) check(dataTypes []dataTypeInfo, taskIDs []string) error {
+func (h *hooks) check(files *appfiles.Files) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	errs := slices.Clone(h.errs)
-	known := map[string]dataTypeInfo{}
-	for _, d := range dataTypes {
-		known[d.ID] = d
+	var taskIDs []string
+	if p := files.Process(); p != nil {
+		taskIDs = p.TaskIDs()
 	}
 	checkType := func(kind, dataType string, s site) {
-		switch d, ok := known[dataType]; {
-		case !ok:
+		switch d := files.DataType(dataType); {
+		case d == nil:
 			errs = append(errs, fmt.Errorf("%s: %s(%q): no data type with that id in applicationmetadata.json", s, kind, dataType))
-		case !d.HasAppLogic:
+		case !d.IsFormData():
 			errs = append(errs, fmt.Errorf("%s: %s(%q): the data type has no appLogic, so it holds no form data", s, kind, dataType))
 		}
 	}
 	// checkPaths reports the paths the data model of dataType does not have, or that are not valid paths.
 	checkPaths := func(what func(string) string, dataType string, paths []string, s site) {
-		schema := known[dataType].Schema
+		schema := files.Schema(dataType)
 		if schema == nil {
 			return
 		}
@@ -361,12 +355,6 @@ func (h *hooks) check(dataTypes []dataTypeInfo, taskIDs []string) error {
 }
 
 func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
-
-// checkHooks verifies the registrations against the data types of applicationmetadata.json and the task ids of
-// process.bpmn.
-func (a *App) checkHooks(dataTypes []dataTypeInfo, taskIDs []string) error {
-	return a.registry().check(dataTypes, taskIDs)
-}
 
 // HookError wraps the error a hook returned with what kind of hook it was and where it was registered.
 type HookError struct {

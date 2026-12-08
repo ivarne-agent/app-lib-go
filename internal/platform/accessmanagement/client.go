@@ -97,7 +97,7 @@ func (c *HTTPClient) GetAuthorizedParties(ctx context.Context, token string) ([]
 		h.Set("Authorization", "Bearer "+token)
 	}
 	if c.subKey != "" {
-		h.Set("Ocp-Apim-Subscription-Key", c.subKey)
+		h.Set(httpx.HeaderSubscriptionKey, c.subKey)
 	}
 	var out struct {
 		Data []AuthorizedParty `json:"data"`

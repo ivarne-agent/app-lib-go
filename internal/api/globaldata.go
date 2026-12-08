@@ -99,9 +99,7 @@ func (s *Server) globalData(r *http.Request, p *auth.Principal, details *lazyDet
 		}
 	}
 
-	if g.TextResources, err = s.pickText(r, p, available, userLanguage); err != nil {
-		return nil, err
-	}
+	g.TextResources = s.pickText(r, p, available, userLanguage)
 
 	if s.orgs != nil {
 		org, err := s.orgs.OrgDetails(r.Context())
@@ -168,20 +166,17 @@ func (s *Server) loadDetails(r *http.Request, p *auth.Principal, validateSelecte
 		accessmanagement.Deps{Profile: s.profile, Register: s.register, Parties: s.parties},
 		accessmanagement.UserInput{
 			Token: p.Token, UserID: p.UserID, TokenPartyID: p.PartyID,
-			SelectedPartyID: selected, SelectionUnusable: unusable, PartyTypesAllowed: s.partyTypesAllowed(),
+			SelectedPartyID: selected, SelectionUnusable: unusable, PartyTypesAllowed: partyTypes(s.files),
 		}, validateSelectedParty)
 }
 
-// partyTypesAllowed reads partyTypesAllowed of the application metadata (nil when the app has none).
-func (s *Server) partyTypesAllowed() *accessmanagement.PartyTypesAllowed {
-	raw, ok := s.files.ApplicationMetadata(nil, false).Get("partyTypesAllowed")
-	if !ok {
+// partyTypes is partyTypesAllowed of the application metadata, nil when the app has none.
+func partyTypes(f *appfiles.Files) *accessmanagement.PartyTypesAllowed {
+	p := f.PartyTypesAllowed()
+	if p == nil {
 		return nil
 	}
-	var a accessmanagement.PartyTypesAllowed
-	if json.Unmarshal(raw, &a) != nil {
-		return nil
-	}
+	a := accessmanagement.PartyTypesAllowed(*p)
 	return &a
 }
 
@@ -311,9 +306,9 @@ func nonNilStrings(m map[string]string) map[string]string {
 
 // pickText chooses the embedded text resource: lang query, the frontend's lang_<partyId> cookie, the user's
 // profile language, nb, then any language (BootstrapGlobalService.GetTextResources).
-func (s *Server) pickText(r *http.Request, p *auth.Principal, available []string, userLanguage string) (any, error) {
+func (s *Server) pickText(r *http.Request, p *auth.Principal, available []string, userLanguage string) any {
 	if len(available) == 0 {
-		return nil, nil
+		return nil
 	}
 	has := func(l string) bool {
 		for _, a := range available {
@@ -323,9 +318,9 @@ func (s *Server) pickText(r *http.Request, p *auth.Principal, available []string
 		}
 		return false
 	}
-	try := func(l string) (any, error) {
+	try := func(l string) any {
 		if !has(l) {
-			return nil, nil
+			return nil
 		}
 		return s.files.Text(s.files.Org(), s.files.App(), l, false)
 	}
@@ -344,16 +339,16 @@ func (s *Server) pickText(r *http.Request, p *auth.Principal, available []string
 		if l == "" {
 			continue
 		}
-		if t, err := try(l); err != nil || t != nil {
-			return t, err
+		if t := try(l); t != nil {
+			return t
 		}
 	}
 	for _, l := range available {
-		if t, err := s.files.Text(s.files.Org(), s.files.App(), l, false); err != nil || t != nil {
-			return t, err
+		if t := s.files.Text(s.files.Org(), s.files.App(), l, false); t != nil {
+			return t
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 // unescapeCookie decodes the %22 the browser's cookie writer leaves around the JSON string.

@@ -194,7 +194,7 @@ func TestCachedConcurrentMissesMakeOneUpstreamCall(t *testing.T) {
 }
 
 func TestCachedValueCannotBeChangedByCaller(t *testing.T) {
-	f := NewFake(&UserProfile{UserID: 1, UserName: ptr("orig"), Party: &register.Party{PartyID: 1, Name: "orig"}})
+	f := NewFake(&UserProfile{UserID: 1, UserName: new("orig"), Party: &register.Party{PartyID: 1, Name: "orig"}})
 	c := NewCached(f, time.Minute)
 	ctx := context.Background()
 	for range 2 { // first answer is the one stored, second a hit
@@ -240,7 +240,7 @@ func TestCachedHasASizeBoundAndDropsExpiredEntries(t *testing.T) {
 }
 
 func TestFakeReturnsCopiesSoCallerMutationDoesNotLeak(t *testing.T) {
-	f := NewFake(&UserProfile{UserID: 1, UserName: ptr("orig"), Party: &register.Party{PartyID: 1, Name: "orig"}})
+	f := NewFake(&UserProfile{UserID: 1, UserName: new("orig"), Party: &register.Party{PartyID: 1, Name: "orig"}})
 	for range 2 {
 		p, err := f.GetUserProfile(context.Background(), "t", 1)
 		if err != nil {
@@ -264,5 +264,3 @@ func TestStatusErrorUnwrapsToHTTPXError(t *testing.T) {
 		t.Fatalf("err = %v, want it to unwrap to *httpx.Error", err)
 	}
 }
-
-func ptr(s string) *string { return &s }

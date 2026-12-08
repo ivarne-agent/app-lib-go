@@ -144,11 +144,11 @@ func LoadUserDetails(ctx context.Context, d Deps, in UserInput, validateSelected
 	var canRepresent *bool
 	switch {
 	case selectionUnusable:
-		canRepresent = boolPtr(false)
+		canRepresent = new(false)
 	case representsSelf:
-		canRepresent = boolPtr(true)
+		canRepresent = new(true)
 	case validateSelectedParty && listLoaded:
-		canRepresent = boolPtr(ContainsPartyWithAccess(partyList, in.SelectedPartyID))
+		canRepresent = new(ContainsPartyWithAccess(partyList, in.SelectedPartyID))
 	}
 
 	allowed := FilterByAllowedPartyTypes(parties, in.PartyTypesAllowed)
@@ -162,5 +162,3 @@ func LoadUserDetails(ctx context.Context, d Deps, in UserInput, validateSelected
 		CanRepresent:                canRepresent,
 	}, nil
 }
-
-func boolPtr(b bool) *bool { return &b }

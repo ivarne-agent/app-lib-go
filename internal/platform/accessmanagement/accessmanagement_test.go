@@ -14,8 +14,6 @@ import (
 	"altinn.studio/app-lib-go/internal/platform/register"
 )
 
-func sp(s string) *string { return &s }
-
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile("testdata/" + name)
@@ -286,7 +284,7 @@ const (
 
 func detailsFixture() (Deps, *register.Fake, *Fake, *profile.Fake) {
 	user := register.Party{PartyID: userPartyID, PartyTypeName: register.PartyTypePerson, Name: "User"}
-	org := register.Party{PartyID: orgPartyID, PartyTypeName: register.PartyTypeOrganisation, UnitType: sp("AS"), Name: "Org"}
+	org := register.Party{PartyID: orgPartyID, PartyTypeName: register.PartyTypeOrganisation, UnitType: new("AS"), Name: "Org"}
 	reg := register.NewFake(&user, &org)
 	am := NewFake(user, org)
 	prof := profile.NewFake(&profile.UserProfile{UserID: 1, PartyID: userPartyID, Party: &user})

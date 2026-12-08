@@ -150,3 +150,9 @@ func TestResolvePointerTokens(t *testing.T) {
 		})
 	}
 }
+
+func TestErrNotContainerMessage(t *testing.T) {
+	if got := ErrNotContainer.Error(); got != "not an object or list" {
+		t.Errorf("message = %q", got)
+	}
+}

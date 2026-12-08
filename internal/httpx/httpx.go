@@ -21,6 +21,14 @@ import (
 	"time"
 )
 
+// The headers every platform client sets.
+const (
+	// HeaderSubscriptionKey carries PlatformSettings__SubscriptionKey to the API gateway.
+	HeaderSubscriptionKey = "Ocp-Apim-Subscription-Key"
+	// HeaderPlatformAccessToken carries the token the app signs for itself.
+	HeaderPlatformAccessToken = "PlatformAccessToken"
+)
+
 const (
 	defaultTimeout     = 30 * time.Second
 	defaultRetries     = 2

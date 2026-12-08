@@ -81,7 +81,6 @@ Deliberately different (not fixed):
 | `PlatformSettings__ApiRegisterEndpoint` | `Platform.Register` | `.../register/api/v1/` | Register client |
 | `PlatformSettings__ApiProfileEndpoint` | `Platform.Profile` | `.../profile/api/v1/` | Profile client |
 | `PlatformSettings__ApiAuthenticationEndpoint` | `Platform.Authentication` | `.../authentication/api/v1/` | login redirect, keepAlive |
-| `PlatformSettings__ApiAuthorizationEndpoint` | `Platform.Authorization` | `.../authorization/api/v1/` | not used (the runtime never calls the PDP) |
 | `PlatformSettings__ApiAccessManagementEndpoint` | `Platform.AccessManagement` | `.../accessmanagement/api/v1/` | authorized parties (**new**) |
 | `PlatformSettings__ApiWorkflowEngineEndpoint` | `Platform.WorkflowEngine` | empty | M3, not used yet (**new**) |
 | `PlatformSettings__SubscriptionKey` | `Platform.SubscriptionKey` | empty (header omitted) | Storage, Register, Profile, Access Management (**new**) |
@@ -90,8 +89,8 @@ Deliberately different (not fixed):
 | `AccessTokenSettings__TokenLifetimeInSeconds` | `AccessToken.Lifetime` | 300 s | generator (**new**) |
 | `AccessTokenSettings__ValidFromAdjustmentSeconds` | `AccessToken.ValidFromAdjustment` | -5 s | generator (**new**) |
 | `CacheSettings__ProfileCacheLifetimeSeconds` | `Cache.ProfileCacheLifetime` | 540 s | `profile.NewCached` (**new**) |
-| `APP_ORG_LIST_URL` (runtime specific, read in `app.New`) | | `https://altinncdn.no/orgs/altinn-orgs.json` | org name and logo; for networks without access to the CDN |
-| `APP_FRONTEND_DIST` (M0) | | | frontend bundle directory |
+| `APP_ORG_LIST_URL` (runtime specific) | `OrgListURL` | `https://altinncdn.no/orgs/altinn-orgs.json` | org name and logo; for networks without access to the CDN |
+| `APP_FRONTEND_DIST` (runtime specific) | `FrontendDist` | | frontend bundle directory |
 
 The M0 variables (`AppSettings__*`, `GeneralSettings__*`, `FrontEndSettings__*`, `FeatureManagement__*`,
 `PlatformFrontendSettings__*`, `Kestrel__EndPoints__Http__Url`, `ASPNETCORE_*`) are unchanged. Non-integer seconds fail
@@ -104,9 +103,9 @@ header (no .NET Storage call sends it); Access Management neither.
 
 ## 4. Wiring in `app.New` and how to pass the hook registry
 
-`app.New` builds, from the configuration: Storage (`storage.New`, user token from `auth.FromContext(ctx).Token`),
+`app.New` builds, from the configuration: Storage (`storage.New`, user token from `auth.TokenFromContext(ctx)`),
 Register and Profile (`PlatformAccessToken` from the generator when there is one; Profile wrapped in `profile.NewCached`),
-Access Management, and `api.NewCDNOrgs(files.Org(), $APP_ORG_LIST_URL)`, and puts them in `api.Deps`
+Access Management, and `api.NewCDNOrgs(files.Org(), cfg.OrgListURL)`, and puts them in `api.Deps`
 (`Storage`, `Register`, `Profile`, `Parties`, and the new field `Orgs`). `internal/authorization` is not wired.
 
 `Deps.Hooks` is `a.registry()`: the hook registry is a field of `App`, created in `New` before `api.New` (the former `options.hooks` and `withHooks` are gone; see

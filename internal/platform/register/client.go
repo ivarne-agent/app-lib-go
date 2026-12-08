@@ -97,7 +97,7 @@ func New(cfg Config) (*HTTPClient, error) {
 				return fmt.Errorf("platform access token: %w", err)
 			}
 			if pat != "" {
-				req.Header.Set("PlatformAccessToken", pat)
+				req.Header.Set(httpx.HeaderPlatformAccessToken, pat)
 			}
 			return nil
 		}))
@@ -141,7 +141,7 @@ func (c *HTTPClient) request(method, path, token string) httpx.Request {
 		h.Set("Authorization", "Bearer "+token)
 	}
 	if c.subKey != "" {
-		h.Set("Ocp-Apim-Subscription-Key", c.subKey)
+		h.Set(httpx.HeaderSubscriptionKey, c.subKey)
 	}
 	return httpx.Request{Method: method, Path: path, Header: h}
 }

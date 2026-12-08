@@ -232,7 +232,7 @@ func TestServiceRejectsMissingPrincipalAndAction(t *testing.T) {
 
 func TestServiceAuthorizeActions(t *testing.T) {
 	echo := func(action string) Category {
-		return Category{Attribute: []Attribute{{AttributeID: attrActionID, Value: str(action)}}}
+		return Category{Attribute: []Attribute{{AttributeID: attrActionID, Value: new(action)}}}
 	}
 	d := &stubDecider{results: []Result{
 		{Decision: "Permit", Category: []Category{echo("read")}},

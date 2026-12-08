@@ -86,11 +86,14 @@ var problemTypes = map[int]string{
 	http.StatusForbidden:           "https://tools.ietf.org/html/rfc9110#section-15.5.4",
 	http.StatusNotFound:            "https://tools.ietf.org/html/rfc9110#section-15.5.5",
 	http.StatusConflict:            "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+	http.StatusUnprocessableEntity: "https://tools.ietf.org/html/rfc4918#section-11.2",
 	http.StatusInternalServerError: "https://tools.ietf.org/html/rfc9110#section-15.6.1",
 	http.StatusNotImplemented:      "https://tools.ietf.org/html/rfc9110#section-15.6.2",
 	http.StatusBadGateway:          "https://tools.ietf.org/html/rfc9110#section-15.6.3",
 }
 
+// writeProblem answers with the standard title of the status and a traceId, what ASP.NET writes for a status it
+// answers itself.
 func writeProblem(w http.ResponseWriter, status int, detail string, ext map[string]any) {
 	writeProblemBody(w, problem{
 		Type:       problemTypes[status],
@@ -98,7 +101,17 @@ func writeProblem(w http.ResponseWriter, status int, detail string, ext map[stri
 		Status:     status,
 		Detail:     detail,
 		Extensions: ext,
+		TraceID:    newTraceID(),
 	})
+}
+
+// writeTitled writes a ProblemDetails with the title and type the .NET controller sets itself, without a traceId
+// (none is shown in the captured answers). An empty typ is the standard type of the status.
+func writeTitled(w http.ResponseWriter, status int, typ, title, detail string, ext map[string]any) {
+	if typ == "" {
+		typ = problemTypes[status]
+	}
+	writeProblemBody(w, problem{Type: typ, Title: title, Status: status, Detail: detail, Extensions: ext})
 }
 
 // writeNotFound is what a controller's NotFound() answers in .NET: a 404 problem without detail.
@@ -108,18 +121,29 @@ func writeNotFound(w http.ResponseWriter) { writeProblem(w, http.StatusNotFound,
 // (404) or does not allow the method (405), and for a missing static file.
 func writeEmptyStatus(w http.ResponseWriter, status int) { w.WriteHeader(status) }
 
-// writeValidationProblem is the 400 that [ApiController] model binding failures give: errors by parameter name.
-func writeValidationProblem(w http.ResponseWriter, errors map[string][]string) {
-	writeProblemBody(w, problem{
+func validationProblem(errors map[string][]string) problem {
+	return problem{
 		Type:       problemTypes[http.StatusBadRequest],
 		Title:      "One or more validation errors occurred.",
 		Status:     http.StatusBadRequest,
 		Extensions: map[string]any{"errors": errors},
-	})
+	}
 }
 
-func writeProblemBody(w http.ResponseWriter, p problem) {
+// writeValidationProblem is the 400 that [ApiController] model binding failures give: errors by parameter name.
+func writeValidationProblem(w http.ResponseWriter, errors map[string][]string) {
+	p := validationProblem(errors)
 	p.TraceID = newTraceID()
+	writeProblemBody(w, p)
+}
+
+// badRequest is the same 400 for a value a handler checks itself, as the controller's ValidationProblem does.
+func badRequest(w http.ResponseWriter, field, msg string) {
+	writeProblemBody(w, validationProblem(map[string][]string{field: {msg}}))
+}
+
+// writeProblemBody is the one place a problem is written: it writes p as it is, with the traceId it carries.
+func writeProblemBody(w http.ResponseWriter, p problem) {
 	body, err := json.Marshal(p)
 	if err != nil {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)

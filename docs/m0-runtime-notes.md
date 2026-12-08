@@ -129,8 +129,8 @@ Read from the environment, .NET names, case-insensitive:
 | `AppSettings__AppOidcProvider`, `AppSettings__DisableCsrfCheck`, `AppSettings__AppFrontendAssetBaseUrl` | empty / false / empty | see above |
 | `GeneralSettings__HostName` | `local.altinn.cloud` | cookie domain, returnUrl check |
 | `GeneralSettings__AltinnPartyCookieName` | `AltinnPartyId` | selected party cookie |
-| `GeneralSettings__ExternalAppBaseUrl` | - | read, not used yet |
-| `PlatformSettings__Api{Storage,Register,Profile,Authentication,Authorization}Endpoint` | `http://local.altinn.cloud:8000/<svc>/api/v1/` | only Authentication is called in M0 |
+| `GeneralSettings__ExternalAppBaseUrl` | - | not read (nothing uses it) |
+| `PlatformSettings__Api{Storage,Register,Profile,Authentication}Endpoint` (`...Authorization...` is no longer read: the runtime never calls the PDP) | `http://local.altinn.cloud:8000/<svc>/api/v1/` | only Authentication is called in M0 |
 | `PlatformFrontendSettings__*` (14 keys) | CDN defaults for the three URLs | `platformFrontendSettings` in global data |
 | `FrontEndSettings__*`, `FeatureManagement__*` | empty | `frontendSettings`, `featureToggles` |
 | `APP_FRONTEND_DIST` | unset | directory with the frontend bundle (Go runtime specific) |

@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"testing"
 
+	"altinn.studio/app-lib-go/instance"
 	"altinn.studio/app-lib-go/internal/httpx"
 )
 
@@ -181,31 +182,29 @@ func mustMap(b []byte) map[string]any {
 	return m
 }
 
-func sp(s string) *string { return &s }
-
 func TestOwnerOf(t *testing.T) {
 	tests := []struct {
 		name string
 		p    Party
 		ext  *string
-		want Owner
+		want instance.InstanceOwner
 	}{
-		{"person", Party{PartyID: 1, SSN: sp("01019050188"), PartyTypeName: PartyTypePerson}, nil, Owner{PartyID: "1", PersonNumber: "01019050188"}},
-		{"organisation", Party{PartyID: 2, OrgNumber: sp("910000000")}, nil, Owner{PartyID: "2", OrganisationNumber: "910000000"}},
-		{"ssn wins over org number", Party{PartyID: 3, SSN: sp("1"), OrgNumber: sp("2")}, nil, Owner{PartyID: "3", PersonNumber: "1"}},
-		{"self-identified from profile", Party{PartyID: 4, PartyTypeName: PartyTypeSelfIdentified, Name: "ola"}, sp("urn:x:ola"),
-			Owner{PartyID: "4", Username: "ola", ExternalIdentifier: "urn:x:ola"}},
-		{"self-identified, empty profile identity stays empty", Party{PartyID: 4, PartyTypeName: PartyTypeSelfIdentified, Name: "ola"}, sp(""),
-			Owner{PartyID: "4", Username: "ola"}},
+		{"person", Party{PartyID: 1, SSN: new("01019050188"), PartyTypeName: PartyTypePerson}, nil, instance.InstanceOwner{PartyID: "1", PersonNumber: "01019050188"}},
+		{"organisation", Party{PartyID: 2, OrgNumber: new("910000000")}, nil, instance.InstanceOwner{PartyID: "2", OrganisationNumber: "910000000"}},
+		{"ssn wins over org number", Party{PartyID: 3, SSN: new("1"), OrgNumber: new("2")}, nil, instance.InstanceOwner{PartyID: "3", PersonNumber: "1"}},
+		{"self-identified from profile", Party{PartyID: 4, PartyTypeName: PartyTypeSelfIdentified, Name: "ola"}, new("urn:x:ola"),
+			instance.InstanceOwner{PartyID: "4", Username: "ola", ExternalIdentifier: "urn:x:ola"}},
+		{"self-identified, empty profile identity stays empty", Party{PartyID: 4, PartyTypeName: PartyTypeSelfIdentified, Name: "ola"}, new(""),
+			instance.InstanceOwner{PartyID: "4", Username: "ola"}},
 		{"self-identified legacy name", Party{PartyID: 5, PartyTypeName: PartyTypeSelfIdentified, Name: "ola"}, nil,
-			Owner{PartyID: "5", Username: "ola", ExternalIdentifier: "urn:altinn:person:legacy-selfidentified:ola"}},
+			instance.InstanceOwner{PartyID: "5", Username: "ola", ExternalIdentifier: "urn:altinn:person:legacy-selfidentified:ola"}},
 		{"self-identified email name", Party{PartyID: 6, PartyTypeName: PartyTypeSelfIdentified, Name: "epost:a@b.no"}, nil,
-			Owner{PartyID: "6", Username: "epost:a@b.no", ExternalIdentifier: "urn:altinn:person:idporten-email:a@b.no"}},
-		{"unknown kind", Party{PartyID: 7, Name: "x"}, nil, Owner{PartyID: "7"}},
+			instance.InstanceOwner{PartyID: "6", Username: "epost:a@b.no", ExternalIdentifier: "urn:altinn:person:idporten-email:a@b.no"}},
+		{"unknown kind", Party{PartyID: 7, Name: "x"}, nil, instance.InstanceOwner{PartyID: "7"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := OwnerOf(&tc.p, tc.ext); got != tc.want {
+			if got := OwnerOf(&tc.p, tc.ext); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got %+v, want %+v", got, tc.want)
 			}
 		})
@@ -218,8 +217,8 @@ func TestMasking(t *testing.T) {
 			t.Errorf("MaskSSN(%q) = %q, want %q", in, got, want)
 		}
 	}
-	orig := Party{SSN: sp("01019050188"), Person: &Person{SSN: "01019050188"},
-		ChildParties: []Party{{SSN: sp("02029050188")}}}
+	orig := Party{SSN: new("01019050188"), Person: &Person{SSN: "01019050188"},
+		ChildParties: []Party{{SSN: new("02029050188")}}}
 	m := MaskParty(orig)
 	if *m.SSN != "010190*****" || m.Person.SSN != "010190*****" || *m.ChildParties[0].SSN != "020290*****" {
 		t.Errorf("masked = %+v", m)
@@ -230,7 +229,7 @@ func TestMasking(t *testing.T) {
 }
 
 func TestFake(t *testing.T) {
-	f := NewFake(&Party{PartyID: 1, SSN: sp("11")}, &Party{PartyID: 2, OrgNumber: sp("22")})
+	f := NewFake(&Party{PartyID: 1, SSN: new("11")}, &Party{PartyID: 2, OrgNumber: new("22")})
 	ctx := context.Background()
 	if p, err := f.GetParty(ctx, "t", 1); err != nil || p.PartyID != 1 {
 		t.Errorf("GetParty: %v, %v", p, err)
@@ -258,7 +257,7 @@ func TestFake(t *testing.T) {
 }
 
 func TestFakeReturnsCopiesSoCallerMutationDoesNotLeak(t *testing.T) {
-	f := NewFake(&Party{PartyID: 1, Name: "orig", SSN: sp("11"), Person: &Person{Name: "orig"}})
+	f := NewFake(&Party{PartyID: 1, Name: "orig", SSN: new("11"), Person: &Person{Name: "orig"}})
 	ctx := context.Background()
 	for _, get := range []func() (*Party, error){
 		func() (*Party, error) { return f.GetParty(ctx, "t", 1) },

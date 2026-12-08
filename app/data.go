@@ -138,14 +138,37 @@ func (u *unit) Instance() *instance.Instance { return u.w.Instance }
 func (u *unit) TaskID() string               { return u.w.TaskID }
 func (u *unit) Language() string             { return u.w.Language }
 
-func (u *unit) DataElements() []instance.DataElement {
+func (u *unit) DataElements() []instance.DataElement { return u.elements(notRemoved) }
+
+func notRemoved(st *state) bool { return !st.removed }
+
+// elements lists the data elements that keep accepts, in the order they were first seen.
+func (u *unit) elements(keep func(*state) bool) []instance.DataElement {
 	var out []instance.DataElement
 	for _, st := range u.order {
-		if !st.removed {
+		if keep(st) {
 			out = append(out, st.el)
 		}
 	}
 	return out
+}
+
+// only finds the one data element of dataType that keep accepts. where names the state, for the error text.
+func (u *unit) only(dataType string, keep func(*state) bool, where string) (*state, error) {
+	var found *state
+	for _, st := range u.order {
+		if !keep(st) || st.el.DataType != dataType {
+			continue
+		}
+		if found != nil {
+			return nil, fmt.Errorf("%w: %q", ErrMultipleDataElements, dataType)
+		}
+		found = st
+	}
+	if found == nil {
+		return nil, fmt.Errorf("%w%s: data type %q", ErrDataElementNotFound, where, dataType)
+	}
+	return found, nil
 }
 
 // load makes sure the document of st is in memory.
@@ -190,20 +213,11 @@ func (u *unit) FormData(ctx context.Context, id string) (*formdata.Document, err
 }
 
 func (u *unit) FormDataOfType(ctx context.Context, dataType string) (*formdata.Document, error) {
-	var found *state
-	for _, st := range u.order {
-		if st.removed || st.el.DataType != dataType {
-			continue
-		}
-		if found != nil {
-			return nil, fmt.Errorf("%w: %q", ErrMultipleDataElements, dataType)
-		}
-		found = st
+	st, err := u.only(dataType, notRemoved, "")
+	if err != nil {
+		return nil, err
 	}
-	if found == nil {
-		return nil, fmt.Errorf("%w: data type %q", ErrDataElementNotFound, dataType)
-	}
-	return u.FormData(ctx, found.el.ID)
+	return u.FormData(ctx, st.el.ID)
 }
 
 func (u *unit) Binary(ctx context.Context, id string) ([]byte, error) {
@@ -238,32 +252,22 @@ func (u *unit) binary(ctx context.Context, st *state) ([]byte, error) {
 
 func (u *unit) Previous() DataAccessor { return previous{u} }
 
-// previous is the accessor of the state before the request. Documents are private copies.
-type previous struct{ u *unit }
+// previous is the accessor of the state before the request. Documents are private copies. It shares the instance,
+// task and language of the unit and answers the rest for the elements that existed before the request.
+type previous struct{ *unit }
 
-func (p previous) Instance() *instance.Instance { return p.u.w.Instance }
-func (p previous) TaskID() string               { return p.u.w.TaskID }
-func (p previous) Language() string             { return p.u.w.Language }
-func (p previous) Previous() DataAccessor       { return p }
+func (p previous) Previous() DataAccessor { return p }
 
-func (p previous) existed(st *state) bool { return !st.created && !st.added }
+func (p previous) DataElements() []instance.DataElement { return p.elements(existed) }
 
-func (p previous) DataElements() []instance.DataElement {
-	var out []instance.DataElement
-	for _, st := range p.u.order {
-		if p.existed(st) {
-			out = append(out, st.el)
-		}
-	}
-	return out
-}
+func existed(st *state) bool { return !st.created && !st.added }
 
 func (p previous) FormData(ctx context.Context, id string) (*formdata.Document, error) {
-	st := p.u.byID[id]
-	if st == nil || !p.existed(st) {
+	st := p.byID[id]
+	if st == nil || !existed(st) {
 		return nil, fmt.Errorf("%w in the previous state: %q", ErrDataElementNotFound, id)
 	}
-	if err := p.u.load(ctx, st); err != nil {
+	if err := p.load(ctx, st); err != nil {
 		return nil, err
 	}
 	if st.prevView == nil {
@@ -273,31 +277,22 @@ func (p previous) FormData(ctx context.Context, id string) (*formdata.Document, 
 }
 
 func (p previous) FormDataOfType(ctx context.Context, dataType string) (*formdata.Document, error) {
-	var found *state
-	for _, st := range p.u.order {
-		if !p.existed(st) || st.el.DataType != dataType {
-			continue
-		}
-		if found != nil {
-			return nil, fmt.Errorf("%w: %q", ErrMultipleDataElements, dataType)
-		}
-		found = st
+	st, err := p.only(dataType, existed, " in the previous state")
+	if err != nil {
+		return nil, err
 	}
-	if found == nil {
-		return nil, fmt.Errorf("%w in the previous state: data type %q", ErrDataElementNotFound, dataType)
-	}
-	return p.FormData(ctx, found.el.ID)
+	return p.FormData(ctx, st.el.ID)
 }
 
 func (p previous) Binary(ctx context.Context, id string) ([]byte, error) {
-	st := p.u.byID[id]
-	if st == nil || !p.existed(st) {
+	st := p.byID[id]
+	if st == nil || !existed(st) {
 		return nil, fmt.Errorf("%w in the previous state: %q", ErrDataElementNotFound, id)
 	}
 	if st.binSet { // replaced by a hook: the original is not kept
 		return nil, fmt.Errorf("previous content of %q is not available after UpdateBinary", id)
 	}
-	return p.u.binary(ctx, st)
+	return p.binary(ctx, st)
 }
 
 // mutator adds the write side to a unit.

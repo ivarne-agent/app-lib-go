@@ -106,7 +106,6 @@ func TestPlatformClientSettings(t *testing.T) {
 		Register:         "http://local.altinn.cloud:8000/register/api/v1/",
 		Profile:          "http://local.altinn.cloud:8000/profile/api/v1/",
 		Authentication:   "http://local.altinn.cloud:8000/authentication/api/v1/",
-		Authorization:    "http://local.altinn.cloud:8000/authorization/api/v1/",
 		AccessManagement: "http://local.altinn.cloud:8000/accessmanagement/api/v1/",
 	}
 	if d.Platform != wantDefault {
@@ -162,5 +161,27 @@ func TestIsProductionIgnoresCase(t *testing.T) {
 		if got := (Config{Environment: env}).IsProduction(); got != want {
 			t.Errorf("IsProduction(%q) = %v, want %v", env, got, want)
 		}
+	}
+}
+
+func TestRuntimeSpecificSettingsAndCamelCasedFrontEndSettings(t *testing.T) {
+	c, err := FromEnv([]string{
+		"APP_FRONTEND_DIST=/srv/frontend", "APP_ORG_LIST_URL=http://mirror/orgs.json",
+		"FrontEndSettings__PascalKey=v", "FrontEndSettings__x=y",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.FrontendDist != "/srv/frontend" || c.OrgListURL != "http://mirror/orgs.json" {
+		t.Errorf("frontend dist %q, org list %q", c.FrontendDist, c.OrgListURL)
+	}
+	if got := c.FrontEndSettingsCamelCase(); got["pascalKey"] != "v" || got["x"] != "y" || len(got) != 2 {
+		t.Errorf("camel-cased settings = %v", got)
+	}
+	if c.FrontEndSettings["PascalKey"] != "v" {
+		t.Error("the global data keeps the keys as written")
+	}
+	if d, _ := FromEnv(nil); d.FrontendDist != "" || d.OrgListURL != "" {
+		t.Errorf("defaults: %q, %q", d.FrontendDist, d.OrgListURL)
 	}
 }

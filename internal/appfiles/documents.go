@@ -80,14 +80,10 @@ var (
 func (f *Files) UIConfiguration() (map[string]any, error) {
 	folders := map[string]any{}
 	for id, uf := range f.folders {
-		if uf.settings == nil {
+		if uf.settingsMap == nil {
 			continue
 		}
-		var raw map[string]json.RawMessage
-		if err := json.Unmarshal(uf.settings, &raw); err != nil || raw == nil {
-			return nil, fmt.Errorf("ui/%s/Settings.json: must be a JSON object", id)
-		}
-		s := canonicalKeys(raw, layoutSettingsProperties, false)
+		s := canonicalKeys(uf.settingsMap, layoutSettingsProperties, false)
 		if p, ok := s["pages"]; ok {
 			var pages map[string]json.RawMessage
 			if err := json.Unmarshal(p, &pages); err == nil && pages != nil {
@@ -109,14 +105,8 @@ func (f *Files) UIConfiguration() (map[string]any, error) {
 		"hideOptionalIndicator": false,
 		"autoSaveBehavior":      "onChangeFormData",
 	}
-	if f.uiSettings != nil {
-		var raw map[string]json.RawMessage
-		if err := json.Unmarshal(f.uiSettings, &raw); err != nil || raw == nil {
-			return nil, errors.New("ui/Settings.json: must be a JSON object")
-		}
-		for k, v := range dropNulls(canonicalKeys(raw, globalSettingsProperties, false)) {
-			settings[k] = v
-		}
+	for k, v := range dropNulls(canonicalKeys(f.uiSettingsMap, globalSettingsProperties, false)) {
+		settings[k] = v
 	}
 	return map[string]any{"folders": folders, "settings": orderBy(settings, globalSettingsProperties)}, nil
 }
@@ -131,7 +121,7 @@ type Language struct {
 func (f *Files) Languages() []Language {
 	keys := make([]string, 0, len(f.texts))
 	for k := range f.texts {
-		// Only two lower case letters count, as before the files were served from memory.
+		// Only two lower case letters count: the language of a file is the part of its name between "resource." and ".json".
 		if len(k) == 2 && k[0] >= 'a' && k[0] <= 'z' && k[1] >= 'a' && k[1] <= 'z' {
 			keys = append(keys, k)
 		}
@@ -139,37 +129,21 @@ func (f *Files) Languages() []Language {
 	slices.Sort(keys)
 	out := make([]Language, 0, len(keys))
 	for _, k := range keys {
-		var l struct {
-			Language *string `json:"language"`
-		}
-		_ = json.Unmarshal(f.texts[k].raw, &l) // lenient: an unusual file yields a null language, as in .NET
-		out = append(out, Language{Language: l.Language})
+		out = append(out, Language{Language: f.texts[k].language})
 	}
 	return out
 }
 
-// HasText reports whether resource.<language>.json exists.
-func (f *Files) HasText(language string) bool {
-	_, ok := f.texts[language]
-	return ok
-}
-
 // Text returns the text resource for a language as the TextResource model serialises: id, org, language and
 // resources, where each resource has id, value and variables. The REST endpoint writes missing values as null,
-// the global data omits them.
-func (f *Files) Text(org, app, language string, includeNulls bool) (any, error) {
+// the global data omits them. It returns nil when there is no file for the language.
+func (f *Files) Text(org, app, language string, includeNulls bool) any {
 	tf, ok := f.texts[language]
 	if !ok {
-		return nil, nil
+		return nil
 	}
-	var file struct {
-		Resources []map[string]json.RawMessage `json:"resources"`
-	}
-	if err := json.Unmarshal(tf.raw, &file); err != nil {
-		return nil, fmt.Errorf("text resource %s: %w", language, err)
-	}
-	resources := make([]map[string]any, 0, len(file.Resources))
-	for _, r := range file.Resources {
+	resources := make([]map[string]any, 0, len(tf.resources))
+	for _, r := range tf.resources {
 		r = canonicalKeys(r, []string{"id", "value", "variables"}, false)
 		res := map[string]any{}
 		for _, k := range []string{"id", "value", "variables"} {
@@ -184,12 +158,12 @@ func (f *Files) Text(org, app, language string, includeNulls bool) (any, error) 
 	// Order of TextResource: id, org, language, resources.
 	doc := orderedObject{{"id", org + "-" + app + "-" + language}, {"org", org}, {"language", language}}
 	switch {
-	case file.Resources != nil:
+	case tf.resources != nil:
 		doc = append(doc, member{"resources", resources})
 	case includeNulls:
 		doc = append(doc, member{"resources", nil})
 	}
-	return doc, nil
+	return doc
 }
 
 // AppOption is one code list entry. Value keeps the JSON type it had in the file.
@@ -201,16 +175,18 @@ type AppOption struct {
 	Tags        map[string]string `json:"tags,omitempty"`
 }
 
-// Options reads options/<id>.json. It returns nil, nil when there is no such file. The accepted shape follows
-// AppOptionConverter: unknown properties and a missing label are errors.
-func (f *Files) Options(id string) ([]AppOption, error) {
-	raw, ok := f.options[id]
-	if !ok {
-		return nil, nil
-	}
+// Options is the code list of options/<id>.json, false when there is no such file.
+func (f *Files) Options(id string) ([]AppOption, bool) {
+	opts, ok := f.options[id]
+	return opts, ok
+}
+
+// parseOptions reads a code list. The accepted shape follows AppOptionConverter: unknown properties and a missing
+// label are errors. The error text starts with the position inside the file.
+func parseOptions(raw []byte) ([]AppOption, error) {
 	var items []map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, fmt.Errorf("options/%s.json: %w", id, err)
+		return nil, fmt.Errorf(": %w", err)
 	}
 	out := make([]AppOption, 0, len(items))
 	for i, item := range items {
@@ -242,11 +218,11 @@ func (f *Files) Options(id string) ([]AppOption, error) {
 				err = errors.New("unknown property")
 			}
 			if err != nil {
-				return nil, fmt.Errorf("options/%s.json[%d].%s: %w", id, i, k, err)
+				return nil, fmt.Errorf("[%d].%s: %w", i, k, err)
 			}
 		}
 		if !haveLabel {
-			return nil, fmt.Errorf("options/%s.json[%d]: missing required property 'label'", id, i)
+			return nil, fmt.Errorf("[%d]: missing required property 'label'", i)
 		}
 		out = append(out, o)
 	}
@@ -309,14 +285,10 @@ func orderBy(m map[string]any, order []string) orderedObject {
 // DefaultDataType is the defaultDataType of a ui folder's Settings.json, or "" when there is none.
 func (f *Files) DefaultDataType(folder string) string {
 	uf := f.folders[folder]
-	if uf == nil || uf.settings == nil {
-		return ""
-	}
-	var raw map[string]json.RawMessage
-	if json.Unmarshal(uf.settings, &raw) != nil {
+	if uf == nil {
 		return ""
 	}
 	var id string
-	_ = json.Unmarshal(canonicalKeys(raw, layoutSettingsProperties, false)["defaultDataType"], &id)
+	_ = json.Unmarshal(canonicalKeys(uf.settingsMap, layoutSettingsProperties, false)["defaultDataType"], &id)
 	return id
 }

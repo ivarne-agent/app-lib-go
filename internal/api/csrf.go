@@ -22,7 +22,8 @@ const (
 
 // csrf implements the antiforgery pair without ASP.NET: a random cookie token and a request token that is an HMAC of
 // it, bound to the user. The key is generated per process, so a restart (or a second replica) invalidates issued
-// tokens; the index page issues a fresh pair on every load. M1 should take the key from the runtime secrets.
+// tokens; the index page issues a fresh pair on every load. A key from the runtime secrets would survive restarts and
+// be shared by replicas.
 type csrf struct{ key []byte }
 
 func newCSRF() (*csrf, error) {

@@ -57,7 +57,7 @@ func main() {
 		return nil
 	})
 
-	// Validator: not called before milestone 2, but it shows the registration.
+	// Validator: the runtime does not run validators yet, but this shows the registration.
 	a.Validate("skjema", func(ctx context.Context, v *app.DataValidation) ([]validation.Issue, error) {
 		if n, ok := v.Data.Get("alder").Int(); ok && n < 18 && v.Data.Get("kommentar").IsEmpty() {
 			return []validation.Issue{validation.Error("kommentar", "kommentar.mangler")}, nil

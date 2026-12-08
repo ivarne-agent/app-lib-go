@@ -7,10 +7,12 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
 	"altinn.studio/app-lib-go/internal/api"
+	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/validation"
 )
 
@@ -51,11 +53,10 @@ func doc(t testing.TB, s string) *formdata.Document {
 // fixture: instance in Task_1 with form data "skjema" (e-skjema, in the request), "oppsummering" (e-sum, not loaded),
 // and an attachment (e-vedlegg).
 type fixture struct {
-	loader  *fakeLoader
-	work    api.DataWork
-	skjema  *formdata.Document
-	prev    *formdata.Document
-	summary string
+	loader *fakeLoader
+	work   api.DataWork
+	skjema *formdata.Document
+	prev   *formdata.Document
 }
 
 func newFixture(t testing.TB) *fixture {
@@ -476,8 +477,8 @@ func TestStartupCheck(t *testing.T) {
 		OnChangeOfData("missing", "x"))
 	a.Task("Task_1").Validate(nil)
 
-	types := []dataTypeInfo{{ID: "skjema", HasAppLogic: true}, {ID: "pdf"}}
-	err := a.checkHooks(types, []string{"Task_1", "Task_2"})
+	files := loadApp(t, `[{"id":"skjema","appLogic":{"classRef":"X"}},{"id":"pdf"}]`, bpmnWithTasks("Task_1", "Task_2"), nil)
+	err := a.registry().check(files)
 	if err == nil {
 		t.Fatal("want error")
 	}
@@ -490,8 +491,15 @@ func TestStartupCheck(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, msg)
 		}
 	}
-	if strings.Count(msg, "hooks_test.go:") != 6 {
-		t.Errorf("want six sites in:\n%s", msg)
+	// Every mistake is one line that starts with the place the registration was made.
+	lines := strings.Split(msg, "\n")
+	if len(lines) != 6 {
+		t.Errorf("want one line per mistake, six, got %d in:\n%s", len(lines), msg)
+	}
+	for _, line := range lines {
+		if !strings.HasPrefix(line, "hooks_test.go:") {
+			t.Errorf("line without the site of the registration: %q", line)
+		}
 	}
 	if strings.Contains(msg, `OnDataWrite("skjema"): no data type`) || strings.Contains(msg, `Task("Task_1"): no task`) {
 		t.Errorf("false positive in:\n%s", msg)
@@ -500,42 +508,70 @@ func TestStartupCheck(t *testing.T) {
 	var ok App
 	ok.OnDataWrite("skjema", func(context.Context, *DataWrite) error { return nil })
 	ok.Task("Task_2").OnDataWrite(func(context.Context, DataMutator, Changes) error { return nil })
-	if err := ok.checkHooks(types, []string{"Task_2"}); err != nil {
+	if err := ok.registry().check(files); err != nil {
 		t.Error(err)
 	}
 	var nilOK App
 	nilOK.OnInstantiate(nil)
-	if nilOK.checkHooks(nil, nil) == nil {
+	if nilOK.registry().check(loadApp(t, `[]`, "", nil)) == nil {
 		t.Error("nil OnInstantiate should fail the check")
 	}
 }
 
 func TestTaskReturnsSameInstance(t *testing.T) {
 	var a App
-	if a.Task("T") != a.Task("T") || a.Task("T").ID() != "T" || a.Task("T") == a.Task("U") {
+	first := a.Task("T")
+	if got := a.Task("T"); got != first || first.ID() != "T" || first == a.Task("U") {
 		t.Error("Task identity")
 	}
 }
 
-func TestCheckHooksFromFiles(t *testing.T) {
-	const bpmn = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:altinn="http://altinn.no/process">
-<bpmn:process id="P"><bpmn:startEvent id="start"/><bpmn:task id="Task_1" name="x"><bpmn:extensionElements/></bpmn:task>
-<bpmn:serviceTask id="Task_2"/><bpmn:endEvent id="end"/></bpmn:process></bpmn:definitions>`
+// loadApp loads app files with the given dataTypes array, process.bpmn (none when empty) and JSON schemas by data type.
+func loadApp(t testing.TB, dataTypes, bpmn string, schemas map[string]string) *appfiles.Files {
+	t.Helper()
+	fsys := fstest.MapFS{"config/applicationmetadata.json": {Data: []byte(`{"id":"ttd/app","dataTypes":` + dataTypes + `}`)}}
+	if bpmn != "" {
+		fsys["config/process/process.bpmn"] = &fstest.MapFile{Data: []byte(bpmn)}
+	}
+	for id, s := range schemas {
+		fsys["models/"+id+".schema.json"] = &fstest.MapFile{Data: []byte(s)}
+	}
+	files, err := appfiles.Load(fsys, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// bpmnWithTasks is a process with a start event and the tasks, the last one a service task.
+func bpmnWithTasks(ids ...string) string {
+	var b strings.Builder
+	b.WriteString(`<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="P"><startEvent id="start"/>`)
+	for i, id := range ids {
+		el := "task"
+		if i == len(ids)-1 && i > 0 {
+			el = "serviceTask" // the check accepts every task element
+		}
+		fmt.Fprintf(&b, `<%s id=%q/>`, el, id)
+	}
+	b.WriteString(`<endEvent id="end"/></process></definitions>`)
+	return b.String()
+}
+
+func TestStartupCheckOnAppFiles(t *testing.T) {
 	const types = `[{"id":"skjema","appLogic":{"classRef":"X"}},{"id":"ref-data-as-pdf","appLogic":null},{"id":"vedlegg"}]`
 	var a App
 	a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { return nil })
 	a.Task("Task_2").OnDataWrite(func(context.Context, DataMutator, Changes) error { return nil })
-	if err := a.checkHooksFromFiles([]byte(types), []byte(bpmn), nil); err != nil {
+	files := loadApp(t, types, bpmnWithTasks("Task_1", "Task_2"), nil)
+	if err := a.registry().check(files); err != nil {
 		t.Fatal(err)
 	}
 	a.OnDataWrite("vedlegg", func(context.Context, *DataWrite) error { return nil })
 	a.Task("start").OnDataWrite(func(context.Context, DataMutator, Changes) error { return nil })
-	err := a.checkHooksFromFiles([]byte(types), []byte(bpmn), nil)
+	err := a.registry().check(files)
 	if err == nil || !strings.Contains(err.Error(), "no appLogic") || !strings.Contains(err.Error(), `Task("start")`) {
 		t.Errorf("err = %v", err)
-	}
-	if a.checkHooksFromFiles([]byte(`{`), []byte(bpmn), nil) == nil || a.checkHooksFromFiles([]byte(types), []byte(`<a>`), nil) == nil {
-		t.Error("want parse errors")
 	}
 }
 
@@ -564,5 +600,96 @@ func TestFirstRunSealsRegistry(t *testing.T) {
 	<-done
 	if ran != 51 || strings.Count(logs.String(), "hook registration ignored") != 2 {
 		t.Errorf("ran %d, log:\n%s", ran, logs.String())
+	}
+}
+
+func TestPreviousBinaryOfRemovedElement(t *testing.T) {
+	f := newFixture(t)
+	m := mutator{newUnit(f.work, false)}
+	if err := m.Remove("e-vedlegg"); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := m.Previous().Binary(context.Background(), "e-vedlegg"); err != nil || string(b) != "pdf" {
+		t.Errorf("previous binary of removed element: %q, %v", b, err)
+	}
+	if _, err := m.Binary(context.Background(), "e-vedlegg"); !errors.Is(err, ErrDataElementNotFound) {
+		t.Errorf("current binary of removed element: %v", err)
+	}
+}
+
+func TestInstantiationCreatedElementsHaveAssignedIDs(t *testing.T) {
+	f := newFixture(t)
+	f.work.Changed = []api.ChangedData{{DataElement: instance.DataElement{DataType: "ny"}, DataType: "ny", Current: doc(t, `{"a":1}`)}}
+	var a App
+	a.OnInstantiate(func(ctx context.Context, in *Instantiation) error {
+		id := in.Created[0].DataElement.ID
+		d, err := in.Data.FormData(ctx, id)
+		if err != nil || d != in.Created[0].Data {
+			t.Errorf("FormData(%q) = %v, %v", id, d, err)
+		}
+		return nil
+	})
+	if _, err := a.registry().Instantiated(context.Background(), f.work); err != nil {
+		t.Fatal(err)
+	}
+	if f.work.Changed[0].DataElement.ID != "" {
+		t.Error("the caller's changed list was written to")
+	}
+}
+
+func TestDataWriteChangedWithoutPrevious(t *testing.T) {
+	w := &DataWrite{Data: doc(t, `{}`)}
+	if !w.Changed("anything") {
+		t.Error("no previous: every path counts as changed")
+	}
+}
+
+func TestStartupCheckRequiresClassRefForFormData(t *testing.T) {
+	for _, appLogic := range []string{`{}`, `{"classRef":null}`, `{"classRef":""}`, `null`, ``} {
+		types := `[{"id":"skjema"` + map[bool]string{true: `,"appLogic":` + appLogic, false: ``}[appLogic != ""] + `}]`
+		var a App
+		a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { return nil })
+		err := a.registry().check(loadApp(t, types, bpmnWithTasks("Task_1"), nil))
+		if err == nil || !strings.Contains(err.Error(), "no appLogic") {
+			t.Errorf("appLogic %q: %v", appLogic, err)
+		}
+	}
+}
+
+const schemaJSON = `{"type":"object","properties":{"soker":{"type":"object","properties":{"postnummer":{"type":"string"}}},
+"vedlegg":{"type":"array","items":{"type":"object","properties":{"antall":{"type":"integer"}}}}}}`
+
+func TestStartupCheckReportsPathsNotInSchema(t *testing.T) {
+	files := loadApp(t, `[{"id":"skjema","appLogic":{"classRef":"X"}}]`, bpmnWithTasks("Task_1"), map[string]string{"skjema": schemaJSON})
+	var a App
+	noop := func(context.Context, *DataValidation) ([]validation.Issue, error) { return nil, nil }
+	task := func(context.Context, DataAccessor) ([]validation.Issue, error) { return nil, nil }
+	a.Validate("skjema", noop, OnChangeOf("soker.postnummer", "vedlegg.antall", "/soker/postnummer", "soker.postnumer"))
+	a.Task("Task_1").Validate(task, OnChangeOfData("skjema", "vedlegg[0].antall", "/vedlegg/0/belop", "bad["))
+	got := a.registry().check(files)
+	if got == nil {
+		t.Fatal("want errors")
+	}
+	msg := got.Error()
+	for _, want := range []string{`OnChangeOf("soker.postnumer")`, `OnChangeOfData("skjema", "/vedlegg/0/belop")`, `OnChangeOfData("skjema", "bad[")`} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("missing %q in:\n%s", want, msg)
+		}
+	}
+	if n := strings.Count(msg, "hooks_test.go:"); n != 3 {
+		t.Errorf("want 3 reported paths with their site, got %d in:\n%s", n, msg)
+	}
+}
+
+func TestZeroValueAppReturnsErrors(t *testing.T) {
+	var a App
+	if err := a.CheckRegistrations(); err == nil {
+		t.Error("CheckRegistrations on a zero App: want an error")
+	}
+	if err := a.Run(context.Background()); err == nil {
+		t.Error("Run on a zero App: want an error")
+	}
+	if a.Handler() == nil {
+		t.Error("Handler on a zero App: want a handler")
 	}
 }

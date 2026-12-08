@@ -23,8 +23,7 @@ type Config struct {
 	// ListenAddr is the host:port the server binds to.
 	ListenAddr string
 
-	HostName           string
-	ExternalAppBaseURL string
+	HostName string
 
 	// OpenIDWellKnownEndpoint ends with "/" ("…/authentication/api/v1/openid/").
 	OpenIDWellKnownEndpoint string
@@ -32,6 +31,13 @@ type Config struct {
 	RuntimeCookieName       string
 	PartyCookieName         string
 	DisableCSRFCheck        bool
+
+	// FrontendDist is APP_FRONTEND_DIST (Go runtime specific): a directory with the frontend bundle, for runs that
+	// neither embed it nor load it from a CDN.
+	FrontendDist string
+	// OrgListURL is APP_ORG_LIST_URL (Go runtime specific): where the Altinn CDN's org list is read from, for networks
+	// that cannot reach the CDN. Empty means the CDN.
+	OrgListURL string
 
 	// AppFrontendAssetBaseURL, when set, replaces /{org}/{app}/altinn-app-frontend as the base of the bundle URLs.
 	AppFrontendAssetBaseURL string
@@ -53,10 +59,9 @@ type Platform struct {
 	Register       string
 	Profile        string
 	Authentication string
-	Authorization  string
 	// AccessManagement is PlatformSettings__ApiAccessManagementEndpoint, the source of the authorized parties.
 	AccessManagement string
-	// WorkflowEngine is PlatformSettings__ApiWorkflowEngineEndpoint. Empty when unset; not used before M3.
+	// WorkflowEngine is PlatformSettings__ApiWorkflowEngineEndpoint. Empty when unset; nothing reads it until the process runs through the workflow engine.
 	WorkflowEngine string
 	// SubscriptionKey is PlatformSettings__SubscriptionKey, sent as Ocp-Apim-Subscription-Key when not empty.
 	SubscriptionKey string
@@ -126,12 +131,13 @@ func FromEnv(environ []string) (Config, error) {
 	cfg := Config{
 		Environment:             get("ASPNETCORE_ENVIRONMENT", "Production"),
 		HostName:                get("GeneralSettings__HostName", "local.altinn.cloud"),
-		ExternalAppBaseURL:      get("GeneralSettings__ExternalAppBaseUrl", ""),
 		OpenIDWellKnownEndpoint: get("AppSettings__OpenIdWellKnownEndpoint", "http://local.altinn.cloud:8000/authentication/api/v1/openid/"),
 		AppOIDCProvider:         get("AppSettings__AppOidcProvider", ""),
 		RuntimeCookieName:       get("AppSettings__RuntimeCookieName", "AltinnStudioRuntime"),
 		PartyCookieName:         get("GeneralSettings__AltinnPartyCookieName", "AltinnPartyId"),
 		AppFrontendAssetBaseURL: strings.TrimRight(strings.TrimSpace(get("AppSettings__AppFrontendAssetBaseUrl", "")), "/"),
+		FrontendDist:            get("APP_FRONTEND_DIST", ""),
+		OrgListURL:              get("APP_ORG_LIST_URL", ""),
 		FrontEndSettings:        section(env, "frontendsettings__"),
 		FeatureToggles:          map[string]bool{},
 	}
@@ -150,7 +156,6 @@ func FromEnv(environ []string) (Config, error) {
 		Register:       withTrailingSlash(get("PlatformSettings__ApiRegisterEndpoint", base+"/register/api/v1/")),
 		Profile:        withTrailingSlash(get("PlatformSettings__ApiProfileEndpoint", base+"/profile/api/v1/")),
 		Authentication: withTrailingSlash(get("PlatformSettings__ApiAuthenticationEndpoint", base+"/authentication/api/v1/")),
-		Authorization:  withTrailingSlash(get("PlatformSettings__ApiAuthorizationEndpoint", base+"/authorization/api/v1/")),
 
 		AccessManagement: withTrailingSlash(get("PlatformSettings__ApiAccessManagementEndpoint", base+"/accessmanagement/api/v1/")),
 		WorkflowEngine:   withTrailingSlash(get("PlatformSettings__ApiWorkflowEngineEndpoint", "")),
@@ -211,6 +216,16 @@ func FromEnv(environ []string) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// FrontEndSettingsCamelCase is FrontEndSettings with the first letter of every key in lower case, the form of the
+// applicationsettings endpoint (the global data keeps the keys as written).
+func (c Config) FrontEndSettingsCamelCase() map[string]string {
+	out := make(map[string]string, len(c.FrontEndSettings))
+	for k, v := range c.FrontEndSettings {
+		out[camelCase(k)] = v
+	}
+	return out
 }
 
 // IsDevelopment reports whether the runner marked this as a local development run.

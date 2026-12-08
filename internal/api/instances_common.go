@@ -1,11 +1,11 @@
 package api
 
 import (
+	"altinn.studio/app-lib-go/internal/guid"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -13,32 +13,6 @@ import (
 	"altinn.studio/app-lib-go/internal/auth"
 	"altinn.studio/app-lib-go/internal/httpx"
 )
-
-var guidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
-// extraProblemTypes are the problem type URLs problem.go has no entry for.
-var extraProblemTypes = map[int]string{
-	http.StatusUnprocessableEntity: "https://tools.ietf.org/html/rfc4918#section-11.2",
-}
-
-// writeTitled writes a ProblemDetails with the title and type the .NET controller sets itself (writeProblem always
-// uses the standard title).
-func writeTitled(w http.ResponseWriter, status int, typ, title, detail string, ext map[string]any) {
-	if typ == "" {
-		typ = problemTypes[status]
-		if typ == "" {
-			typ = extraProblemTypes[status]
-		}
-	}
-	body, err := problem{Type: typ, Title: title, Status: status, Detail: detail, Extensions: ext}.MarshalJSON()
-	if err != nil {
-		writeProblem(w, http.StatusInternalServerError, "", nil)
-		return
-	}
-	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = w.Write(body)
-}
 
 // needAuth returns the caller or answers 401 (the controllers are [Authorize]d).
 func (s *Server) needAuth(w http.ResponseWriter, r *http.Request) (*auth.Principal, bool) {
@@ -52,7 +26,7 @@ func (s *Server) needAuth(w http.ResponseWriter, r *http.Request) (*auth.Princip
 
 // unavailable answers 501 when a platform client the route needs is not configured.
 func (s *Server) unavailable(w http.ResponseWriter, what string) {
-	s.notImplemented(w, what+" client is not configured", "M1")
+	s.notConfigured(w, what+" client")
 }
 
 // storageError answers for a failed Storage call: the statuses .NET passes on (ExceptionResponse), 502 for the rest.
@@ -104,12 +78,12 @@ func writeInstanceNotFound(w http.ResponseWriter, what string) {
 // party or app, which nothing needs. Everything after this call uses the fetched instance's id.
 func (s *Server) loadInstance(w http.ResponseWriter, r *http.Request) (instanceRef, bool) {
 	partyID, err := strconv.Atoi(r.PathValue("partyId"))
-	guid := r.PathValue("instanceGuid")
-	if err != nil || !guidRe.MatchString(guid) {
+	instanceGUID := r.PathValue("instanceGuid")
+	if err != nil || !guid.Valid(instanceGUID) {
 		writeProblem(w, http.StatusNotFound, "", nil)
 		return instanceRef{}, false
 	}
-	pathID := strconv.Itoa(partyID) + "/" + guid
+	pathID := strconv.Itoa(partyID) + "/" + instanceGUID
 	in, err := s.storage.GetInstance(r.Context(), pathID)
 	if err != nil {
 		s.storageError(w, r, fmt.Errorf("reading instance %s: %w", pathID, err), "instance "+pathID)
@@ -117,7 +91,7 @@ func (s *Server) loadInstance(w http.ResponseWriter, r *http.Request) (instanceR
 	}
 	idParty, idGUID, idErr := instance.SplitID(in.ID)
 	ownerParty, ownerErr := strconv.Atoi(in.InstanceOwner.PartyID)
-	if idErr != nil || ownerErr != nil || ownerParty != partyID || idParty != partyID || !strings.EqualFold(idGUID, guid) ||
+	if idErr != nil || ownerErr != nil || ownerParty != partyID || idParty != partyID || !strings.EqualFold(idGUID, instanceGUID) ||
 		in.AppID != s.files.Org()+"/"+s.files.App() {
 		s.log.InfoContext(r.Context(), "instance does not belong to the path", "path", pathID, "instance", in.ID)
 		writeInstanceNotFound(w, "instance "+pathID)

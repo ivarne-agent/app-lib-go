@@ -216,14 +216,14 @@ The list call `GET instances?appId=…&instanceOwner.partyId=530001&status.isArc
 | Needed | Env var (.NET binding name) | Notes |
 | --- | --- | --- |
 | Storage base URL | `PlatformSettings__ApiStorageEndpoint` | already in `Platform.Storage` |
-| Subscription key | `PlatformSettings__SubscriptionKey` | **missing**; optional string, sent as `Ocp-Apim-Subscription-Key` when non-empty (a placeholder under localtest; empty is fine) |
-| Platform access token certificate | `AccessTokenSettings__AccessTokenSigningCertificateFullPath` | **missing**; optional. If empty, the generator is not created. Optional extras with .NET defaults: `AccessTokenSettings__TokenLifetimeInSeconds` (300), `AccessTokenSettings__ValidFromAdjustmentSeconds` (-5), `AccessTokenSettings__AccessTokenSigningKeysFolder` (`accesstoken/`) + `AccessTokenSigningCertificateFileName` (`accesstokencredentials.pfx`) |
+| Subscription key | `PlatformSettings__SubscriptionKey` | `config.Platform.SubscriptionKey`; optional string, sent as `Ocp-Apim-Subscription-Key` when non-empty (a placeholder under localtest; empty is fine) |
+| Platform access token certificate | `AccessTokenSettings__AccessTokenSigningCertificateFullPath` | `config.AccessToken`; optional. If empty, the generator is not created. Optional extras with .NET defaults: `AccessTokenSettings__TokenLifetimeInSeconds` (300), `AccessTokenSettings__ValidFromAdjustmentSeconds` (-5), `AccessTokenSettings__AccessTokenSigningKeysFolder` (`accesstoken/`) + `AccessTokenSigningCertificateFileName` (`accesstokencredentials.pfx`) |
 | org, app | from `id` of `applicationmetadata.json` (`ttd/go-form-app`) | already known to M0 code; `accesstoken.Config{Org, App}` |
 | Timeout/retry | none required | defaults 30 s per attempt, 2 retries; `httpx.WithTimeout/WithRetries` if a config key is wanted |
-| Workflow engine (M3) | `PlatformSettings__ApiWorkflowEngineEndpoint` | not used in M1 |
+| Workflow engine | `PlatformSettings__ApiWorkflowEngineEndpoint` | `config.Platform.WorkflowEngine`; nothing reads it yet |
 
-Wiring: `gen, _ := accesstoken.NewGenerator(accesstoken.Config{Credentials: creds, Org: org, App: app})`, pass `gen.Token` as `storage.Options.PlatformAccessToken` only if a Storage PlatformAccess endpoint is ever called
-(the app endpoints do not need it) and `gen.Apply` as an `httpx` request hook for Register/Access Management clients.
+Wiring (`app.New`): the generator's token goes to the Register and Profile clients as `PlatformAccessToken`; the Storage client gets none (the app endpoints do not need it, and
+no .NET Storage call sends it), and neither does Access Management.
 
 ## 7. Corrections to the research reports
 

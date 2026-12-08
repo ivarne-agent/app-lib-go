@@ -79,14 +79,14 @@ func BuildMultiRequest(claims []Claim, inst InstanceRef, actions []string) (Requ
 		return RequestRoot{}, errors.New("authorization: instance app id must be {org}/{app}")
 	}
 
-	subject := Category{ID: str("s1"), Attribute: SubjectAttributes(claims)}
+	subject := Category{ID: new("s1"), Attribute: SubjectAttributes(claims)}
 
 	var actionCats []Category
 	var refs []RequestReference
 	for i, a := range actions {
 		id := "a" + strconv.Itoa(i+1)
 		c := actionCategory(a, true)
-		c.ID = str(id)
+		c.ID = new(id)
 		actionCats = append(actionCats, c)
 		refs = append(refs, RequestReference{ReferenceID: []string{"s1", id, "r1"}})
 	}
@@ -128,5 +128,5 @@ func multiResource(inst InstanceRef, org, app string) Category {
 		attribute(attrOrg, org, defaultDataType, defaultIssuer, false),
 		attribute(attrApp, app, defaultDataType, defaultIssuer, false),
 	)
-	return Category{ID: str("r1"), Attribute: attrs}
+	return Category{ID: new("r1"), Attribute: attrs}
 }

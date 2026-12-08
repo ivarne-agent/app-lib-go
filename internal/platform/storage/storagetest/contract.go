@@ -20,7 +20,7 @@ type ContractConfig struct {
 	TaskID   string
 }
 
-// Contract runs the flow the M1 handlers rely on against api and fails t when it behaves differently from what
+// Contract runs the flow the handlers rely on against api and fails t when it behaves differently from what
 // the handlers expect: create an instance in a task, add, read, replace and delete form data, list active
 // instances, set data values and presentation texts, delete. ctx must carry whatever authentication api needs.
 // Everything it creates is deleted again.

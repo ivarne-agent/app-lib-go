@@ -129,11 +129,9 @@ const (
 	requiredLevelKey      = "RequiredAuthenticationLevel"
 )
 
-func str(s string) *string { return &s }
-
 // attribute is DecisionHelper.CreateXacmlJsonAttribute.
 func attribute(id, value, dataType, issuer string, includeInResult bool) Attribute {
-	return Attribute{AttributeID: id, Value: str(value), Issuer: issuer, DataType: dataType, IncludeInResult: includeInResult}
+	return Attribute{AttributeID: id, Value: new(value), Issuer: issuer, DataType: dataType, IncludeInResult: includeInResult}
 }
 
 // actionCategory is DecisionHelper.CreateActionCategory.

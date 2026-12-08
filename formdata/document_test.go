@@ -869,3 +869,26 @@ func TestParseDocumentErrors(t *testing.T) {
 		t.Errorf("BOM: %v", err)
 	}
 }
+
+const numberSchema = `{"type":"object","properties":{"n":{"type":"number"},"i":{"type":"integer"}}}`
+
+func TestSetRejectsNumberBeyondFloat64Range(t *testing.T) {
+	d := mustDoc(t, `{}`, WithSchema(mustSchema(t, numberSchema)))
+	if err := d.Set("n", json.Number("1e400")); !errors.Is(err, ErrType) {
+		t.Errorf("Set(1e400) = %v, want ErrType", err)
+	}
+	if err := d.Set("n", json.Number("1e-400")); err != nil {
+		t.Errorf("underflow is accepted: %v", err)
+	}
+}
+
+func TestEqualNilDocument(t *testing.T) {
+	d := mustDoc(t, `{}`)
+	if d.Equal(nil) {
+		t.Error("a document equals nil")
+	}
+	var nilDoc *Document
+	if !nilDoc.Equal(nil) || nilDoc.Equal(d) {
+		t.Error("nil equals only nil")
+	}
+}

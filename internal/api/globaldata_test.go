@@ -151,7 +151,7 @@ func TestGlobalDataOrganisationParty(t *testing.T) {
 
 func TestGlobalDataTextUsesProfileLanguage(t *testing.T) {
 	prof := fixtureProfile()
-	prof.ProfileSettingPreference.Language = strPtr("en")
+	prof.ProfileSettingPreference.Language = new("en")
 	e := newEnv(t, envOpts{profile: profile.NewFake(prof)})
 	got, _ := members(t, e.authedGet("/ttd/testapp").Body.String())
 	if !strings.Contains(got["textResources"], `"language":"en"`) {

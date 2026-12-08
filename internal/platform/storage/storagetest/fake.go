@@ -8,9 +8,9 @@
 package storagetest
 
 import (
+	"altinn.studio/app-lib-go/internal/guid"
 	"cmp"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -113,14 +113,6 @@ func clone[T any](v T) T {
 	return out
 }
 
-func newGUID() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:])
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
-}
-
 // CreateInstance implements storage.API.
 func (f *Fake) CreateInstance(ctx context.Context, org, app string, tmpl instance.Instance) (*instance.Instance, error) {
 	f.mu.Lock()
@@ -134,7 +126,7 @@ func (f *Fake) CreateInstance(ctx context.Context, org, app string, tmpl instanc
 	}
 	now := f.now().UTC()
 	in := clone(tmpl)
-	in.ID = tmpl.InstanceOwner.PartyID + "/" + newGUID()
+	in.ID = tmpl.InstanceOwner.PartyID + "/" + guid.New()
 	in.AppID, in.Org = org+"/"+app, org
 	in.Created, in.LastChanged = &now, &now
 	in.CreatedBy, in.LastChangedBy = "fake", "fake"
@@ -158,31 +150,14 @@ func (f *Fake) CreateInstance(ctx context.Context, org, app string, tmpl instanc
 // key of the instance. Like Storage, the fake finds an instance by its guid only: the party in the id is not
 // compared with the instance owner.
 func key(id string) (string, error) {
-	_, guid, err := instance.SplitID(id)
+	_, g, err := instance.SplitID(id)
 	if err != nil {
 		return "", fmt.Errorf("storage: %w", err)
 	}
-	if !isGUID(guid) {
+	if !guid.Valid(g) {
 		return "", fmt.Errorf("storage: instance id %q does not end in a guid", id)
 	}
-	return strings.ToLower(guid), nil
-}
-
-func isGUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
+	return strings.ToLower(g), nil
 }
 
 func (f *Fake) get(id string) (*instance.Instance, error) {
@@ -405,7 +380,7 @@ func (f *Fake) UpdatePresentationTexts(ctx context.Context, id string, texts map
 }
 
 func (f *Fake) element(in *instance.Instance, dataID string) (int, error) {
-	if !isGUID(dataID) {
+	if !guid.Valid(dataID) {
 		return 0, fmt.Errorf("storage: data id %q is not a guid", dataID)
 	}
 	for i, d := range in.Data {
@@ -435,7 +410,7 @@ func (f *Fake) CreateData(ctx context.Context, id, dataType, contentType string,
 	}
 	now := f.now().UTC()
 	d := instance.DataElement{
-		ID: newGUID(), InstanceGUID: in.GUID(), DataType: dataType, ContentType: contentType, Filename: opts.Filename,
+		ID: guid.New(), InstanceGUID: in.GUID(), DataType: dataType, ContentType: contentType, Filename: opts.Filename,
 		Size: int64(len(body)), IsRead: true, FileScanResult: instance.FileScanNotApplicable,
 		Created: &now, LastChanged: &now, CreatedBy: "fake", LastChangedBy: "fake",
 		BlobVersionID: "v1", Tags: []string{},

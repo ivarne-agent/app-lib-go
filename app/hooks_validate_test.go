@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"altinn.studio/app-lib-go/validation"
@@ -141,4 +142,73 @@ func join(s []string) string {
 		out += x
 	}
 	return out
+}
+
+// The wrong combinations, a task validator with OnChangeOf and a data type validator with OnChangeOfData, do not
+// compile: the two options are different types and each registration method takes only its own.
+func TestValidateOptionsAreSpecificToTheValidatorKind(t *testing.T) {
+	data, task := reflect.TypeOf(OnChangeOf("a")), reflect.TypeOf(OnChangeOfData("t", "a"))
+	if data == task {
+		t.Fatalf("OnChangeOf and OnChangeOfData both return %v", data)
+	}
+	var a App
+	if got := reflect.TypeOf(a.Validate).In(2).Elem(); got != data {
+		t.Errorf("App.Validate takes %v, want %v", got, data)
+	}
+	if got := reflect.TypeOf(a.Task("T").Validate).In(1).Elem(); got != task {
+		t.Errorf("Task.Validate takes %v, want %v", got, task)
+	}
+}
+
+func TestValidatorCannotChangePreviousOfTheRequest(t *testing.T) {
+	var a App
+	a.Validate("skjema", func(ctx context.Context, v *DataValidation) ([]validation.Issue, error) {
+		return nil, v.Previous.Set("soker.poststed", "Bergen")
+	})
+	f := newFixture(t)
+	if _, err := a.registry().RunValidators(context.Background(), f.work); err != nil {
+		t.Fatal(err)
+	}
+	if got := str(t, f.prev, "soker.poststed"); got != "Oslo" {
+		t.Errorf("the handler's Previous now has poststed %q", got)
+	}
+}
+
+func TestValidatorIssuePathsAreResolvedAgainstTheDocument(t *testing.T) {
+	var a App
+	var seen []string
+	a.Validate("skjema", func(ctx context.Context, v *DataValidation) ([]validation.Issue, error) {
+		return []validation.Issue{
+			validation.Error("/years/2020", "k"), validation.Error("/items/2/name", "k"), validation.Error("/items/9/nope", "k").OnElement("e-sum"),
+			validation.Error("/items/0/name", "k").OnElement("e-skjema"),
+		}, nil
+	})
+	f := newFixture(t)
+	f.work.Changed = nil
+	f.loader.docs["e-skjema"] = `{"years":{"2020":{"sum":1}},"items":[{"name":"a"},{"name":"b"},{"name":"c"}]}`
+	issues, err := a.registry().RunValidators(context.Background(), f.work)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range issues {
+		seen = append(seen, i.Field)
+	}
+	want := []string{"years.2020", "items[2].name", "/items/9/nope", "items[0].name"}
+	if !reflect.DeepEqual(seen, want) {
+		t.Errorf("fields %q, want %q", seen, want)
+	}
+}
+
+func TestTaskValidatorIssueWithoutElementKeepsItsPointer(t *testing.T) {
+	var a App
+	a.Task("Task_1").Validate(func(ctx context.Context, d DataAccessor) ([]validation.Issue, error) {
+		return []validation.Issue{validation.Error("/items/2/name", "k"), validation.Error("/items/2/name", "k").OnElement("e-skjema")}, nil
+	})
+	f := newFixture(t)
+	f.work.Changed = nil
+	f.loader.docs["e-skjema"] = `{"items":[{"name":"a"},{"name":"b"},{"name":"c"}]}`
+	issues, err := a.registry().RunValidators(context.Background(), f.work)
+	if err != nil || len(issues) != 2 || issues[0].Field != "/items/2/name" || issues[1].Field != "items[2].name" {
+		t.Errorf("%+v %v", issues, err)
+	}
 }

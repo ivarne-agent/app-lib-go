@@ -2,7 +2,7 @@
 // authenticated principal in the request context.
 //
 // Mirrors JwtCookieHandler in altinn-auth (signature and expiry only, no issuer or audience check) and the claim
-// handling in Altinn.App.Core/Features/Auth/Authenticated.cs, reduced to what M0 needs.
+// handling in Altinn.App.Core/Features/Auth/Authenticated.cs, reduced to what the runtime reads.
 package auth
 
 import (
@@ -120,6 +120,16 @@ type ctxKey struct{}
 // NewContext returns ctx carrying p.
 func NewContext(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, ctxKey{}, p)
+}
+
+// TokenFromContext is the user token of the request a Storage call acts for: the token of the principal in the
+// context. The real Storage client and the fake in storagetest both use it, so a test fails where the real client
+// would refuse the call.
+func TokenFromContext(ctx context.Context) (string, bool) {
+	if p, ok := FromContext(ctx); ok {
+		return p.Token, true
+	}
+	return "", false
 }
 
 // FromContext returns the authenticated principal, if any.

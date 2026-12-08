@@ -1,6 +1,8 @@
 package formdata
 
 import (
+	"errors"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -102,5 +104,18 @@ func TestPatchThenShapeCheck(t *testing.T) {
 	// the caller keeps the original
 	if n, _ := d.Get("skjemainnhold[0].alder").Int(); n != 42 {
 		t.Error("the original changed")
+	}
+}
+
+func TestCheckShapeRejectsNumberBeyondFloat64Range(t *testing.T) {
+	d := mustDoc(t, `{}`, WithSchema(mustSchema(t, numberSchema)))
+	if err := d.ApplyPatch(parseOps(t, `[{"op":"add","path":"/n","value":1e400}]`)); err != nil {
+		t.Fatal(err)
+	}
+	if errs := d.CheckShape(); len(errs) != 1 {
+		t.Errorf("CheckShape = %v, want one error for 1e400", errs)
+	}
+	if _, err := strconv.ParseFloat("1e400", 64); !errors.Is(err, strconv.ErrRange) {
+		t.Fatal("test premise")
 	}
 }

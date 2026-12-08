@@ -11,6 +11,7 @@
 package storage
 
 import (
+	"altinn.studio/app-lib-go/internal/guid"
 	"context"
 	"errors"
 	"fmt"
@@ -163,7 +164,7 @@ func New(o Options) (*Client, error) {
 			if err != nil {
 				return fmt.Errorf("platform access token: %w", err)
 			}
-			req.Header.Set("PlatformAccessToken", tok)
+			req.Header.Set(httpx.HeaderPlatformAccessToken, tok)
 			return nil
 		}))
 	}
@@ -204,7 +205,7 @@ func (c *Client) header(ctx context.Context) (http.Header, error) {
 	h.Set("Authorization", "Bearer "+tok)
 	h.Set("Accept", acceptHeader)
 	if c.subscriptionKey != "" {
-		h.Set("Ocp-Apim-Subscription-Key", c.subscriptionKey)
+		h.Set(httpx.HeaderSubscriptionKey, c.subscriptionKey)
 	}
 	return h, nil
 }
@@ -436,14 +437,14 @@ func (c *Client) DeleteData(ctx context.Context, instanceID, dataID string, dela
 // instancePath returns "instances/{partyId}/{guid}" after checking the id has that shape, so that an id built
 // from request input cannot add path segments.
 func instancePath(instanceID string) (string, error) {
-	party, guid, err := instance.SplitID(instanceID)
+	party, id, err := instance.SplitID(instanceID)
 	if err != nil {
 		return "", fmt.Errorf("storage: %w", err)
 	}
-	if !isGUID(guid) {
+	if !guid.Valid(id) {
 		return "", fmt.Errorf("storage: instance id %q does not end in a guid", instanceID)
 	}
-	return "instances/" + strconv.Itoa(party) + "/" + guid, nil
+	return "instances/" + strconv.Itoa(party) + "/" + id, nil
 }
 
 func dataPath(instanceID, dataID string) (string, error) {
@@ -451,25 +452,8 @@ func dataPath(instanceID, dataID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !isGUID(dataID) {
+	if !guid.Valid(dataID) {
 		return "", fmt.Errorf("storage: data id %q is not a guid", dataID)
 	}
 	return p + "/data/" + dataID, nil
-}
-
-func isGUID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i, r := range s {
-		switch {
-		case i == 8 || i == 13 || i == 18 || i == 23:
-			if r != '-' {
-				return false
-			}
-		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
-			return false
-		}
-	}
-	return true
 }

@@ -12,23 +12,22 @@ type taskPermissions struct {
 // taskPermissions is the ONE place that decides the authorization flags of the current task. Every handler that
 // emits read, write, actions or userActions calls it.
 //
-// M1 ASSUMPTION (design/authorization.md, "State of the code"): the runtime never calls the PDP, and Storage cannot yet
-// authorize a set of actions on the instance read. So the flags are assumed from the successful Storage read that
-// every instance endpoint starts with: read and write are true, and the actions are read, write and the actions the
-// task declares in process.bpmn, all authorized. That is wrong for a user who may read but not write.
+// The runtime never calls the PDP (design/authorization.md, "State of the code"), and Storage cannot yet authorize a
+// set of actions on the instance read. So the flags are assumed from the successful Storage read that every instance
+// endpoint starts with: read and write are true, and the actions are read, write and the actions the task declares in
+// process.bpmn, all authorized. That is wrong for a user who may read but not write.
 //
 // To be replaced by the actions returned from Storage's instance read (planned shape: an option on GetInstance such as
 // storage.AuthorizeActions("read", "write", "confirm") that returns the permitted actions with the instance). Then the
-// signature gains the error of that call. Until then nothing here can fail: an unreadable app model only means the
-// task declares no extra actions.
+// signature gains the error of that call.
 func (s *Server) taskPermissions(in *instance.Instance) taskPermissions {
 	p := taskPermissions{Read: true, Write: true,
 		Actions: []wireUserAction{{ID: "read", Authorized: true, Type: "ProcessAction"}, {ID: "write", Authorized: true, Type: "ProcessAction"}}}
-	m, err := s.model()
-	if err != nil || m.process == nil {
+	process := s.files.Process()
+	if process == nil {
 		return p
 	}
-	if t := m.process.task(currentTaskID(in)); t != nil {
+	if t := process.Task(currentTaskID(in)); t != nil {
 		for _, a := range t.Actions {
 			if a.ID == "" || a.ID == "read" || a.ID == "write" {
 				continue

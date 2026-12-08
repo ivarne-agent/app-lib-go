@@ -65,3 +65,24 @@ func TestChangedPathsAfterPatchAndSet(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestChangedPathsConcreteRowsOverlapDottedQuery(t *testing.T) {
+	changed := ChangedPaths(mustDoc(t, `{"a":[{"b":1}]}`), mustDoc(t, `{"a":[{"b":2}]}`))
+	q, _ := Parse("a.b")
+	if len(changed) != 1 || !q.Overlaps(changed[0]) {
+		t.Errorf("changed = %v", changed)
+	}
+}
+
+func TestChangedPathsWithNilDocument(t *testing.T) {
+	d := mustDoc(t, `{"a":1}`)
+	if got := ChangedPaths(nil, d); len(got) != 1 || !got[0].IsRoot() {
+		t.Errorf("ChangedPaths(nil, d) = %v, want the root", got)
+	}
+	if got := ChangedPaths(d, nil); len(got) != 1 || !got[0].IsRoot() {
+		t.Errorf("ChangedPaths(d, nil) = %v, want the root", got)
+	}
+	if got := ChangedPaths(nil, nil); got != nil {
+		t.Errorf("ChangedPaths(nil, nil) = %v", got)
+	}
+}

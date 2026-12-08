@@ -84,16 +84,13 @@ func TestOptionsDownstreamParametersHeader(t *testing.T) {
 	}
 }
 
-func TestEmptyAndMalformedOptionFiles(t *testing.T) {
+func TestEmptyOptionFiles(t *testing.T) {
 	tests := []struct {
 		name string
 		file string
 		want int
 	}{
 		{"empty list", `[]`, 200},
-		{"missing label", `[{"value":"a"}]`, 500},
-		{"unknown property", `[{"value":"a","label":"A","extra":1}]`, 500},
-		{"value of wrong type", `[{"value":[1],"label":"A"}]`, 500},
 		{"comments and trailing comma are tolerated", "[ // c\n {\"value\":\"a\",\"label\":\"A\",}, ]", 200},
 		{"tags", `[{"value":"a","label":"A","tags":{"k":"v"}}]`, 200},
 	}

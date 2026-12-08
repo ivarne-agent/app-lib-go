@@ -1,12 +1,12 @@
 package api_test
 
 import (
+	"altinn.studio/app-lib-go/internal/guid"
 	"bytes"
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -19,12 +19,10 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
-	"github.com/go-jose/go-jose/v4/jwt"
-
 	"altinn.studio/app-lib-go/internal/api"
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/auth/authtest"
 	"altinn.studio/app-lib-go/internal/config"
 	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
@@ -34,47 +32,57 @@ import (
 	"altinn.studio/app-lib-go/internal/platform/storage/storagetest"
 )
 
-// m1Env is the app under test with fakes for every platform client and a fake identity provider.
-type m1Env struct {
+// platformEnv is the app under test with fakes for every platform client and a fake identity provider.
+type platformEnv struct {
 	t       *testing.T
 	handler http.Handler
-	key     *rsa.PrivateKey
+	idp     *authtest.IDP
 	store   *storagetest.Fake
 	reg     *register.Fake
 	prof    *profile.Fake
 	parties *accessmanagement.Fake
 	hooks   *recordingHooks
 	owner   *register.Party
+	// detachedOK lets a test provoke a Storage call without the request's token: the problem is kept in
+	// tokenProblems instead of failing the test.
+	detachedOK    bool
+	tokenProblems []string
 }
 
-type m1Opts struct {
+type platformOpts struct {
 	noStorage, noRegister, noProfile, noParties bool
 	hooks                                       api.DataHooks
 	environ                                     []string
 	// metadata changes the application metadata of the fixture before the app is loaded.
 	metadata func(map[string]any)
+	// files replace files of the fixture app, by path inside App/.
+	files map[string]string
 }
 
-// metadataOverlay serves the fixture app with a changed applicationmetadata.json.
-type metadataOverlay struct {
+// overlay serves the fixture app with some files replaced, by path from the testdata root.
+type overlay struct {
 	fs.FS
-	data []byte
+	files map[string][]byte
 }
 
 const metadataPath = "App/config/applicationmetadata.json"
 
-func (o metadataOverlay) Open(name string) (fs.File, error) {
-	if name == metadataPath {
-		return fstest.MapFS{name: {Data: o.data}}.Open(name)
+func (o overlay) Open(name string) (fs.File, error) {
+	if data, ok := o.files[name]; ok {
+		return fstest.MapFS{name: {Data: data}}.Open(name)
 	}
 	return o.FS.Open(name)
 }
 
-func fixtureFS(t *testing.T, patch func(map[string]any)) fs.FS {
+func fixtureFS(t *testing.T, patch func(map[string]any), files map[string]string) fs.FS {
 	t.Helper()
-	base := os.DirFS("testdata/m1")
+	base := os.DirFS("testdata/form-app")
+	replaced := map[string][]byte{}
+	for name, content := range files {
+		replaced["App/"+name] = []byte(content)
+	}
 	if patch == nil {
-		return base
+		return overlay{FS: base, files: replaced}
 	}
 	raw, err := fs.ReadFile(base, metadataPath)
 	if err != nil {
@@ -86,78 +94,66 @@ func fixtureFS(t *testing.T, patch func(map[string]any)) fs.FS {
 	}
 	patch(meta)
 	raw, _ = json.Marshal(meta)
-	return metadataOverlay{FS: base, data: raw}
+	replaced[metadataPath] = raw
+	return overlay{FS: base, files: replaced}
 }
 
 // recordingHooks records the work it is given and runs optional functions on it.
 type recordingHooks struct {
 	instantiated, written []api.DataWork
-	onInstantiated        func(api.DataWork) error
-	onWritten             func(api.DataWork) error
+	onInstantiated        func(context.Context, api.DataWork) error
+	onWritten             func(context.Context, api.DataWork) error
 	// outcome is returned by both methods; set it from onInstantiated/onWritten or the test body.
 	outcome api.DataOutcome
 }
 
-func (h *recordingHooks) Instantiated(_ context.Context, w api.DataWork) (api.DataOutcome, error) {
+func (h *recordingHooks) Instantiated(ctx context.Context, w api.DataWork) (api.DataOutcome, error) {
 	h.instantiated = append(h.instantiated, w)
 	if h.onInstantiated != nil {
-		if err := h.onInstantiated(w); err != nil {
+		if err := h.onInstantiated(ctx, w); err != nil {
 			return api.DataOutcome{}, err
 		}
 	}
 	return h.outcome, nil
 }
 
-func (h *recordingHooks) DataWritten(_ context.Context, w api.DataWork) (api.DataOutcome, error) {
+func (h *recordingHooks) DataWritten(ctx context.Context, w api.DataWork) (api.DataOutcome, error) {
 	h.written = append(h.written, w)
 	if h.onWritten != nil {
-		if err := h.onWritten(w); err != nil {
+		if err := h.onWritten(ctx, w); err != nil {
 			return api.DataOutcome{}, err
 		}
 	}
 	return h.outcome, nil
 }
 
-func sp(s string) *string { return &s }
-
-func newM1Env(t *testing.T, o m1Opts) *m1Env {
+func newPlatformEnv(t *testing.T, o platformOpts) *platformEnv {
 	t.Helper()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e := &m1Env{t: t, key: key, store: storagetest.New(), hooks: &recordingHooks{}}
-	var idp *httptest.Server
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /openid/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{"jwks_uri": idp.URL + "/openid/jwks"})
-	})
-	mux.HandleFunc("GET /openid/jwks", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k1", Algorithm: "RS256", Use: "sig"}}})
-	})
-	idp = httptest.NewServer(mux)
-	t.Cleanup(idp.Close)
-
+	e := &platformEnv{t: t, idp: authtest.New(t), store: storagetest.New(), hooks: &recordingHooks{}}
+	// Storage refuses a call without the token of the request, as the real client does, and do checks that every call
+	// a request makes carried exactly that token.
+	e.store.RequireToken = true
+	e.store.TokenFromContext = auth.TokenFromContext
 	cfg, err := config.FromEnv(append([]string{
 		"ASPNETCORE_ENVIRONMENT=Development",
-		"AppSettings__OpenIdWellKnownEndpoint=" + idp.URL + "/openid/",
+		"AppSettings__OpenIdWellKnownEndpoint=" + e.idp.WellKnown(),
 		"PlatformSettings__ApiAuthenticationEndpoint=http://platform.test/authentication/api/v1/",
 		"GeneralSettings__HostName=local.altinn.cloud",
 	}, o.environ...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := appfiles.Load(fixtureFS(t, o.metadata), "App")
+	files, err := appfiles.Load(fixtureFS(t, o.metadata, o.files), "App")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// The test user of the capture: Gunnar Skjema, user 30001, party 530001.
-	e.owner = &register.Party{PartyID: 530001, PartyUUID: sp("00000000-0000-0000-0000-000000530001"), PartyTypeName: register.PartyTypePerson,
-		SSN: sp("01019050188"), Name: "Gunnar Skjema", ChildParties: []register.Party{}}
+	e.owner = &register.Party{PartyID: 530001, PartyUUID: new("00000000-0000-0000-0000-000000530001"), PartyTypeName: register.PartyTypePerson,
+		SSN: new("01019050188"), Name: "Gunnar Skjema", ChildParties: []register.Party{}}
 	e.reg = register.NewFake(e.owner)
 	e.prof = profile.NewFake(&profile.UserProfile{UserID: 30001, PartyID: 530001, Party: e.owner,
-		ProfileSettingPreference: &profile.ProfileSettingPreference{Language: sp("nb")}})
+		ProfileSettingPreference: &profile.ProfileSettingPreference{Language: new("nb")}})
 	e.parties = accessmanagement.NewFake(*e.owner)
 
 	var hooks api.DataHooks = e.hooks
@@ -186,19 +182,15 @@ func newM1Env(t *testing.T, o m1Opts) *m1Env {
 	return e
 }
 
-func (e *m1Env) token() string {
+// ctx is a context for a test's own Storage calls (arranging or reading state), signed in as the test user.
+func (e *platformEnv) ctx() context.Context {
+	return storage.WithUserToken(context.Background(), e.token())
+}
+
+func (e *platformEnv) token() string {
 	e.t.Helper()
-	c := map[string]any{"urn:altinn:userid": "30001", "urn:altinn:partyid": "530001", "urn:altinn:authlevel": "3",
-		"urn:altinn:username": "gunnar", "exp": time.Now().Add(time.Hour).Unix()}
-	s, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: e.key}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "k1"))
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	tok, err := jwt.Signed(s).Claims(c).Serialize()
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return tok
+	return e.idp.Token(e.t, authtest.UserClaims(time.Now().Add(time.Hour), map[string]any{
+		"urn:altinn:userid": "30001", "urn:altinn:partyid": "530001", "urn:altinn:username": "gunnar"}))
 }
 
 // call describes one request. By default it is a browser: the runtime cookie and the XSRF pair of the index page.
@@ -213,7 +205,7 @@ type call struct {
 
 const base = "/ttd/go-form-app"
 
-func (e *m1Env) do(c call) *httptest.ResponseRecorder {
+func (e *platformEnv) do(c call) *httptest.ResponseRecorder {
 	e.t.Helper()
 	method := c.method
 	if method == "" {
@@ -223,6 +215,7 @@ func (e *m1Env) do(c call) *httptest.ResponseRecorder {
 	if c.body != "" {
 		body = strings.NewReader(c.body)
 	}
+	tok := e.token()
 	r := httptest.NewRequest(method, base+c.path, body)
 	r.Host = "local.altinn.cloud:8000"
 	if c.body != "" {
@@ -231,9 +224,9 @@ func (e *m1Env) do(c call) *httptest.ResponseRecorder {
 	switch {
 	case c.anonymous:
 	case c.bearer:
-		r.Header.Set("Authorization", "Bearer "+e.token())
+		r.Header.Set("Authorization", "Bearer "+tok)
 	default:
-		r.AddCookie(&http.Cookie{Name: "AltinnStudioRuntime", Value: e.token()})
+		r.AddCookie(&http.Cookie{Name: "AltinnStudioRuntime", Value: tok})
 		if !c.noXSRF && method != http.MethodGet {
 			cookies, header := e.xsrf()
 			for _, ck := range cookies {
@@ -246,9 +239,37 @@ func (e *m1Env) do(c call) *httptest.ResponseRecorder {
 		r.AddCookie(ck)
 	}
 	w := httptest.NewRecorder()
+	before := len(e.store.Record())
 	e.handler.ServeHTTP(w, r)
 	noUpstreamText(e.t, method+" "+base+c.path, w)
+	if c.anonymous {
+		tok = ""
+	}
+	e.assertStorageTokens(method+" "+base+c.path, before, tok)
 	return w
+}
+
+// assertStorageTokens fails the test when a Storage call made since the call number before did not carry exactly
+// the token of the request. A handler, or a hook, that used a detached context would show up here.
+func (e *platformEnv) assertStorageTokens(what string, before int, want string) {
+	e.t.Helper()
+	short := func(tok string) string {
+		if len(tok) < 12 {
+			return "none"
+		}
+		return "..." + tok[len(tok)-8:]
+	}
+	for _, c := range e.store.Record()[before:] {
+		if c.Token == want {
+			continue
+		}
+		msg := fmt.Sprintf("%s: Storage call %s(%s) carried token %s, want the token of the request (%s)", what, c.Op, c.InstanceID, short(c.Token), short(want))
+		if e.detachedOK {
+			e.tokenProblems = append(e.tokenProblems, msg)
+		} else {
+			e.t.Error(msg)
+		}
+	}
 }
 
 // upstreamMarker is in the text of every error the fake platform clients return in the leak tests. No response may
@@ -265,7 +286,7 @@ func upstreamDown() error {
 	return &httpx.TransportError{Method: "GET", URL: "http://internal/x", Err: errors.New("dial " + upstreamMarker)}
 }
 
-// noUpstreamText fails the test when a response, any status, contains the marker. m1Env.do calls it for every request,
+// noUpstreamText fails the test when a response, any status, contains the marker. platformEnv.do calls it for every request,
 // so a handler test that makes a fake fail with upstreamStatus or upstreamDown also checks the answer.
 func noUpstreamText(t *testing.T, what string, w *httptest.ResponseRecorder) {
 	t.Helper()
@@ -279,7 +300,7 @@ func noUpstreamText(t *testing.T, what string, w *httptest.ResponseRecorder) {
 }
 
 // xsrf loads the index page as the browser does and returns the cookies it set and the header value.
-func (e *m1Env) xsrf() ([]*http.Cookie, string) {
+func (e *platformEnv) xsrf() ([]*http.Cookie, string) {
 	e.t.Helper()
 	r := httptest.NewRequest(http.MethodGet, base+"/", nil)
 	r.Host = "local.altinn.cloud:8000"
@@ -303,7 +324,7 @@ func (e *m1Env) xsrf() ([]*http.Cookie, string) {
 }
 
 // instantiate creates an instance through the API and returns its id parts and the response.
-func (e *m1Env) instantiate() (guid string, resp map[string]any) {
+func (e *platformEnv) instantiate() (guid string, resp map[string]any) {
 	e.t.Helper()
 	w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001&language=nb"})
 	if w.Code != http.StatusCreated {
@@ -332,9 +353,9 @@ func dataElementID(t *testing.T, inst map[string]any) string {
 }
 
 // stored returns the content and content type Storage holds for an element.
-func (e *m1Env) stored(guid, id string) (string, string) {
+func (e *platformEnv) stored(guid, id string) (string, string) {
 	e.t.Helper()
-	c, err := e.store.GetData(context.Background(), "530001/"+guid, id)
+	c, err := e.store.GetData(e.ctx(), "530001/"+guid, id)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -342,17 +363,17 @@ func (e *m1Env) stored(guid, id string) (string, string) {
 }
 
 // seed replaces the stored content of an element.
-func (e *m1Env) seed(guid, id, content string) {
+func (e *platformEnv) seed(guid, id, content string) {
 	e.t.Helper()
-	if _, err := e.store.ReplaceData(context.Background(), "530001/"+guid, id, "application/json", []byte(content), storage.DataOptions{}); err != nil {
+	if _, err := e.store.ReplaceData(e.ctx(), "530001/"+guid, id, "application/json", []byte(content), storage.DataOptions{}); err != nil {
 		e.t.Fatal(err)
 	}
 }
 
-var (
-	guidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	timeRe = regexp.MustCompile(`^\d{4}-\d\d-\d\dT[\d:.]+Z$`)
-)
+// isGUID is guid.Valid for tests whose own variable "guid" hides the package.
+func isGUID(s string) bool { return guid.Valid(s) }
+
+var timeRe = regexp.MustCompile(`^\d{4}-\d\d-\d\dT[\d:.]+Z$`)
 
 // instanceSpecific are properties whose value differs between runs or between the .NET app and the fakes.
 var instanceSpecific = map[string]bool{"blobStoragePath": true, "blobVersionId": true, "createdBy": true, "lastChangedBy": true,
@@ -382,11 +403,11 @@ func normalize(v any) any {
 		return out
 	case string:
 		switch {
-		case guidRe.MatchString(x):
+		case isGUID(x):
 			return "<guid>"
 		case timeRe.MatchString(x):
 			return "<time>"
-		case strings.Contains(x, "/"+"530001"+"/<") || guidRe.MatchString(strings.TrimPrefix(x, "530001/")):
+		case strings.Contains(x, "/"+"530001"+"/<") || isGUID(strings.TrimPrefix(x, "530001/")):
 			return "<id>"
 		}
 		return x
@@ -397,7 +418,7 @@ func normalize(v any) any {
 // capture loads a captured body, renaming the .NET app to the Go app (only the app id differs).
 func capture(t *testing.T, name string) any {
 	t.Helper()
-	b, err := os.ReadFile("testdata/m1/captured/" + name)
+	b, err := os.ReadFile("testdata/form-app/captured/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}

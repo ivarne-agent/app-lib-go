@@ -152,32 +152,32 @@ func SubjectAttributes(claims []Claim) []Attribute {
 	for _, c := range claims {
 		switch {
 		case c.Type == claimOrgNumberCamel:
-			legacyOrgNo = newAttr(attrOrgNumberLegacy, str(c.Value), c)
-			orgNo = newAttr(attrOrgNumber, str(c.Value), c)
+			legacyOrgNo = newAttr(attrOrgNumberLegacy, new(c.Value), c)
+			orgNo = newAttr(attrOrgNumber, new(c.Value), c)
 		case c.Type == "consumer":
 			orgNo = newAttr(attrOrgNumber, consumerOrgNumber(c.Value), c)
 		case c.Type == "scope":
-			attrs = append(attrs, *newAttr(attrScope, str(c.Value), c))
+			attrs = append(attrs, *newAttr(attrScope, new(c.Value), c))
 		case c.Type == "sid" || c.Type == "jti":
 			if !hasSessionID() {
-				attrs = append(attrs, *newAttr(attrSessionID, str(c.Value), c))
+				attrs = append(attrs, *newAttr(attrSessionID, new(c.Value), c))
 			}
 		case c.Type == "authorization_details" && systemUserID(c.Value) != "":
-			systemUser = newAttr(attrSystemUserUUID, str(systemUserID(c.Value)), c)
+			systemUser = newAttr(attrSystemUserUUID, new(systemUserID(c.Value)), c)
 		case c.Type == attrUserID:
-			userID = newAttr(attrUserID, str(c.Value), c)
+			userID = newAttr(attrUserID, new(c.Value), c)
 		case c.Type == attrPersonUUID:
-			personUUID = newAttr(attrPersonUUID, str(c.Value), c)
+			personUUID = newAttr(attrPersonUUID, new(c.Value), c)
 		case c.Type == attrPartyID:
-			partyID = newAttr(attrPartyID, str(c.Value), c)
+			partyID = newAttr(attrPartyID, new(c.Value), c)
 		case c.Type == attrResource:
-			partyID = newAttr(attrResource, str(c.Value), c) // .NET quirk, see the doc comment
+			partyID = newAttr(attrResource, new(c.Value), c) // .NET quirk, see the doc comment
 		case c.Type == attrOrgNumber:
 			// The new format resets the legacy one so the two cannot disagree.
-			orgNo = newAttr(attrOrgNumber, str(c.Value), c)
+			orgNo = newAttr(attrOrgNumber, new(c.Value), c)
 			legacyOrgNo = nil
 		case strings.HasPrefix(c.Type, "urn:"):
-			attrs = append(attrs, *newAttr(c.Type, str(c.Value), c))
+			attrs = append(attrs, *newAttr(c.Type, new(c.Value), c))
 		}
 	}
 
@@ -246,5 +246,5 @@ func consumerOrgNumber(value string) *string {
 	if len(parts) != 2 || strings.TrimSpace(parts[1]) == "" {
 		return nil
 	}
-	return str(parts[1])
+	return new(parts[1])
 }

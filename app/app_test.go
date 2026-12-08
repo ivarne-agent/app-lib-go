@@ -2,9 +2,6 @@ package app_test
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -18,10 +15,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
-	"github.com/go-jose/go-jose/v4/jwt"
-
 	"altinn.studio/app-lib-go/app"
+	"altinn.studio/app-lib-go/internal/auth/authtest"
 	"altinn.studio/app-lib-go/validation"
 )
 
@@ -255,20 +250,11 @@ func TestRunFailsWhenPortTaken(t *testing.T) {
 // Profile, Register and Access Management answered, and the org of the Altinn CDN list. The user's token is the one
 // each platform call carries, and the profile is cached.
 func TestNewWiresPlatformClients(t *testing.T) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
+	idp := authtest.New(t)
 	var profileCalls int
 	var tokens []string
 	const party = `{"partyId":7,"partyTypeName":1,"ssn":"01019050188","name":"Kari Nordmann","isDeleted":false,"onlyHierarchyElementWithNoAccess":false}`
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /openid/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"jwks_uri":"http://` + r.Host + `/openid/jwks"}`))
-	})
-	mux.HandleFunc("GET /openid/jwks", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k", Algorithm: "RS256", Use: "sig"}}})
-	})
 	mux.HandleFunc("GET /profile/api/v1/users/42", func(w http.ResponseWriter, r *http.Request) {
 		profileCalls++
 		tokens = append(tokens, r.Header.Get("Authorization"))
@@ -288,7 +274,7 @@ func TestNewWiresPlatformClients(t *testing.T) {
 	defer srv.Close()
 
 	for k, v := range map[string]string{
-		"AppSettings__OpenIdWellKnownEndpoint":              srv.URL + "/openid/",
+		"AppSettings__OpenIdWellKnownEndpoint":              idp.WellKnown(),
 		"PlatformSettings__ApiProfileEndpoint":              srv.URL + "/profile/api/v1/",
 		"PlatformSettings__ApiRegisterEndpoint":             srv.URL + "/register/api/v1/",
 		"PlatformSettings__ApiAccessManagementEndpoint":     srv.URL + "/accessmanagement/api/v1/",
@@ -303,16 +289,7 @@ func TestNewWiresPlatformClients(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "k"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tok, err := jwt.Signed(signer).Claims(map[string]any{
-		"urn:altinn:userid": "42", "urn:altinn:partyid": "7", "urn:altinn:authlevel": "3", "exp": time.Now().Add(time.Hour).Unix(),
-	}).Serialize()
-	if err != nil {
-		t.Fatal(err)
-	}
+	tok := idp.Token(t, authtest.UserClaims(time.Now().Add(time.Hour), map[string]any{"urn:altinn:userid": "42", "urn:altinn:partyid": "7"}))
 
 	var body string
 	for range 2 {

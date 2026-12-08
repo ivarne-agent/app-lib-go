@@ -114,15 +114,20 @@ func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation
 		if incremental {
 			prev = changed[el.ID].Previous
 		}
+		doc, err := u.FormData(ctx, el.ID)
+		if err != nil {
+			return nil, err
+		}
+		// What the request changed, found once for all validators of the element and before any of them runs.
+		var changedPaths []formdata.Path
+		if incremental && prev != nil {
+			changedPaths = formdata.ChangedPaths(prev, doc)
+		}
 		for n, r := range regs {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			doc, err := u.FormData(ctx, el.ID)
-			if err != nil {
-				return nil, err
-			}
-			if incremental && r.filtered && prev != nil && !touchesAny(formdata.ChangedPaths(prev, doc), r.paths) {
+			if incremental && r.filtered && prev != nil && !touchesAny(changedPaths, r.paths) {
 				continue
 			}
 			var prevCopy *formdata.Document // validators cannot change the Previous of the handler

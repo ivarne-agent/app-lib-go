@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/auth/authtest"
 )
 
 func TestMiddleware(t *testing.T) {
-	p := newIDP(t, "k1")
-	v := auth.NewValidator(p.wellKnown(), auth.WithClock(fixedClock))
-	good := p.sign(t, "k1", userClaims(fixedNow.Add(time.Hour)))
-	expired := p.sign(t, "k1", userClaims(fixedNow.Add(-time.Hour)))
+	p := authtest.New(t, "k1")
+	v := auth.NewValidator(p.WellKnown(), auth.WithClock(fixedClock))
+	good := p.Sign(t, "k1", authtest.UserClaims(fixedNow.Add(time.Hour)))
+	expired := p.Sign(t, "k1", authtest.UserClaims(fixedNow.Add(-time.Hour)))
 
 	tests := []struct {
 		name       string

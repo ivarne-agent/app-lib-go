@@ -9,6 +9,9 @@ Written 2026-12-08. Packages: `internal/authorization`, `internal/platform/regis
 Every claim is marked **[golden]** (the Go output equals what the real .NET code produced, see section 4), **[code]**
 (read in the source named), **[run]** (a command run against the localtest-v2 stack) or **[unverified]**.
 
+> Status: sections 1.1 and 3.5 describe `internal/authorization`, which is kept but not wired: the runtime never calls the PDP and
+> relies on Storage (design/authorization.md). The Register, Profile and Access Management clients are wired in `app.New`.
+
 ## 1. API as built
 
 Standard library only. Nothing here depends on `internal/httpx` or `internal/platform/storage` (written at the same
@@ -82,14 +85,14 @@ type Client interface {
 func New(cfg Config) (*HTTPClient, error)   // Config{BaseURL, SubscriptionKey, PlatformAccessToken func(ctx)(string,error), HTTPClient}
 func NewFake(parties ...*Party) *Fake
 type Lookup struct{ SSN, OrgNo string }
-func OwnerOf(p *Party, externalIdentity *string) Owner   // InstantiationHelper.PartyToInstanceOwner
+func OwnerOf(p *Party, externalIdentity *string) instance.InstanceOwner   // InstantiationHelper.PartyToInstanceOwner
 func MaskSSN(string) string; func MaskParty(Party) Party // NationalIdentityNumberExtensions.Mask, PartySsnMasking
 type PartyType int // Person=1, Organisation=2, SelfIdentified=3, SubUnit=4, BankruptcyEstate=5; reads number or name, writes number
 ```
 
 `Party` marshals exactly like the frontend's `IParty` (camelCase, `partyTypeName` as a number, nulls written).
-`OwnerOf` returns `Owner{PartyID, PersonNumber, OrganisationNumber, Username, ExternalIdentifier}`; the handler copies it
-into the Storage instance owner. For a self-identified party pass the logged-in user's `profile.ExternalIdentity`
+`OwnerOf` returns the `instance.InstanceOwner` (`PartyID`, `PersonNumber`, `OrganisationNumber`, `Username`, `ExternalIdentifier`) that goes
+into the Storage instance template as it is. For a self-identified party pass the logged-in user's `profile.ExternalIdentity`
 (pointer; `nil` = unknown, then the identifier is derived from the name, an empty string stays empty, exactly like
 .NET's `??=`).
 
@@ -316,7 +319,9 @@ moves to a later PEP package, change `checkAuthenticationLevel` and regenerate t
 
 ## 5. Config values the integration agent must add
 
-`internal/config` (not edited) has `Platform{Storage, Register, Profile, Authentication, Authorization}` only. Needed:
+When this was written `internal/config` had `Platform{Storage, Register, Profile, Authentication, Authorization}` only. The values below were needed and
+are in `internal/config` now (`Platform.AccessManagement`, `Platform.SubscriptionKey`, the `AccessToken` and `Cache` sections); `Platform.Authorization`
+was removed again because nothing reads it:
 
 | Value | .NET key | Env var (localtest-v2 value) | Used by |
 |---|---|---|---|
@@ -432,7 +437,6 @@ Research 01: `userProfile` and `selectedParty` in `altinnAppGlobalData` are full
 `Details.SelectedParty` of `accessmanagement.LoadUserDetails` (section 1.4); the `selectedParty` for an organisation,
 service owner or system user token is the Register party of that identity, which is **not** built in M1.
 
-M0 notes (`docs/m0-runtime-notes.md`): replace `placeholderProfile`/`placeholderParty` in `internal/api/globaldata.go` with
-`details.Profile` / `details.SelectedParty`; `ResolveSelectedPartyID` replaces the simple `AltinnPartyId` cookie parsing
+Done: `internal/api/globaldata.go` uses `details.Profile` / `details.SelectedParty` (the M0 placeholders are gone), and `ResolveSelectedPartyID` replaces the simple `AltinnPartyId` cookie parsing
 (conflicting duplicate cookies and non-integers make the selection unusable and set `CanRepresent=false`, which sends the
 user to `/party-selection/403`).

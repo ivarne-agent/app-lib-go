@@ -9,8 +9,7 @@
 // The optional Schema, loaded from the data type's *.schema.json, supplies what the generated C# classes gave
 // .NET: which paths are lists before they have rows, the type values are coerced to on Set, strict mode that
 // turns a misspelled path into an error with a suggestion, and CheckShape, the hard type check that a patch
-// must pass before it is saved. It is a type tree, not a validator: pattern, range and required are for the
-// validation milestone.
+// must pass before it is saved. It is a type tree, not a validator: pattern, range and required are not checked here.
 //
 // JSON Patch (RFC 6902) is applied with Document.ApplyPatch, atomically, with errors that tell the API layer
 // whether to answer 409 (a failed test), 422 (an operation that cannot be applied) or 400 (a malformed patch).

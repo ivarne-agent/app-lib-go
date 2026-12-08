@@ -111,10 +111,10 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	writeBytes(w, http.StatusOK, "text/html; charset=utf-8", body)
 }
 
-// failPlatform is fail, except that a missing platform client is the 501 of an unfinished runtime.
+// failPlatform is fail, except that a missing platform client is a 501.
 func (s *Server) failPlatform(w http.ResponseWriter, r *http.Request, what string, err error) {
 	if errors.Is(err, errNoPlatform) {
-		s.notImplemented(w, what+" (platform clients are not configured)", "M1")
+		s.notConfigured(w, what+" (platform clients)")
 		return
 	}
 	s.fail(w, r, what, err)
@@ -153,10 +153,7 @@ func (s *Server) partySelectionRedirect(r *http.Request, details *lazyDetails) (
 		return "", nil
 	}
 
-	var prompt string
-	if raw, ok := s.files.ApplicationMetadata(nil, false).Get("promptForParty"); ok {
-		_ = json.Unmarshal(raw, &prompt)
-	}
+	prompt := s.files.PromptForParty()
 	switch {
 	case strings.EqualFold(prompt, "always"):
 		return prefix + "explained", nil
@@ -250,17 +247,9 @@ func subjectOf(p *auth.Principal) string {
 	return strconv.Itoa(p.UserID) + "/" + p.Org + "/" + p.OrgNumber
 }
 
-// onEntryShow is applicationMetadata.onEntry.show.
-func (s *Server) onEntryShow() string {
-	raw, _ := s.files.ApplicationMetadata(nil, false).Get("onEntry")
-	var onEntry struct{ Show string }
-	_ = json.Unmarshal(raw, &onEntry)
-	return onEntry.Show
-}
-
 // isStateless reports whether the app starts without an instance (HomeController.IsStatelessApp).
 func (s *Server) isStateless() bool {
-	show := s.onEntryShow()
+	show := s.files.OnEntryShow()
 	return show != "new-instance" && show != "select-instance"
 }
 
@@ -272,35 +261,22 @@ type statelessType struct {
 // statelessDataType is HomeController.GetStatelessDataType: the entry folder's default data type, else a logic
 // data type bound to the folder's task, else any logic data type. Nil when there is none.
 func (s *Server) statelessDataType() *statelessType {
-	show := s.onEntryShow()
-	var dts []dataTypeLogic
-	raw, _ := s.files.ApplicationMetadata(nil, false).Get("dataTypes")
-	_ = json.Unmarshal(raw, &dts)
+	show := s.files.OnEntryShow()
+	dts := s.files.DataTypes()
 
 	folderDefault := s.files.DefaultDataType(show)
-	pick := slices.IndexFunc(dts, func(d dataTypeLogic) bool { return folderDefault != "" && d.ID == folderDefault })
+	pick := slices.IndexFunc(dts, func(d *appfiles.DataType) bool { return folderDefault != "" && d.ID == folderDefault })
 	if pick < 0 { // DataType.IsBoundToTask: v9 reads taskIds only
-		pick = slices.IndexFunc(dts, func(d dataTypeLogic) bool { return slices.Contains(d.TaskIDs, show) && d.hasLogic() })
+		pick = slices.IndexFunc(dts, func(d *appfiles.DataType) bool { return d.BoundTo(show) && d.IsFormData() })
 	}
 	if pick < 0 {
-		pick = slices.IndexFunc(dts, dataTypeLogic.hasLogic)
+		pick = slices.IndexFunc(dts, (*appfiles.DataType).IsFormData)
 	}
 	if pick < 0 {
 		return nil
 	}
 	return &statelessType{ID: dts[pick].ID, AllowAnonymousOnStateless: dts[pick].AppLogic != nil && dts[pick].AppLogic.AllowAnonymousOnStateless}
 }
-
-type dataTypeLogic struct {
-	ID       string   `json:"id"`
-	TaskIDs  []string `json:"taskIds"`
-	AppLogic *struct {
-		ClassRef                  *string `json:"classRef"`
-		AllowAnonymousOnStateless bool    `json:"allowAnonymousOnStateless"`
-	} `json:"appLogic"`
-}
-
-func (d dataTypeLogic) hasLogic() bool { return d.AppLogic != nil && d.AppLogic.ClassRef != nil }
 
 // anonymousStateless reports whether an anonymous browser may see the app: a stateless app whose entry data type
 // allows anonymous use (HomeController.ShouldShowAppView).

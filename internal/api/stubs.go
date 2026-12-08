@@ -2,20 +2,25 @@ package api
 
 import "net/http"
 
-// stub is a route the required contract has but M0 cannot answer: it needs Storage, the PDP, Register or Profile.
-// It answers 501 so the gap shows up in the browser's network tab instead of as a 404 that looks like a typo.
+// stub is a route of the app contract that this runtime does not implement yet. It answers 501, so the gap shows up
+// in the browser's network tab instead of as a 404 that looks like a typo.
 type stub struct {
 	pattern string // ServeMux pattern relative to /{org}/{app}
 	feature string
-	// milestone is the one that delivers the route.
+	// milestone is the README milestone that delivers the route, or "later" when none does yet.
 	milestone string
 }
 
 var stubs = []stub{
-	{"POST /instances/create", "simplified instantiation", "M1"},
-	{"GET /instances/{partyId}/{instanceGuid}/validate", "validation", "M1"},
-	{"PUT /instances/{partyId}/{instanceGuid}/process/next", "process next", "M1"},
-	{"POST /instances/{partyId}/{instanceGuid}/process/resume", "process resume", "M1"},
+	{"POST /instances/create", "simplified instantiation", "later"},
+	{"GET /instances/{partyId}/{instanceGuid}/validate", "validation", "M2"},
+	{"PUT /instances/{partyId}/{instanceGuid}/process/next", "process next", "M3"},
+	{"POST /instances/{partyId}/{instanceGuid}/process/resume", "process resume", "M3"},
+}
+
+// notConfigured is the 501 for a route whose platform client the app was started without.
+func (s *Server) notConfigured(w http.ResponseWriter, what string) {
+	writeProblem(w, http.StatusNotImplemented, what+" is not configured in this runtime.", map[string]any{"feature": what})
 }
 
 func (s *Server) notImplemented(w http.ResponseWriter, feature, milestone string) {

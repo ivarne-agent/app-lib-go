@@ -21,7 +21,7 @@ import (
 	"altinn.studio/app-lib-go/internal/platform/storage"
 )
 
-// instanceRoutes registers the M1 routes: instances, form data, bootstrap and parties. The routes not registered
+// instanceRoutes registers the routes of instances, form data, bootstrap and parties. The routes not registered
 // here are the stubs in stubs.go.
 func (s *Server) instanceRoutes(mux router, p string) {
 	mux.HandleFunc("POST "+p+"/instances", s.handleInstantiate)
@@ -46,7 +46,7 @@ type instantiateTemplate struct {
 }
 
 // handleInstantiate is InstancesController.Post. Differences: the process state comes in the template (no workflow
-// engine until M3), multipart bodies with prefill are not supported, and the PDP decision is Storage's.
+// engine yet), multipart bodies with prefill are not supported, and the PDP decision is Storage's.
 func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.needAuth(w, r)
 	if !ok {
@@ -56,19 +56,20 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 		s.unavailable(w, "storage and register")
 		return
 	}
-	m, err := s.model()
-	if err != nil {
-		s.log.ErrorContext(r.Context(), "reading the app model", "error", err)
-		writeProblem(w, http.StatusInternalServerError, "", nil)
+	process := s.files.Process()
+	if process == nil {
+		s.log.ErrorContext(r.Context(), "the app has no config/process/process.bpmn")
+		writeProblem(w, http.StatusInternalServerError, "The app has no usable process definition.", nil)
 		return
 	}
-	if m.procErr != nil {
-		s.log.ErrorContext(r.Context(), "process definition", "error", m.procErr)
+	first, err := process.FirstTask()
+	if err != nil {
+		s.log.ErrorContext(r.Context(), "process definition", "error", err)
 		writeProblem(w, http.StatusInternalServerError, "The app has no usable process definition.", nil)
 		return
 	}
 	org, app := s.files.Org(), s.files.App()
-	if s.cfg.IsProduction() && m.disallowUser && p.Org == "" {
+	if s.cfg.IsProduction() && s.files.DisallowUserInstantiation() && p.Org == "" {
 		writeText(w, http.StatusForbidden, "User instantiation is disabled for this application "+org+"/"+app)
 		return
 	}
@@ -114,13 +115,12 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 		s.partyLookupFailed(w, r, err)
 		return
 	}
-	if !accessmanagement.IsPartyAllowedToInstantiate(party, m.partyTypes) {
+	if !accessmanagement.IsPartyAllowedToInstantiate(party, partyTypes(s.files)) {
 		writeText(w, http.StatusForbidden, fmt.Sprintf("Party %d is not allowed to instantiate this application %s/%s", party.PartyID, org, app))
 		return
 	}
 
-	// The instance starts in the first task of process.bpmn; the workflow engine integration is M3.
-	first := m.process.First
+	// The instance starts in the first task of process.bpmn: there is no workflow engine to start the process.
 	now := time.Now().UTC()
 	flow := 2 // the start event is flow 1
 	var external *string
@@ -131,13 +131,12 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 	}
 	owner := register.OwnerOf(party, external)
 	tpl := instance.Instance{
-		Org: org,
-		InstanceOwner: instance.InstanceOwner{PartyID: owner.PartyID, PersonNumber: owner.PersonNumber,
-			OrganisationNumber: owner.OrganisationNumber, Username: owner.Username, ExternalIdentifier: owner.ExternalIdentifier},
-		Status: &instance.InstanceStatus{},
-		Process: &instance.ProcessState{Status: instance.ProcessStatusIdle, Started: &now, StartEvent: m.process.StartEvent,
+		Org:           org,
+		InstanceOwner: owner,
+		Status:        &instance.InstanceStatus{},
+		Process: &instance.ProcessState{Status: instance.ProcessStatusIdle, Started: &now, StartEvent: process.StartEvent,
 			CurrentTask: &instance.ProcessElementInfo{Flow: &flow, Started: &now, ElementID: first.ID, Name: first.Name,
-				AltinnTaskType: first.TaskType, FlowType: "CompleteCurrentMoveToNext"}},
+				AltinnTaskType: first.Type, FlowType: "CompleteCurrentMoveToNext"}},
 	}
 	if p.Kind != auth.KindServiceOwner {
 		tpl.Status.ReadStatus = instance.ReadStatusRead
@@ -148,13 +147,13 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 		s.storageError(w, r, fmt.Errorf("creating instance for party %d: %w", party.PartyID, err), "instantiation for party "+owner.PartyID)
 		return
 	}
-	final, err := s.createInitialData(r, m, created, first.ID, q.Get("language"))
+	final, err := s.createInitialData(r, created, first.ID, q.Get("language"))
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "creating the initial data failed, deleting the instance", "instance", created.ID, "error", err)
 		if _, derr := s.storage.DeleteInstance(r.Context(), created.ID, true); derr != nil {
 			s.log.ErrorContext(r.Context(), "could not delete the half-created instance", "instance", created.ID, "error", derr)
 		}
-		var he hookError
+		var he internalError
 		if errors.As(err, &he) {
 			writeProblem(w, http.StatusInternalServerError, "", nil)
 			return
@@ -194,11 +193,12 @@ func (s *Server) partyLookupFailed(w http.ResponseWriter, r *http.Request, err e
 	}
 }
 
-// hookError marks an error from an app hook, which is a 500 and not a Storage status.
-type hookError struct{ err error }
+// internalError marks an error that is the app's own, an app hook or a document that cannot be shaped, which is a 500
+// and not a Storage status.
+type internalError struct{ err error }
 
-func (e hookError) Error() string { return e.err.Error() }
-func (e hookError) Unwrap() error { return e.err }
+func (e internalError) Error() string { return e.err.Error() }
+func (e internalError) Unwrap() error { return e.err }
 
 // lookupOwner is LookupParty: by party id, else by national identity or organisation number.
 func (s *Server) lookupOwner(r *http.Request, p *auth.Principal, queryParty *int, tmpl *struct {
@@ -225,9 +225,9 @@ func (s *Server) lookupOwner(r *http.Request, p *auth.Principal, queryParty *int
 
 // createInitialData is the end of instantiation: auto creation for the first task, the Instantiated hooks, and the
 // save of what the hooks changed. It returns the instance as Storage has it afterwards.
-func (s *Server) createInitialData(r *http.Request, m *appModel, in *instance.Instance, taskID, language string) (*instance.Instance, error) {
+func (s *Server) createInitialData(r *http.Request, in *instance.Instance, taskID, language string) (*instance.Instance, error) {
 	ctx := r.Context()
-	created, err := s.autoCreateForTask(ctx, m, in, taskID)
+	created, err := s.autoCreateForTask(ctx, in, taskID)
 	if err != nil {
 		return nil, err
 	}
@@ -243,12 +243,12 @@ func (s *Server) createInitialData(r *http.Request, m *appModel, in *instance.In
 	for i, c := range created {
 		work.Changed[i] = ChangedData{DataElement: c.el, DataType: c.el.DataType, Current: c.doc}
 	}
-	work.Loader = s.newLoader(m, in, &work)
+	work.Loader = s.newLoader(in, &work)
 	outcome, err := s.hooks.Instantiated(ctx, work)
 	if err != nil {
-		return nil, hookError{fmt.Errorf("instantiated hook: %w", err)}
+		return nil, internalError{fmt.Errorf("instantiated hook: %w", err)}
 	}
-	if _, err := s.saveWork(ctx, m, in, changes, outcome); err != nil {
+	if _, err := s.saveWork(ctx, in, changes, outcome); err != nil {
 		return nil, err
 	}
 	final, err := s.storage.GetInstance(ctx, in.ID)
@@ -267,7 +267,7 @@ type autoCreated struct {
 // appLogic.autoCreate whose taskIds include the task, a form data element
 // is created in Storage with the initial document (every schema property null, row ids), unless the instance
 // already has an element of that data type. It is idempotent: a second call for the same task creates nothing.
-// Instantiation calls it for the first task; process next (M3) calls it for later tasks. The elements are added to
+// Instantiation calls it for the first task; process next will call it for later tasks. The elements are added to
 // in.Data. Prefill and the hooks are not run here (the Instantiated hooks run afterwards, on what is returned).
 //
 // .NET: at instantiation the v9 library does this in the workflow engine's CommonTaskInitialization callback
@@ -275,19 +275,15 @@ type autoCreated struct {
 // (taskIds only; the v8 taskId binds nothing, here as there) and AutoCreate == true, only if no element of the type
 // exists; it then prefills, runs IInstantiationProcessor.DataCreation and the calculators and saves with the service
 // owner's token. Here nothing is prefilled or calculated, and the user's token is used.
-func (s *Server) autoCreateForTask(ctx context.Context, m *appModel, in *instance.Instance, taskID string) ([]autoCreated, error) {
+func (s *Server) autoCreateForTask(ctx context.Context, in *instance.Instance, taskID string) ([]autoCreated, error) {
 	var out []autoCreated
-	for _, dt := range m.dataTypes {
-		if !dt.autoCreatedIn(taskID) || len(in.DataElementsOfType(dt.ID)) > 0 {
+	for _, dt := range s.files.DataTypes() {
+		if !autoCreatedIn(dt, taskID) || len(in.DataElementsOfType(dt.ID)) > 0 {
 			continue
 		}
-		sc, err := m.schema(dt.ID)
-		if err != nil {
-			return nil, hookError{err}
-		}
-		doc := formdata.New(schemaOpts(sc)...)
-		if err := fillNulls(doc, sc); err != nil {
-			return nil, hookError{err}
+		doc := formdata.New(schemaOpts(s.files.Schema(dt.ID))...)
+		if err := s.shape(doc, dt.ID); err != nil {
+			return nil, internalError{err}
 		}
 		el, err := s.storage.CreateData(ctx, in.ID, dt.ID, jsonContentType, doc.Bytes(), storage.DataOptions{})
 		if err != nil {
@@ -314,9 +310,9 @@ func (s *Server) handleEnriched(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := ref.Inst
-	m, err := s.model()
-	if err != nil || m.process == nil {
-		s.log.ErrorContext(r.Context(), "process definition unavailable", "error", errors.Join(err, m.procErrOrNil()))
+	process := s.files.Process()
+	if process == nil {
+		s.log.ErrorContext(r.Context(), "the app has no config/process/process.bpmn")
 		writeProblem(w, http.StatusInternalServerError, "", nil)
 		return
 	}
@@ -333,26 +329,19 @@ func (s *Server) handleEnriched(w http.ResponseWriter, r *http.Request) {
 		ep.Status, ep.Started, ep.StartEvent, ep.Ended, ep.EndEvent = string(in.Process.Status), in.Process.Started, in.Process.StartEvent, in.Process.Ended, optString(in.Process.EndEvent)
 		ep.CurrentTask = taskInfo(in.Process.CurrentTask)
 	}
-	for _, t := range m.process.Tasks {
-		ep.ProcessTasks = append(ep.ProcessTasks, wireProcessTask{AltinnTaskType: t.TaskType, ElementID: t.ID, ElementType: "Task"})
+	for _, t := range process.Tasks {
+		ep.ProcessTasks = append(ep.ProcessTasks, wireProcessTask{AltinnTaskType: t.Type, ElementID: t.ID, ElementType: "Task"})
 	}
-	if t := m.process.task(currentTaskID(in)); t != nil && ep.CurrentTask != nil {
+	if t := process.Task(currentTaskID(in)); t != nil && ep.CurrentTask != nil {
 		ep.CurrentTask.Actions, ep.CurrentTask.UserActions = perms.actionsMap(), perms.Actions
 		ep.CurrentTask.Read, ep.CurrentTask.Write = &perms.Read, &perms.Write
 		ep.CurrentTask.ElementType = "Task"
 	}
 	if v := r.URL.Query().Get("includeWorkflowStatus"); !strings.EqualFold(v, "false") {
-		// M1 has no workflow engine: the process is never being processed.
+		// There is no workflow engine, so the process is never being processed.
 		ep.Workflow = &wireWorkflow{Status: "idle"}
 	}
 	writeJSON(w, http.StatusOK, instanceResponse(r, in, ep, party))
-}
-
-func (m *appModel) procErrOrNil() error {
-	if m == nil {
-		return nil
-	}
-	return m.procErr
 }
 
 // simpleInstance is SimpleInstance, the element of GET active.

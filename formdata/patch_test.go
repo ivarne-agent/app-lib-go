@@ -263,3 +263,23 @@ func FuzzApplyPatch(f *testing.F) {
 		}
 	})
 }
+
+func TestApplyPatchUsesCurrentValueOfDecodedOperation(t *testing.T) {
+	ops := parseOps(t, `[{"op":"add","path":"/a","value":1}]`)
+	ops[0].Value = json.RawMessage("2")
+	d := mustDoc(t, `{}`)
+	if err := d.ApplyPatch(ops); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.String(); got != `{"a":2}` {
+		t.Errorf("document = %s, want the edited value", got)
+	}
+}
+
+func TestApplyPatchRejectsEditedInvalidValue(t *testing.T) {
+	ops := parseOps(t, `[{"op":"add","path":"/a","value":1}]`)
+	ops[0].Value = json.RawMessage("{")
+	if err := mustDoc(t, `{}`).ApplyPatch(ops); !errors.Is(err, ErrInvalidPatch) {
+		t.Errorf("err = %v", err)
+	}
+}

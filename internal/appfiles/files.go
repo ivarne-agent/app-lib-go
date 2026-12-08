@@ -1,8 +1,9 @@
 // Package appfiles reads an unchanged Altinn app directory tree through an fs.FS.
 //
 // Everything is read and validated once at startup, like AppFilesLoader in .NET (Altinn.App.Core/Internal/App),
-// so a broken app fails to start instead of failing on the first request. Only wwwroot is left on the file system,
-// because it is served as static files.
+// so a broken app fails to start instead of failing on the first request. The application metadata, the BPMN
+// process and the JSON schemas are parsed into typed accessors. Only wwwroot is left on the file system, because it
+// is served as static files.
 package appfiles
 
 import (
@@ -15,37 +16,46 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"altinn.studio/app-lib-go/formdata"
 )
 
 // Files is the content of one app directory. It is immutable after Load.
 type Files struct {
-	org, app string
+	org, appName string
 
-	metadata map[string]json.RawMessage
-	policy   []byte
-	process  []byte
-	assets   *BrowserAssets
+	metadata   map[string]json.RawMessage
+	app        *application
+	policy     []byte
+	process    *Process
+	processXML []byte
+	assets     *BrowserAssets
 
-	texts   map[string]textFile // by file name part, "nb" in resource.nb.json
+	texts   map[string]*textFile // by file name part, "nb" in resource.nb.json
 	models  map[string]*ModelFiles
-	options map[string][]byte
+	schemas map[string]*formdata.Schema // by data type id, only those with a schema file
+	options map[string][]AppOption
 
-	uiSettings []byte
-	footer     []byte
-	folders    map[string]*uiFolder
+	uiSettings    []byte                     // ui/Settings.json as it is served
+	uiSettingsMap map[string]json.RawMessage // and its members
+	footer        []byte
+	folders       map[string]*uiFolder
 
 	wwwroot   fs.FS
 	customCSS []string
 	customJS  []string
 }
 
+// textFile is a text resource file: the language written in it and its resources, nil when the file has none.
 type textFile struct {
-	raw []byte
+	language  *string
+	resources []map[string]json.RawMessage
 }
 
 type uiFolder struct {
-	settings []byte
-	layouts  map[string][]byte
+	settings    []byte // ui/<folder>/Settings.json as it is served, nil when the folder has none
+	settingsMap map[string]json.RawMessage
+	layouts     map[string][]byte
 }
 
 // ModelFiles are the files in models/ that belong to one data type.
@@ -64,9 +74,10 @@ func Load(fsys fs.FS, root string) (*Files, error) {
 	}
 	l := &loader{fsys: sub}
 	f := &Files{
-		texts:   map[string]textFile{},
+		texts:   map[string]*textFile{},
 		models:  map[string]*ModelFiles{},
-		options: map[string][]byte{},
+		schemas: map[string]*formdata.Schema{},
+		options: map[string][]AppOption{},
 		folders: map[string]*uiFolder{},
 	}
 
@@ -75,7 +86,13 @@ func Load(fsys fs.FS, root string) (*Files, error) {
 		l.errs = append(l.errs, "config/applicationmetadata.json: the application metadata file is missing")
 	}
 	f.policy = l.read("config/authorization/policy.xml")
-	f.process = l.read("config/process/process.bpmn")
+	if raw := l.read("config/process/process.bpmn"); raw != nil {
+		var err error
+		f.processXML = raw
+		if f.process, err = parseProcess(raw); err != nil {
+			l.errs = append(l.errs, "config/process/process.bpmn: "+err.Error())
+		}
+	}
 	if raw := l.json("config/assets.json"); raw != nil {
 		f.assets = &BrowserAssets{}
 		if err := json.Unmarshal(raw, f.assets); err != nil {
@@ -87,7 +104,9 @@ func Load(fsys fs.FS, root string) (*Files, error) {
 		lang, ok := strings.CutPrefix(name, "resource.")
 		lang, ok2 := strings.CutSuffix(lang, ".json")
 		if ok && ok2 && lang != "" {
-			f.texts[lang] = textFile{raw: l.json("config/texts/" + name)}
+			if tf := l.textFile("config/texts/" + name); tf != nil {
+				f.texts[lang] = tf
+			}
 		}
 	}
 
@@ -121,19 +140,34 @@ func Load(fsys fs.FS, root string) (*Files, error) {
 		}
 	}
 
+	for id, m := range f.models {
+		if len(m.JSONSchema) == 0 {
+			continue
+		}
+		sc, err := formdata.ParseSchema(id, m.JSONSchema)
+		if err != nil {
+			l.errs = append(l.errs, "models/"+id+".schema.json: "+err.Error())
+			continue
+		}
+		f.schemas[id] = sc
+	}
+
 	for _, name := range l.names("options", false) {
 		if id, ok := strings.CutSuffix(name, ".json"); ok && id != "" {
-			f.options[id] = l.json("options/" + name)
+			if opts := l.options("options/" + name); opts != nil {
+				f.options[id] = opts
+			}
 		}
 	}
 
-	f.uiSettings = l.json("ui/Settings.json")
-	f.footer = l.json("ui/footer.json")
+	f.uiSettings, f.uiSettingsMap = l.object("ui/Settings.json")
+	f.footer, _ = l.object("ui/footer.json")
 	for _, folder := range l.names("ui", true) {
-		uf := &uiFolder{settings: l.json("ui/" + folder + "/Settings.json"), layouts: map[string][]byte{}}
+		uf := &uiFolder{layouts: map[string][]byte{}}
+		uf.settings, uf.settingsMap = l.object("ui/" + folder + "/Settings.json")
 		for _, name := range l.names("ui/"+folder+"/layouts", false) {
 			if page, ok := strings.CutSuffix(name, ".json"); ok && page != "" {
-				uf.layouts[page] = l.json("ui/" + folder + "/layouts/" + name)
+				uf.layouts[page], _ = l.object("ui/" + folder + "/layouts/" + name)
 			}
 		}
 		f.folders[folder] = uf
@@ -153,8 +187,11 @@ func Load(fsys fs.FS, root string) (*Files, error) {
 			strings.Join(l.errs, "\n - "))
 	}
 
-	f.metadata, f.org, f.app, err = parseMetadata(meta)
+	f.metadata, f.org, f.appName, err = parseMetadata(meta)
 	if err != nil {
+		return nil, fmt.Errorf("config/applicationmetadata.json: %w", err)
+	}
+	if f.app, err = decodeApplication(f.metadata); err != nil {
 		return nil, fmt.Errorf("config/applicationmetadata.json: %w", err)
 	}
 	return f, nil
@@ -162,13 +199,16 @@ func Load(fsys fs.FS, root string) (*Files, error) {
 
 // Org and App are taken from the id in application metadata ("org/app"), as AppIdentifier is in .NET.
 func (f *Files) Org() string { return f.org }
-func (f *Files) App() string { return f.app }
+func (f *Files) App() string { return f.appName }
 
 // Policy is the XACML policy, nil when the app has none.
 func (f *Files) Policy() []byte { return f.policy }
 
-// Process is the BPMN file, nil when the app has none.
-func (f *Files) Process() []byte { return f.process }
+// ProcessXML is the content of config/process/process.bpmn as it is served, nil when the app has none.
+func (f *Files) ProcessXML() []byte { return f.processXML }
+
+// Process is config/process/process.bpmn parsed, nil when the app has none.
+func (f *Files) Process() *Process { return f.process }
 
 // Wwwroot is the static files folder, nil when the app has none.
 func (f *Files) Wwwroot() fs.FS { return f.wwwroot }
@@ -182,6 +222,10 @@ func (f *Files) Assets() *BrowserAssets { return f.assets }
 
 // Model returns the files of a data type, nil when none exist.
 func (f *Files) Model(dataTypeID string) *ModelFiles { return f.models[dataTypeID] }
+
+// Schema is the parsed JSON schema of a data type, nil when the data type has no schema file. It is shared and must
+// not be modified.
+func (f *Files) Schema(dataTypeID string) *formdata.Schema { return f.schemas[dataTypeID] }
 
 // Footer is ui/footer.json, nil when absent.
 func (f *Files) Footer() []byte { return f.footer }
@@ -255,6 +299,51 @@ func (l *loader) json(name string) []byte {
 		return nil
 	}
 	return b
+}
+
+// object reads a JSON file that must hold an object, and returns its content and members.
+func (l *loader) object(name string) ([]byte, map[string]json.RawMessage) {
+	b := l.json(name)
+	if b == nil {
+		return nil, nil
+	}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(b, &members); err != nil || members == nil {
+		l.errs = append(l.errs, name+": must be a JSON object")
+		return nil, nil
+	}
+	return b, members
+}
+
+// textFile reads a text resource file: an object with an optional language and a list of resources.
+func (l *loader) textFile(name string) *textFile {
+	b := l.json(name)
+	if b == nil {
+		return nil
+	}
+	var file struct {
+		Language  *string                      `json:"language"`
+		Resources []map[string]json.RawMessage `json:"resources"`
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		l.errs = append(l.errs, name+": "+err.Error())
+		return nil
+	}
+	return &textFile{language: file.Language, resources: file.Resources}
+}
+
+// options reads a code list file; see [parseOptions] for the accepted shape.
+func (l *loader) options(name string) []AppOption {
+	b := l.json(name)
+	if b == nil {
+		return nil
+	}
+	opts, err := parseOptions(b)
+	if err != nil {
+		l.errs = append(l.errs, name+err.Error())
+		return nil
+	}
+	return opts
 }
 
 // names lists a directory's files (or sub directories), sorted; a missing directory is empty.

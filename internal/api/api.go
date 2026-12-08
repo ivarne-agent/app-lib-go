@@ -121,7 +121,7 @@ func (s *Server) routes(mux router) {
 	// App files.
 	mux.HandleFunc("GET "+p+"/api/v1/applicationmetadata", s.handleApplicationMetadata)
 	mux.HandleFunc("GET "+p+"/api/v1/meta/authorizationpolicy", s.xmlFile(s.files.Policy))
-	mux.HandleFunc("GET "+p+"/api/v1/meta/process", s.xmlFile(s.files.Process))
+	mux.HandleFunc("GET "+p+"/api/v1/meta/process", s.xmlFile(s.files.ProcessXML))
 	mux.HandleFunc("GET "+p+"/api/v1/applicationlanguages", s.handleApplicationLanguages)
 	mux.HandleFunc("GET "+p+"/api/v1/texts/{language}", s.handleTexts)
 	mux.HandleFunc("GET "+p+"/api/v1/applicationsettings", s.handleApplicationSettings)
@@ -139,7 +139,7 @@ func (s *Server) routes(mux router) {
 	mux.HandleFunc("GET "+p+"/api/authentication/keepAlive", s.handleKeepAlive)
 	mux.HandleFunc("PUT "+p+"/api/authentication/invalidatecookie", s.handleInvalidateCookie)
 
-	// Instances, data and parties (M1).
+	// Instances, data and parties.
 	s.instanceRoutes(mux, p)
 
 	for _, st := range stubs {

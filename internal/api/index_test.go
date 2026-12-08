@@ -333,6 +333,9 @@ func TestIndexStatelessAnonymous(t *testing.T) {
 	}{
 		{"anonymous allowed", meta("true"), http.StatusOK},
 		{"anonymous not allowed", meta("false"), http.StatusFound},
+		// One rule for form data everywhere: an empty classRef is not a form data type, so it is never the entry type.
+		{"empty classRef is not the entry type", `{"id":"ttd/stateless","org":"ttd","onEntry":{"show":"form"},"dataTypes":[
+			{"id":"model","taskIds":["Task_1"],"appLogic":{"classRef":"","allowAnonymousOnStateless":true}}]}`, http.StatusFound},
 		{"stateful app", `{"id":"ttd/stateless","org":"ttd","onEntry":{"show":"select-instance"}}`, http.StatusFound},
 	}
 	for _, tt := range tests {

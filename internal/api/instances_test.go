@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -17,7 +18,7 @@ import (
 func storageErr(status int) error { return &httpx.Error{Method: "GET", URL: "x", Status: status} }
 
 func TestInstantiate(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001&language=nb"})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
@@ -43,7 +44,7 @@ func TestInstantiate(t *testing.T) {
 		t.Errorf("initial document is %d bytes, .NET stored 93", len(content))
 	}
 	// The instance was created in the first task of process.bpmn by a template that carries the process.
-	in, _ := e.store.GetInstance(context.Background(), "530001/"+guid)
+	in, _ := e.store.GetInstance(e.ctx(), "530001/"+guid)
 	if in.Process == nil || in.Process.CurrentTask == nil || in.Process.CurrentTask.ElementID != "Task_1" || in.Process.CurrentTask.Name != "Utfylling" ||
 		in.Process.CurrentTask.AltinnTaskType != "data" || *in.Process.CurrentTask.Flow != 2 || in.Process.StartEvent != "StartEvent_1" {
 		t.Errorf("process %+v %+v", in.Process, in.Process.CurrentTask)
@@ -59,8 +60,8 @@ func TestInstantiate(t *testing.T) {
 }
 
 func TestInstantiateHookChangesAreSaved(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
-	e.hooks.onInstantiated = func(w api.DataWork) error {
+	e := newPlatformEnv(t, platformOpts{})
+	e.hooks.onInstantiated = func(ctx context.Context, w api.DataWork) error {
 		return w.Changed[0].Current.Set("navn", "Fra hook")
 	}
 	guid, resp := e.instantiate()
@@ -73,9 +74,9 @@ func TestInstantiateHookChangesAreSaved(t *testing.T) {
 func TestInstantiateErrors(t *testing.T) {
 	tests := []struct {
 		name   string
-		opts   m1Opts
+		opts   platformOpts
 		call   call
-		setup  func(*m1Env)
+		setup  func(*platformEnv)
 		status int
 		body   string // substring of the body
 	}{
@@ -84,11 +85,11 @@ func TestInstantiateErrors(t *testing.T) {
 		{name: "party is not a number", call: call{method: "POST", path: "/instances?instanceOwnerPartyId=x"}, status: 400},
 		{name: "unknown party", call: call{method: "POST", path: "/instances?instanceOwnerPartyId=999"}, status: 404, body: "Cannot lookup party"},
 		{name: "party type not allowed", call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530002"}, status: 403, body: "Party 530002 is not allowed to instantiate this application ttd/go-form-app",
-			setup: func(e *m1Env) {
-				e.reg.Parties[530002] = &register.Party{PartyID: 530002, PartyTypeName: register.PartyTypeOrganisation, UnitType: sp("BEDR"), Name: "Underenhet", OrgNumber: sp("910000001")}
+			setup: func(e *platformEnv) {
+				e.reg.Parties[530002] = &register.Party{PartyID: 530002, PartyTypeName: register.PartyTypeOrganisation, UnitType: new("BEDR"), Name: "Underenhet", OrgNumber: new("910000001")}
 			}},
 		{name: "storage refuses", call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}, status: 403,
-			setup: func(e *m1Env) {
+			setup: func(e *platformEnv) {
 				e.store.Fail = func(op string) error {
 					if op == "CreateInstance" {
 						return storageErr(403)
@@ -98,12 +99,12 @@ func TestInstantiateErrors(t *testing.T) {
 			}},
 		{name: "anonymous", call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530001", anonymous: true}, status: 401},
 		{name: "no xsrf header", call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530001", noXSRF: true}, status: 400, body: "antiforgery"},
-		{name: "storage client missing", opts: m1Opts{noStorage: true}, call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}, status: 501},
-		{name: "register client missing", opts: m1Opts{noRegister: true}, call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}, status: 501},
+		{name: "storage client missing", opts: platformOpts{noStorage: true}, call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}, status: 501},
+		{name: "register client missing", opts: platformOpts{noRegister: true}, call: call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}, status: 501},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			e := newM1Env(t, tc.opts)
+			e := newPlatformEnv(t, tc.opts)
 			if tc.setup != nil {
 				tc.setup(e)
 			}
@@ -122,7 +123,7 @@ func TestInstantiateErrors(t *testing.T) {
 }
 
 func TestInstantiateBearerNeedsNoXSRF(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001", bearer: true})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("%d %s", w.Code, w.Body)
@@ -132,14 +133,14 @@ func TestInstantiateBearerNeedsNoXSRF(t *testing.T) {
 func TestInstantiateRollsBack(t *testing.T) {
 	tests := []struct {
 		name string
-		fail func(*m1Env) func(string) error
+		fail func(*platformEnv) func(string) error
 		want int
 	}{
-		{"hook fails", func(e *m1Env) func(string) error {
-			e.hooks.onInstantiated = func(api.DataWork) error { return errors.New("boom") }
+		{"hook fails", func(e *platformEnv) func(string) error {
+			e.hooks.onInstantiated = func(context.Context, api.DataWork) error { return errors.New("boom") }
 			return nil
 		}, 500},
-		{"data creation fails", func(e *m1Env) func(string) error {
+		{"data creation fails", func(e *platformEnv) func(string) error {
 			return func(op string) error {
 				if op == "CreateData" {
 					return storageErr(403)
@@ -150,7 +151,7 @@ func TestInstantiateRollsBack(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			e := newM1Env(t, m1Opts{})
+			e := newPlatformEnv(t, platformOpts{})
 			e.store.Fail = tc.fail(e)
 			w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"})
 			if w.Code != tc.want {
@@ -168,7 +169,7 @@ func TestInstantiateRollsBack(t *testing.T) {
 }
 
 func TestEnriched(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	guid, _ := e.instantiate()
 	w := e.do(call{path: "/instances/530001/" + guid + "/enriched"})
 	if w.Code != 200 || w.Header().Get("Content-Type") != "application/json; charset=utf-8" {
@@ -186,9 +187,9 @@ func TestEnriched(t *testing.T) {
 }
 
 func TestInstanceReadErrors(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	guid, _ := e.instantiate()
-	otherApp, err := e.store.CreateInstance(context.Background(), "ttd", "other", instance.Instance{InstanceOwner: instance.InstanceOwner{PartyID: "530001"}})
+	otherApp, err := e.store.CreateInstance(e.ctx(), "ttd", "other", instance.Instance{InstanceOwner: instance.InstanceOwner{PartyID: "530001"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,14 +239,14 @@ func TestInstanceReadErrors(t *testing.T) {
 }
 
 func TestActiveInstances(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
-	e.reg.Parties[991825827] = &register.Party{PartyID: 1, PartyTypeName: register.PartyTypeOrganisation, OrgNumber: sp("991825827"), Name: "Tjenesteeier"}
+	e := newPlatformEnv(t, platformOpts{})
+	e.reg.Parties[991825827] = &register.Party{PartyID: 1, PartyTypeName: register.PartyTypeOrganisation, OrgNumber: new("991825827"), Name: "Tjenesteeier"}
 	g1, _ := e.instantiate()
 	time.Sleep(2 * time.Millisecond)
 	g2, _ := e.instantiate()
 	// Make the first instance as the workflow engine leaves it: last changed by the organisation.
-	in, _ := e.store.GetInstance(context.Background(), "530001/"+g1)
-	if _, err := e.store.CreateData(context.Background(), in.ID, "skjema", "application/json", []byte("{}"), storageOpts()); err != nil {
+	in, _ := e.store.GetInstance(e.ctx(), "530001/"+g1)
+	if _, err := e.store.CreateData(e.ctx(), in.ID, "skjema", "application/json", []byte("{}"), storageOpts()); err != nil {
 		t.Fatal(err)
 	}
 	w := e.do(call{path: "/instances/530001/active"})
@@ -253,7 +254,7 @@ func TestActiveInstances(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	var list []map[string]any
-	if err := jsonUnmarshal(w.Body.Bytes(), &list); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
 		t.Fatal(err)
 	}
 	if len(list) != 2 || list[0]["id"] != "530001/"+g1 && list[0]["id"] != "530001/"+g2 {
@@ -289,7 +290,7 @@ func TestActiveInstances(t *testing.T) {
 		}
 	})
 	t.Run("no storage client", func(t *testing.T) {
-		if w := newM1Env(t, m1Opts{noStorage: true}).do(call{path: "/instances/530001/active"}); w.Code != 501 {
+		if w := newPlatformEnv(t, platformOpts{noStorage: true}).do(call{path: "/instances/530001/active"}); w.Code != 501 {
 			t.Errorf("%d", w.Code)
 		}
 	})
@@ -301,7 +302,7 @@ func TestActiveInstances(t *testing.T) {
 // instance is checked, the list derived from the route table. The stubs answer 501 without reading Storage, so they
 // serve nothing yet; a stub that gets a real handler leaves that exception.
 func TestInstanceRoutesDoNotServeAnInstanceUnderAnotherParty(t *testing.T) {
-	e := newM1Env(t, m1Opts{})
+	e := newPlatformEnv(t, platformOpts{})
 	guid, resp := e.instantiate()
 	el := dataElementID(t, resp)
 	repl := strings.NewReplacer("{instanceGuid}", guid, "{dataGuid}", el, "{uiFolder}", "Task_1", "{dataType}", "skjema")
@@ -349,14 +350,14 @@ func TestInstanceRoutesDoNotServeAnInstanceUnderAnotherParty(t *testing.T) {
 func TestInstantiateByUserIsRefusedInProductionWhateverTheCase(t *testing.T) {
 	for _, env := range []string{"Production", "production", "PRODUCTION"} {
 		t.Run(env, func(t *testing.T) {
-			e := newM1Env(t, m1Opts{environ: []string{"ASPNETCORE_ENVIRONMENT=" + env},
+			e := newPlatformEnv(t, platformOpts{environ: []string{"ASPNETCORE_ENVIRONMENT=" + env},
 				metadata: func(m map[string]any) { m["disallowUserInstantiation"] = true }})
 			if w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}); w.Code != http.StatusForbidden {
 				t.Fatalf("status %d, want 403: %s", w.Code, w.Body)
 			}
 		})
 	}
-	e := newM1Env(t, m1Opts{metadata: func(m map[string]any) { m["disallowUserInstantiation"] = true }})
+	e := newPlatformEnv(t, platformOpts{metadata: func(m map[string]any) { m["disallowUserInstantiation"] = true }})
 	if w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}); w.Code != http.StatusCreated {
 		t.Fatalf("Development: status %d, want 201", w.Code)
 	}
@@ -375,7 +376,7 @@ func TestInstantiatePartyLookupFailures(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			e := newM1Env(t, m1Opts{})
+			e := newPlatformEnv(t, platformOpts{})
 			e.reg.Err = tc.fail
 			w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"})
 			if w.Code != tc.status {
@@ -386,20 +387,20 @@ func TestInstantiatePartyLookupFailures(t *testing.T) {
 }
 
 // Whichever platform service fails, with a body or without a connection, no route repeats what it said. The check is
-// in m1Env.do, so this test only has to make every service fail and send every route.
+// in platformEnv.do, so this test only has to make every service fail and send every route.
 func TestNoRouteAnswersWithUpstreamText(t *testing.T) {
-	failures := map[string]func(*m1Env, error){
-		"register":          func(e *m1Env, err error) { e.reg.Err = err },
-		"profile":           func(e *m1Env, err error) { e.prof.Err = err },
-		"access management": func(e *m1Env, err error) { e.parties.Err = err },
-		"storage":           func(e *m1Env, err error) { e.store.Fail = func(string) error { return err } },
+	failures := map[string]func(*platformEnv, error){
+		"register":          func(e *platformEnv, err error) { e.reg.Err = err },
+		"profile":           func(e *platformEnv, err error) { e.prof.Err = err },
+		"access management": func(e *platformEnv, err error) { e.parties.Err = err },
+		"storage":           func(e *platformEnv, err error) { e.store.Fail = func(string) error { return err } },
 	}
 	causes := map[string]error{"500 with a body": upstreamStatus(500), "409 with a body": upstreamStatus(409),
 		"400 with a body": upstreamStatus(400), "no connection": upstreamDown(), "a bare error": errors.New(upstreamMarker)}
 	for svc, fail := range failures {
 		for name, cause := range causes {
 			t.Run(svc+" "+name, func(t *testing.T) {
-				e := newM1Env(t, m1Opts{})
+				e := newPlatformEnv(t, platformOpts{})
 				guid, resp := e.instantiate()
 				fail(e, cause)
 				repl := strings.NewReplacer("{instanceGuid}", guid, "{dataGuid}", dataElementID(t, resp), "{uiFolder}", "Task_1",
@@ -421,5 +422,31 @@ func TestNoRouteAnswersWithUpstreamText(t *testing.T) {
 				e.do(call{method: "POST", path: "/instances", body: `{"instanceOwner":{"personNumber":"01019050188"}}`})
 			})
 		}
+	}
+}
+
+// Gateways are a later milestone: a gateway straight after the start event is an explicit error, not a guess.
+func TestInstantiateFailsWhenProcessStartsWithGateway(t *testing.T) {
+	const bpmn = `<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="P"><startEvent id="s"/>
+<exclusiveGateway id="G"/><task id="A"/><task id="B"/>
+<sequenceFlow id="f1" sourceRef="s" targetRef="G"/><sequenceFlow id="f2" sourceRef="G" targetRef="A"/><sequenceFlow id="f3" sourceRef="G" targetRef="B"/>
+</process></definitions>`
+	e := newPlatformEnv(t, platformOpts{files: map[string]string{"config/process/process.bpmn": bpmn}})
+	w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"})
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	if n := len(e.store.Record()); n != 0 {
+		t.Errorf("an instance was created despite the process error: %d Storage calls", n)
+	}
+}
+
+func TestInstantiateInFirstTaskThatIsAUserTask(t *testing.T) {
+	const bpmn = `<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="P"><startEvent id="s"/>
+<userTask id="Task_1" name="Utfylling"/><sequenceFlow id="f1" sourceRef="s" targetRef="Task_1"/></process></definitions>`
+	e := newPlatformEnv(t, platformOpts{files: map[string]string{"config/process/process.bpmn": bpmn}})
+	w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
 }
