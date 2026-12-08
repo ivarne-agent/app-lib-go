@@ -1,0 +1,78 @@
+{
+  "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/layout/layout.schema.v1.json",
+  "data": {
+    "hidden": false,
+    "layout": [
+      {
+        "id": "header",
+        "type": "Heading",
+        "size": "L",
+        "textResourceBindings": { "title": "page.title" }
+      },
+      {
+        "id": "navn",
+        "type": "Input",
+        "dataModelBindings": { "simpleBinding": "navn" },
+        "textResourceBindings": { "title": "navn.title" },
+        "required": true
+      },
+      {
+        "id": "etternavn",
+        "type": "Input",
+        "dataModelBindings": { "simpleBinding": "etternavn" },
+        "textResourceBindings": { "title": "etternavn.title" }
+      },
+      {
+        "id": "alder",
+        "type": "Input",
+        "dataModelBindings": { "simpleBinding": "alder" },
+        "textResourceBindings": { "title": "alder.title" },
+        "formatting": { "number": { "thousandSeparator": "" } }
+      },
+      {
+        "id": "status",
+        "type": "RadioButtons",
+        "dataModelBindings": { "simpleBinding": "harKommentar" },
+        "textResourceBindings": { "title": "status.title" },
+        "options": [
+          { "label": "Ja", "value": "ja" },
+          { "label": "Nei", "value": "nei" }
+        ]
+      },
+      {
+        "id": "kommentar",
+        "type": "TextArea",
+        "dataModelBindings": { "simpleBinding": "kommentar" },
+        "textResourceBindings": { "title": "kommentar.title", "description": "kommentar.description" },
+        "hidden": ["notEquals", ["dataModel", "harKommentar"], "ja"]
+      },
+      {
+        "id": "varer",
+        "type": "RepeatingGroup",
+        "dataModelBindings": { "group": "varer" },
+        "maxCount": 5,
+        "children": ["vare-navn", "vare-antall"],
+        "textResourceBindings": { "title": "varer.title", "addButtonFull": "varer.add" }
+      },
+      {
+        "id": "vare-navn",
+        "type": "Input",
+        "dataModelBindings": { "simpleBinding": "varer.navn" },
+        "textResourceBindings": { "title": "vare.navn" },
+        "required": true
+      },
+      {
+        "id": "vare-antall",
+        "type": "Input",
+        "dataModelBindings": { "simpleBinding": "varer.antall" },
+        "textResourceBindings": { "title": "vare.antall" },
+        "formatting": { "number": { "thousandSeparator": "" } }
+      },
+      {
+        "id": "submit",
+        "type": "Button",
+        "textResourceBindings": { "title": "submit" }
+      }
+    ]
+  }
+}

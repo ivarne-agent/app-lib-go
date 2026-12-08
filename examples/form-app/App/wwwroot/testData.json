@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ivarne-agent/localtest-research/main/localtest/testdata/test-users.schema.v3.json",
+  "persons": [
+    {
+      "ssn": "01019050188",
+      "userId": 30001,
+      "partyId": 530001,
+      "firstName": "Gunnar",
+      "lastName": "Skjema",
+      "userName": "GunnarSkjema",
+      "email": "gunnar.skjema@example.com",
+      "language": "nb",
+      "mobileNumber": "+4799530001",
+      "partyRoles": {
+        "530001": [{ "type": "altinn", "value": "priv" }]
+      }
+    },
+    {
+      "ssn": "01019050269",
+      "userId": 30002,
+      "partyId": 530002,
+      "firstName": "Gro",
+      "lastName": "Tester",
+      "userName": "GroTester",
+      "email": "gro.tester@example.com",
+      "language": "nb",
+      "mobileNumber": "+4799530002",
+      "partyRoles": {
+        "530002": [{ "type": "altinn", "value": "priv" }]
+      }
+    }
+  ]
+}

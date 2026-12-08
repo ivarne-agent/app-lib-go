@@ -1,0 +1,19 @@
+{
+  "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/text-resources/text-resources.schema.v1.json",
+  "language": "en",
+  "resources": [
+    { "id": "appName", "value": "Go form app" },
+    { "id": "page.title", "value": "Registration" },
+    { "id": "navn.title", "value": "First name" },
+    { "id": "etternavn.title", "value": "Last name" },
+    { "id": "alder.title", "value": "Age" },
+    { "id": "status.title", "value": "Do you have a comment?" },
+    { "id": "kommentar.title", "value": "Comment" },
+    { "id": "kommentar.description", "value": "Only shown when you answer yes" },
+    { "id": "varer.title", "value": "Items" },
+    { "id": "varer.add", "value": "Add item" },
+    { "id": "vare.navn", "value": "Item name" },
+    { "id": "vare.antall", "value": "Quantity" },
+    { "id": "submit", "value": "Submit" }
+  ]
+}

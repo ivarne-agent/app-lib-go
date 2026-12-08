@@ -1,0 +1,5 @@
+[
+  { "value": "apple", "label": "Eple", "description": "Rod frukt" },
+  { "value": 2, "label": "Tall" },
+  { "value": true, "label": "Ja", "helpText": "hjelp" }
+]

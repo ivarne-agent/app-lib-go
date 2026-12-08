@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Build and start examples/form-app against the localtest stack, then register it with the front door (idempotent).
+#
+#   scripts/run-example.sh
+#
+# Steps: build (go build) -> start on 0.0.0.0:$PORT with the environment studioctl run would give a .NET app
+#        -> wait for health -> PUT localtest/api/apps/ttd/go-form-app -> print the URL.
+# A second run stops the process this script started before, and registers again (the front door provisions again).
+#
+# Environment (all optional):
+#   PORT             port the app listens on                      (default 5005)
+#   PLATFORM         front door origin                            (default http://local.altinn.cloud:8000)
+#   RUN_DIR          pid file, log and the built binary           (default scripts/.run)
+#   FRONTEND_DIST    directory with altinn-app-frontend.{js,css}  (default: see resolve_frontend_dist)
+#   APP_CMD          command to run instead of building the Go binary (used to test with a stub; the build is skipped)
+#   FRONT_DOOR_URL   how the front door reaches the app           (default http://host.docker.internal:$PORT)
+# See docs/m0-localtest-runbook.md for what each variable means.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+PORT=${PORT:-5005}
+PLATFORM=${PLATFORM:-http://local.altinn.cloud:8000}
+RUN_DIR=${RUN_DIR:-$ROOT/scripts/.run}
+ORG=ttd
+APP=go-form-app
+EXAMPLE_DIR=$ROOT/examples/form-app
+APP_DIR=$EXAMPLE_DIR/App
+FRONT_DOOR_URL=${FRONT_DOOR_URL:-http://host.docker.internal:$PORT}
+PIDF=$RUN_DIR/$ORG-$APP.pid
+LOG=$RUN_DIR/$ORG-$APP.log
+BIN=$RUN_DIR/form-app   # must not contain "Altinn.App": studioctl-server auto-registers processes whose name does
+
+mkdir -p "$RUN_DIR"
+
+if ! curl -fsS -m 3 -o /dev/null "$PLATFORM/health"; then
+  echo "front door does not answer at $PLATFORM; run scripts/localtest-up.sh first" >&2
+  exit 1
+fi
+
+# The app's frontend bundle: the v9 app library serves the dist of src/App/frontend under /{org}/{app}/altinn-app-frontend/.
+resolve_frontend_dist() {
+  if [[ -n "${FRONTEND_DIST:-}" ]]; then echo "$FRONTEND_DIST"; return; fi
+  local candidate
+  for candidate in "$RUN_DIR/frontend-dist" /home/agent/code/altinn-studio/src/App/frontend/dist; do
+    if [[ -f "$candidate/altinn-app-frontend.js" ]]; then echo "$candidate"; return; fi
+  done
+  # No build of the main checkout: take the newest dist of any worktree and keep a copy, so it stays put.
+  local newest
+  newest=$(find /home/agent/code/.worktrees -maxdepth 6 -path '*/src/App/frontend/dist/altinn-app-frontend.js' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2- || true)
+  if [[ -n "$newest" ]]; then
+    mkdir -p "$RUN_DIR/frontend-dist"
+    cp -r "$(dirname "$newest")/." "$RUN_DIR/frontend-dist/"
+    echo "$RUN_DIR/frontend-dist"
+    return
+  fi
+  echo ""
+}
+FRONTEND_DIST=$(resolve_frontend_dist)
+if [[ -z "$FRONTEND_DIST" ]]; then
+  echo "warning: no built frontend (src/App/frontend/dist); the index page will load no bundle. Run 'yarn build' there or set FRONTEND_DIST." >&2
+fi
+
+# Stop what an earlier run of this script started. Anything else on the port is not ours: fail instead of killing it.
+if [[ -f "$PIDF" ]]; then
+  old=$(cat "$PIDF")
+  if kill -0 "$old" 2>/dev/null; then
+    kill "$old"
+    for _ in $(seq 1 20); do kill -0 "$old" 2>/dev/null || break; sleep 0.25; done
+  fi
+  rm -f "$PIDF"
+fi
+if ss -ltn 2>/dev/null | grep -qE "[:.]${PORT}[[:space:]]"; then
+  echo "port $PORT is in use by a process this script did not start; free it or set PORT" >&2
+  exit 1
+fi
+
+if [[ -z "${APP_CMD:-}" ]]; then
+  if [[ ! -f "$EXAMPLE_DIR/main.go" ]]; then
+    echo "$EXAMPLE_DIR/main.go does not exist yet; nothing to build" >&2
+    exit 1
+  fi
+  (cd "$ROOT" && go build -o "$BIN" ./examples/form-app)
+  APP_CMD=$BIN
+fi
+
+# The environment studioctl run gives a .NET app (docs/m0-localtest-runbook.md, "Environment variables"), at the default origin.
+export ASPNETCORE_ENVIRONMENT=Development
+export STUDIOCTL_APP_RUN=1
+export Kestrel__EndPoints__Http__Url="http://0.0.0.0:$PORT"
+export AppSettings__OpenIdWellKnownEndpoint="$PLATFORM/authentication/api/v1/openid/"
+export GeneralSettings__ExternalAppBaseUrl="$PLATFORM/$ORG/$APP/"
+host=${PLATFORM#*://}; host=${host%%[:/]*}
+export GeneralSettings__HostName="$host"
+export PlatformSettings__ApiStorageEndpoint="$PLATFORM/storage/api/v1/"
+export PlatformSettings__ApiRegisterEndpoint="$PLATFORM/register/api/v1/"
+export PlatformSettings__ApiProfileEndpoint="$PLATFORM/profile/api/v1/"
+export PlatformSettings__ApiAuthenticationEndpoint="$PLATFORM/authentication/api/v1/"
+export PlatformSettings__ApiAuthorizationEndpoint="$PLATFORM/authorization/api/v1/"
+export PlatformSettings__ApiEventsEndpoint="$PLATFORM/events/api/v1/"
+export PlatformSettings__ApiNotificationEndpoint="$PLATFORM/notifications/api/v1/"
+export PlatformSettings__ApiCorrespondenceEndpoint="$PLATFORM/correspondence/api/v1/"
+export PlatformSettings__ApiAccessManagementEndpoint="$PLATFORM/accessmanagement/api/v1/"
+export PlatformSettings__ApiPdf2Endpoint="${PLATFORM%%://*}://pdf.${PLATFORM#*://}/pdf"
+export PlatformSettings__ApiWorkflowEngineEndpoint="${PLATFORM%%://*}://workflow-engine.${PLATFORM#*://}/api/v1/"
+export PlatformFrontendSettings__ArbeidsflateInboxUrl="$PLATFORM/"
+export PlatformFrontendSettings__LogoutUrl="$PLATFORM/authentication/api/v1/logout"
+# Not part of studioctl's environment: this repo's own convenience variables for the Go app (adapt to main.go).
+export APP_DIR
+export APP_ORG=$ORG
+export APP_NAME=$APP
+export APP_FRONTEND_DIST=$FRONTEND_DIST
+
+# The app runs in the background with its working directory in App/, as a .NET app does (the config/ and ui/ folders are relative to it).
+# shellcheck disable=SC2086
+( cd "$APP_DIR" && exec nohup $APP_CMD >"$LOG" 2>&1 </dev/null ) &
+pid=$!
+echo "$pid" >"$PIDF"
+disown "$pid"
+
+ready=""
+for _ in $(seq 1 60); do
+  if ! kill -0 "$pid" 2>/dev/null; then
+    echo "app exited early; log $LOG:" >&2
+    tail -20 "$LOG" >&2
+    rm -f "$PIDF"
+    exit 1
+  fi
+  if curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$PORT/$ORG/$APP/health" 2>/dev/null \
+    || curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$PORT/health" 2>/dev/null; then
+    ready=1
+    break
+  fi
+  sleep 0.5
+done
+if [[ -z "$ready" ]]; then
+  echo "app did not answer /health or /$ORG/$APP/health within 30 s; log $LOG" >&2
+  exit 1
+fi
+echo "app $ORG/$APP listens on port $PORT (pid $pid, log $LOG)"
+
+# One call: the front door routes /{org}/{app}/ to the app and provisions Register, Storage, the PDP and Access
+# Management from the app's own API. 200 = provisioned; 502 = a fetch or a push failed (the body names it).
+result=$(mktemp)
+trap 'rm -f "$result"' EXIT
+code=$(curl -s -m 120 -o "$result" -w '%{http_code}' -X PUT "$PLATFORM/localtest/api/apps/$ORG/$APP" \
+  -H 'Content-Type: application/json' -d "{\"url\":\"$FRONT_DOOR_URL\"}")
+cat "$result"; echo
+if [[ "$code" != "200" ]]; then
+  echo "registration failed: HTTP $code" >&2
+  exit 1
+fi
+echo "registered: HTTP $code"
+echo "open $PLATFORM/$ORG/$APP/ (log in as a test user at $PLATFORM/ first: users Gunnar Skjema 30001, Gro Tester 30002)"

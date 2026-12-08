@@ -1,0 +1,4 @@
+{
+  "language": "en",
+  "resources": [{ "id": "appName", "value": "Test app", "variables": [{ "key": "a", "dataSource": "dataModel.x", "defaultValue": "d" }] }]
+}

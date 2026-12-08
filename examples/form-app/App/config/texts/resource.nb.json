@@ -1,0 +1,19 @@
+{
+  "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/text-resources/text-resources.schema.v1.json",
+  "language": "nb",
+  "resources": [
+    { "id": "appName", "value": "Go skjemaapp" },
+    { "id": "page.title", "value": "Registrering" },
+    { "id": "navn.title", "value": "Fornavn" },
+    { "id": "etternavn.title", "value": "Etternavn" },
+    { "id": "alder.title", "value": "Alder" },
+    { "id": "status.title", "value": "Har du kommentar?" },
+    { "id": "kommentar.title", "value": "Kommentar" },
+    { "id": "kommentar.description", "value": "Vises bare når du svarer ja" },
+    { "id": "varer.title", "value": "Varer" },
+    { "id": "varer.add", "value": "Legg til vare" },
+    { "id": "vare.navn", "value": "Varenavn" },
+    { "id": "vare.antall", "value": "Antall" },
+    { "id": "submit", "value": "Send inn" }
+  ]
+}
