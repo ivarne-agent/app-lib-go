@@ -14,6 +14,9 @@
     { "id": "varer.add", "value": "Legg til vare" },
     { "id": "vare.navn", "value": "Varenavn" },
     { "id": "vare.antall", "value": "Antall" },
+    { "id": "antallTotalt.title", "value": "Antall totalt" },
+    { "id": "fulltNavn.title", "value": "Fullt navn" },
+    { "id": "eier.title", "value": "Innsender (parti-id)" },
     { "id": "submit", "value": "Send inn" }
   ]
 }

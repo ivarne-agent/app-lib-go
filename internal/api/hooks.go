@@ -11,12 +11,47 @@ import (
 // request and the Storage calls; the implementation in package app owns the registry, the order of hooks and the
 // accessor and mutator the hooks receive.
 type DataHooks interface {
-	// Instantiated runs after the instance and its initial form data exist in memory and before they are saved.
-	// The hooks may change the documents in place.
-	Instantiated(ctx context.Context, w DataWork) error
+	// Instantiated runs after the instance and its initial form data are created and before the hooks' changes are
+	// saved. The hooks may change the documents of w.Changed in place; the rest of what they did is the outcome.
+	Instantiated(ctx context.Context, w DataWork) (DataOutcome, error)
 	// DataWritten runs after a patch is applied to the documents in w and before they are saved. The hooks may
-	// change the documents in place; the handlers save every document that differs from its previous state.
-	DataWritten(ctx context.Context, w DataWork) error
+	// change the documents in place; the handlers save every document that differs from its previous state, then
+	// carry out the outcome.
+	DataWritten(ctx context.Context, w DataWork) (DataOutcome, error)
+}
+
+// DataOutcome is what the hooks of a request did to the instance besides changing the documents of
+// DataWork.Changed in place. The handler carries it out when it saves: first the changed documents (DataWork.Changed
+// and Changed below, each when it differs from its previous state), then Added, Updated and Removed. A data element
+// in Removed is not saved even when it is also in a Changed list.
+type DataOutcome struct {
+	// Changed are documents of data elements outside DataWork.Changed that a hook loaded and changed.
+	Changed []ChangedData
+	// Added are data elements to create. Document is set for form data, Content for binary data.
+	Added []AddedData
+	// Updated are new contents for existing binary data elements.
+	Updated []UpdatedBinary
+	// Removed are the ids of existing data elements to delete.
+	Removed []string
+}
+
+// Empty reports whether the hooks did nothing beyond changing the documents of DataWork.Changed in place.
+func (o DataOutcome) Empty() bool {
+	return len(o.Changed) == 0 && len(o.Added) == 0 && len(o.Updated) == 0 && len(o.Removed) == 0
+}
+
+// AddedData is a data element a hook asked for. TempID is the request-local id (pending-N) the hook was given; the
+// handler replaces it with the id Storage assigns.
+type AddedData struct {
+	TempID, DataType, ContentType, Filename string
+	Document                                *formdata.Document // form data, nil for binary
+	Content                                 []byte             // binary, nil for form data
+}
+
+// UpdatedBinary is new content for an existing binary data element.
+type UpdatedBinary struct {
+	ID, ContentType string
+	Content         []byte
 }
 
 // DataWork is the unit of work of one request: the instance, and the form data the request loaded or changed.
@@ -46,5 +81,7 @@ type DataLoader interface {
 
 type noHooks struct{}
 
-func (noHooks) Instantiated(context.Context, DataWork) error { return nil }
-func (noHooks) DataWritten(context.Context, DataWork) error  { return nil }
+func (noHooks) Instantiated(context.Context, DataWork) (DataOutcome, error) {
+	return DataOutcome{}, nil
+}
+func (noHooks) DataWritten(context.Context, DataWork) (DataOutcome, error) { return DataOutcome{}, nil }

@@ -14,6 +14,9 @@
     { "id": "varer.add", "value": "Add item" },
     { "id": "vare.navn", "value": "Item name" },
     { "id": "vare.antall", "value": "Quantity" },
+    { "id": "antallTotalt.title", "value": "Total quantity" },
+    { "id": "fulltNavn.title", "value": "Full name" },
+    { "id": "eier.title", "value": "Submitter (party id)" },
     { "id": "submit", "value": "Submit" }
   ]
 }

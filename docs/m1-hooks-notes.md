@@ -29,7 +29,7 @@ func (w *DataWrite) Changed(path string) bool          // either syntax; no row 
 func (w *DataWrite) ChangedPaths() []formdata.Path
 type DataValidation struct { /* same, Data is a private copy, Previous nil when validating everything */ }
 func (v *DataValidation) Changed(path string) bool     // true for every path when Previous is nil
-type Instantiation struct { Data DataMutator; Created []CreatedData; Prefill map[string]string }
+type Instantiation struct { Data DataMutator; Created []CreatedData }   // no Prefill: nothing passes prefill yet
 type CreatedData struct { DataElement instance.DataElement; DataType string; Data *formdata.Document }
 
 type Changes struct{ /* ... */ }                        // by value, as in the design sketch
@@ -54,21 +54,20 @@ func Error(path, textKey string) Issue; Warning(...); Info(...)       // path in
 func (Issue) WithDescription / WithCode / WithParams / WithComponent / WithRows / OnElement
 ```
 
-The runner side (unexported type `hooks`, methods promoted through `App.registry()`):
+The runner side (unexported type `hooks`, a field of `App`, reached through `App.registry()`):
 
 ```go
-func (h *hooks) Instantiated(ctx, api.DataWork) error           // api.DataHooks as it is today
-func (h *hooks) DataWritten(ctx, api.DataWork) error            // api.DataHooks as it is today
-func (h *hooks) RunInstantiation(ctx, w api.DataWork, prefill map[string]string) (DataOutcome, error)
-func (h *hooks) RunDataWrite(ctx, w api.DataWork) (DataOutcome, error)
-func (h *hooks) RunValidators(ctx, w api.DataWork) ([]validation.Issue, error)   // M2 calls this
+func (h *hooks) Instantiated(ctx, api.DataWork) (DataOutcome, error)   // api.DataHooks, the seam
+func (h *hooks) DataWritten(ctx, api.DataWork) (DataOutcome, error)    // api.DataHooks, the seam
+func (h *hooks) RunValidators(ctx, api.DataWork) ([]validation.Issue, error)   // M2 calls this
+func (a *App) CheckRegistrations() error        // public; Run calls it first
 func (a *App) checkHooks(dataTypes []DataTypeInfo, taskIDs []string) error
 func (a *App) checkHooksFromFiles(dataTypesJSON, processBPMN []byte) error
 ```
 
-`Instantiated` and `DataWritten` satisfy today's seam, but return `ErrOutcomeNotSupported` when a hook added, removed
-or loaded-and-changed data, because that result cannot travel through `error`. Hooks that only change the documents of
-`DataWork.Changed` in place work with the seam unchanged.
+`DataOutcome`, `AddedData` and `UpdatedBinary` are defined in `internal/api/hooks.go` (the seam); `app` has aliases. The handlers carry the outcome
+out (`Server.saveWork` in `internal/api/data.go`): see `docs/m1-result.md`. `ErrOutcomeNotSupported` and the old `RunInstantiation`/`RunDataWrite`
+are gone.
 
 ### An app's `main.go`
 
@@ -103,106 +102,43 @@ a.OnInstantiate(func(ctx context.Context, in *app.Instantiation) error { ... })
 a.Run(ctx)
 ```
 
-## Wiring into `app/app.go` (not edited by me)
+## Wiring into `app/app.go` (done in the M1 close-out)
 
-`App` needs state for the registry, and `app.go` is not mine, so `App.registry()` keeps it in a package-level
-`map[*App]*hooks` behind a mutex. It works as delivered; it only keeps an `App` alive for the life of the process,
-which for an app server is the process. To remove the table, do both of:
+- The registry is the field `App.hooks` (type `hooks`); `New` creates the `App` before `api.New` and passes `a.registry()` as `Deps.Hooks`. The package-level
+  map, `withHooks` and `options.hooks` are deleted.
+- **Startup check at `Run`.** Hooks are registered after `New` returns, so `New` cannot check them. `Run` calls `CheckRegistrations()` first and returns
+  `hook registrations: <every mistake, one line each with file:line>` before it listens. A user of `Handler()` without `Run` (a test) calls
+  `a.CheckRegistrations()` itself after registering; `Handler()` does not check.
+- **Registration after `Run` started.** `Run` seals the registry. For a handler used without `Run`, the first request that runs a hook seals it. A registration
+  (`OnDataWrite`, `Validate`, `OnInstantiate`, `Task`, `Task.OnDataWrite`, `Task.Validate`) after that is a documented no-op: dropped, with a warning in the log
+  (`hook registration ignored: the app is already serving`, with the site). Registration takes a mutex; a sealed registry is read without a lock. Tests:
+  `TestRegistrationAfterRunIsIgnored`, `TestFirstRunSealsRegistry` (run with `-race`). A dropped registration is not reported by `CheckRegistrations`.
 
-```go
-// 1. in type App:
-hooks hooks
-// 2. in app/hooks.go replace the body of registry() (and delete `registries`, `registriesMu`):
-func (a *App) registry() *hooks { return &a.hooks }
-```
-
-The handlers are built in `New`, before the app developer can register anything, so the handlers must get the registry
-object, which fills while the app starts. Today's `options.hooks` / `withHooks` is not needed any more. In `New`:
-
-```go
-a := &App{log: log, addr: cfg.ListenAddr, files: files}   // create it before api.New (add the `files *appfiles.Files` field)
-...
-h, err := api.New(api.Deps{ /* ... */ Hooks: a.registry() })   // was: Hooks: o.hooks
-...
-a.handler = h
-return a, nil
-```
-
-In `Run`, first thing, so a bad registration stops the deploy with every mistake listed:
-
-```go
-dataTypes, _ := a.files.ApplicationMetadata(nil, false).Get("dataTypes")
-if err := a.checkHooksFromFiles(dataTypes, a.files.Process()); err != nil {
-	return fmt.Errorf("hook registrations: %w", err)
-}
-```
-
-(`Handler()` used in tests without `Run` skips the check; call `a.checkHooksFromFiles` from `New`'s caller or in the
-test helper if wanted.)
-
-## Seam extension needed in `internal/api/hooks.go` (not edited)
-
-The hooks can add, replace and remove data elements and change documents the request did not touch; the handler has to
-execute that. Smallest change: the two methods return an outcome. Move `DataOutcome`, `AddedData` and `UpdatedBinary`
-from `app/data.go` into `package api` (exact code, same as in `app`), and in `app` replace them with aliases
-(`type DataOutcome = api.DataOutcome`, ...):
+## The seam in `internal/api/hooks.go` (done)
 
 ```go
 type DataHooks interface {
-	Instantiated(ctx context.Context, w DataWork, prefill map[string]string) (DataOutcome, error)
-	DataWritten(ctx context.Context, w DataWork) (DataOutcome, error)
+	Instantiated(ctx, w DataWork) (DataOutcome, error)
+	DataWritten(ctx, w DataWork) (DataOutcome, error)
 }
-
-type DataOutcome struct {
-	// Changed are documents of data elements outside DataWork.Changed that a hook loaded and changed.
-	Changed []ChangedData
-	// Added are data elements to create; Document is set for form data, Content for binary data.
-	Added []AddedData
-	// Updated are new contents for existing binary data elements.
-	Updated []UpdatedBinary
-	// Removed are the ids of existing data elements to delete.
-	Removed []string
-}
-type AddedData struct {
-	TempID, DataType, ContentType, Filename string
-	Document *formdata.Document
-	Content  []byte
-}
-type UpdatedBinary struct{ ID, ContentType string; Content []byte }
-// noHooks returns (DataOutcome{}, nil).
+type DataOutcome struct { Changed []ChangedData; Added []AddedData; Updated []UpdatedBinary; Removed []string }
 ```
 
-In `app`, rename `RunInstantiation` to `Instantiated` and `RunDataWrite` to `DataWritten` and delete the two
-`error`-only methods and `ErrOutcomeNotSupported`. `prefill` is the prefill of the instantiation request (nil if none).
-`api.NewHooks`-style adapters are not needed: `*hooks` implements the interface directly.
-
-What the handler does with the result, after the hooks return and before it saves:
-
-1. Documents in `DataWork.Changed` were changed in place (`Current`); save each that is not `Equal` to `Previous` (as now).
-2. `Outcome.Changed`: save these too, the same way (they were loaded through the `Loader`, `Previous` is a copy taken at load).
-3. `Outcome.Removed`: delete these data elements, and do not save any document of the same id from 1 or 2.
-4. `Outcome.Added`: create each; `TempID` (`pending-N`) is a request-local name, replace it with the id Storage returns. Documents
-   are final at this point (a hook may have changed one after adding it).
-5. `Outcome.Updated`: replace the binary content of the element.
-6. A created element that arrived in `DataWork.Changed` with `Previous == nil` and an empty `DataElement.ID` is known to
-   the hooks under a temporary id; the handler does not need to do anything about it.
-7. The response of a PATCH must list what changed: use `Changed` of the work, plus `Outcome.Changed`.
-
-Also `DataWork` should carry, for validation (M2), the full list of form data elements of the task when the validators
-run on everything: today `RunValidators` takes `len(w.Changed) == 0` to mean "validate all form data of the instance".
+No `prefill` parameter: nothing passes prefill (multipart instantiation is 501), so the parameter and `Instantiation.Prefill` were left out.
+What the handler does is in `docs/m1-result.md` ("Wiring changes").
 
 ## Decisions where the design was open
 
 1. **Instantiation hook is `a.OnInstantiate`, on the app.** In .NET `IInstantiationProcessor.DataCreation` is global and is
    called for every auto-created data element of every task at task start (`CommonTaskInitialization`), not only the first.
    Putting it on the first task would be wrong for the second task. It gets an `*Instantiation` (mutator, the created
-   documents with their data type, prefill) and runs once per creation batch, not once per element; an app that wants
+   documents with their data type) and runs once per creation batch, not once per element; an app that wants
    per element loops over `in.Created`. Instantiation validation (`IInstantiationValidator`) is not built.
 2. **A data type may have several hooks** (open question 2): yes, in registration order; this also lets libraries register.
 3. **Incremental validation** (open question 3): `app.OnChangeOf(paths...)` for data type validators and
    `app.OnChangeOfData(dataType, paths...)` for task validators. No option: the validator runs every time. The runner
    treats a call with `w.Changed` as incremental, with none as a full validation.
-4. **Registry without a field in `App`** (above): `registry()` side table now, one field later.
+4. **Registry is a field of `App`**, sealed when serving starts (above).
 5. **Registration mistakes do not panic.** A nil function is recorded and reported with the site by the startup check, together
    with unknown data types and task ids (reported with `errors.Join`, one line each, file:line of the registration). An unknown
    data type or one without `appLogic` is an error, as is an unknown task id. `OnChangeOfData` data types are checked too.

@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
@@ -75,12 +77,9 @@ func (v *DataValidation) Changed(path string) bool {
 type Instantiation struct {
 	// Data reaches all data of the instance, and can add data elements.
 	Data DataMutator
-	// Created are the form data elements the runtime created for the task, with their initial (prefilled)
-	// documents. Change the documents in place.
+	// Created are the form data elements the runtime created for the task, with their initial documents. Change
+	// the documents in place.
 	Created []CreatedData
-	// Prefill is the prefill the client sent when it started the instance, by data model path. It is nil when
-	// the handler does not pass it on.
-	Prefill map[string]string
 }
 
 // CreatedData is a form data element created at instantiation.
@@ -155,9 +154,16 @@ type instantiateReg struct {
 	site site
 }
 
-// hooks is the registry of an app. The zero value is ready to use. Registration is for startup, before the app
-// serves; the registry is not safe for registering while requests run.
+// hooks is the registry of an app, a field of [App]; the zero value is ready to use. Registration is for startup:
+// the registry is sealed by [App.Run], or by the first request that runs a hook when the handler is used without Run,
+// and a registration after that is ignored with a warning in the log. A sealed registry is only read, so requests
+// need no lock.
 type hooks struct {
+	log *slog.Logger // nil: slog.Default()
+
+	mu     sync.Mutex  // held while registering and sealing
+	sealed atomic.Bool // set under mu; once true the maps below never change again
+
 	dataWrite    map[string][]dataWriteReg
 	dataValidate map[string][]dataValidateReg
 	instantiate  []instantiateReg
@@ -166,22 +172,33 @@ type hooks struct {
 	errs         []error // registration mistakes, reported by the startup check
 }
 
-// registries holds the registry of every App until the App struct gets a field for it (docs/m1-hooks-notes.md).
-var (
-	registriesMu sync.Mutex
-	registries   = map[*App]*hooks{}
-)
+// registry returns the hook registry of the app.
+func (a *App) registry() *hooks { return &a.hooks }
 
-// registry returns the hook registry of the app, creating it on first use.
-func (a *App) registry() *hooks {
-	registriesMu.Lock()
-	defer registriesMu.Unlock()
-	h := registries[a]
-	if h == nil {
-		h = &hooks{}
-		registries[a] = h
+// seal ends registration. It is cheap after the first call.
+func (h *hooks) seal() {
+	if h.sealed.Load() {
+		return
 	}
-	return h
+	h.mu.Lock()
+	h.sealed.Store(true)
+	h.mu.Unlock()
+}
+
+// register runs add under the lock unless the registry is sealed, in which case it warns and drops the registration.
+// what names the call for the warning.
+func (h *hooks) register(s site, what string, add func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.sealed.Load() {
+		l := h.log
+		if l == nil {
+			l = slog.Default()
+		}
+		l.Warn("hook registration ignored: the app is already serving", "registration", what, "site", s.String())
+		return
+	}
+	add()
 }
 
 func (h *hooks) fail(s site, format string, args ...any) {
@@ -198,14 +215,16 @@ func (h *hooks) fail(s site, format string, args ...any) {
 // failure, not for invalid input, which is a validator's job.
 func (a *App) OnDataWrite(dataType string, fn DataWriteFunc) {
 	h, s := a.registry(), callerSite(1)
-	if fn == nil {
-		h.fail(s, "OnDataWrite(%q): fn is nil", dataType)
-		return
-	}
-	if h.dataWrite == nil {
-		h.dataWrite = map[string][]dataWriteReg{}
-	}
-	h.dataWrite[dataType] = append(h.dataWrite[dataType], dataWriteReg{fn, s})
+	h.register(s, "OnDataWrite("+dataType+")", func() {
+		if fn == nil {
+			h.fail(s, "OnDataWrite(%q): fn is nil", dataType)
+			return
+		}
+		if h.dataWrite == nil {
+			h.dataWrite = map[string][]dataWriteReg{}
+		}
+		h.dataWrite[dataType] = append(h.dataWrite[dataType], dataWriteReg{fn, s})
+	})
 }
 
 // Validate registers a data type validator: fn runs for each data element of dataType when the task's data is
@@ -215,44 +234,53 @@ func (a *App) OnDataWrite(dataType string, fn DataWriteFunc) {
 // The data type must exist in the application metadata and have appLogic; this is checked at startup.
 func (a *App) Validate(dataType string, fn DataValidateFunc, opts ...ValidateOption) {
 	h, s := a.registry(), callerSite(1)
-	if fn == nil {
-		h.fail(s, "Validate(%q): fn is nil", dataType)
-		return
-	}
-	if h.dataValidate == nil {
-		h.dataValidate = map[string][]dataValidateReg{}
-	}
-	h.dataValidate[dataType] = append(h.dataValidate[dataType], dataValidateReg{fn, buildOpts(opts), s})
+	h.register(s, "Validate("+dataType+")", func() {
+		if fn == nil {
+			h.fail(s, "Validate(%q): fn is nil", dataType)
+			return
+		}
+		if h.dataValidate == nil {
+			h.dataValidate = map[string][]dataValidateReg{}
+		}
+		h.dataValidate[dataType] = append(h.dataValidate[dataType], dataValidateReg{fn, buildOpts(opts), s})
+	})
 }
 
 // OnInstantiate registers an instantiation hook, the counterpart of IInstantiationProcessor.DataCreation. It
-// runs when the runtime creates the initial form data of a task, after prefill and before the data is saved,
-// and receives the created documents and the prefill. The hooks run in registration order.
+// runs when the runtime creates the initial form data of a task, before the hooks' changes are saved, and receives
+// the created documents. The hooks run in registration order. (Prefill is not built yet, so there is none to pass.)
 //
 // It is registered on the app and not on the first task because instantiation is not a task event: the data is
 // created when the process starts, and in .NET the same processor also runs when a later task creates its data.
 // Check in.Data.TaskID() when a hook is only for one task.
 func (a *App) OnInstantiate(fn InstantiateFunc) {
 	h, s := a.registry(), callerSite(1)
-	if fn == nil {
-		h.fail(s, "OnInstantiate: fn is nil")
-		return
-	}
-	h.instantiate = append(h.instantiate, instantiateReg{fn, s})
+	h.register(s, "OnInstantiate", func() {
+		if fn == nil {
+			h.fail(s, "OnInstantiate: fn is nil")
+			return
+		}
+		h.instantiate = append(h.instantiate, instantiateReg{fn, s})
+	})
 }
 
 // Task returns the registration point for the hooks of a task, by the id of the task in process.bpmn. It
-// returns the same *Task for the same id, so hooks can be registered from several places.
+// returns the same *Task for the same id, so hooks can be registered from several places. Like every
+// registration it belongs before Run; see [App.Run].
 func (a *App) Task(taskID string) *Task {
 	h, s := a.registry(), callerSite(1)
-	if h.tasks == nil {
-		h.tasks = map[string]*Task{}
-	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	t := h.tasks[taskID]
 	if t == nil {
 		t = &Task{id: taskID, h: h, site: s}
-		h.tasks[taskID] = t
-		h.taskOrder = append(h.taskOrder, taskID)
+		if !h.sealed.Load() { // after sealing the Task is detached: its registrations warn and are dropped
+			if h.tasks == nil {
+				h.tasks = map[string]*Task{}
+			}
+			h.tasks[taskID] = t
+			h.taskOrder = append(h.taskOrder, taskID)
+		}
 	}
 	return t
 }
@@ -266,6 +294,8 @@ type DataTypeInfo struct {
 // check verifies the registrations against the application metadata and the tasks of process.bpmn. It reports
 // every problem at once, each with the place it was registered.
 func (h *hooks) check(dataTypes []DataTypeInfo, taskIDs []string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	errs := slices.Clone(h.errs)
 	known := map[string]DataTypeInfo{}
 	for _, d := range dataTypes {
@@ -314,7 +344,7 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// checkHooks is what app.New or Run calls with the data types of applicationmetadata.json and the task ids of
+// checkHooks verifies the registrations against the data types of applicationmetadata.json and the task ids of
 // process.bpmn.
 func (a *App) checkHooks(dataTypes []DataTypeInfo, taskIDs []string) error {
 	return a.registry().check(dataTypes, taskIDs)

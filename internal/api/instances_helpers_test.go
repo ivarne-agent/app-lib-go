@@ -54,22 +54,28 @@ type recordingHooks struct {
 	instantiated, written []api.DataWork
 	onInstantiated        func(api.DataWork) error
 	onWritten             func(api.DataWork) error
+	// outcome is returned by both methods; set it from onInstantiated/onWritten or the test body.
+	outcome api.DataOutcome
 }
 
-func (h *recordingHooks) Instantiated(_ context.Context, w api.DataWork) error {
+func (h *recordingHooks) Instantiated(_ context.Context, w api.DataWork) (api.DataOutcome, error) {
 	h.instantiated = append(h.instantiated, w)
 	if h.onInstantiated != nil {
-		return h.onInstantiated(w)
+		if err := h.onInstantiated(w); err != nil {
+			return api.DataOutcome{}, err
+		}
 	}
-	return nil
+	return h.outcome, nil
 }
 
-func (h *recordingHooks) DataWritten(_ context.Context, w api.DataWork) error {
+func (h *recordingHooks) DataWritten(_ context.Context, w api.DataWork) (api.DataOutcome, error) {
 	h.written = append(h.written, w)
 	if h.onWritten != nil {
-		return h.onWritten(w)
+		if err := h.onWritten(w); err != nil {
+			return api.DataOutcome{}, err
+		}
 	}
-	return nil
+	return h.outcome, nil
 }
 
 func sp(s string) *string { return &s }

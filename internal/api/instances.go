@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -210,30 +209,25 @@ func (s *Server) createInitialData(r *http.Request, m *appModel, in *instance.In
 	if err != nil {
 		return nil, err
 	}
+	// The elements exist in Storage. Previous is the document as it was stored, so the save step replaces the
+	// ones a hook changed.
 	changes := make([]ChangedData, len(created))
-	stored := make([][]byte, len(created))
 	for i, c := range created {
-		changes[i] = ChangedData{DataElement: c.el, DataType: c.el.DataType, Current: c.doc}
-		stored[i] = c.doc.Bytes()
+		changes[i] = ChangedData{DataElement: c.el, DataType: c.el.DataType, Previous: c.doc.Clone(), Current: c.doc}
 	}
-	work := DataWork{Instance: in, TaskID: taskID, Language: language, Changed: changes}
+	work := DataWork{Instance: in, TaskID: taskID, Language: language}
+	// The hooks see the elements as created in this request: no previous state.
+	work.Changed = make([]ChangedData, len(created))
+	for i, c := range created {
+		work.Changed[i] = ChangedData{DataElement: c.el, DataType: c.el.DataType, Current: c.doc}
+	}
 	work.Loader = s.newLoader(m, in, &work)
-	if err := s.hooks.Instantiated(ctx, work); err != nil {
+	outcome, err := s.hooks.Instantiated(ctx, work)
+	if err != nil {
 		return nil, hookError{fmt.Errorf("instantiated hook: %w", err)}
 	}
-	// The elements exist; a hook that changed a document has its change stored with a replace.
-	for i := range work.Changed {
-		c := &work.Changed[i]
-		sc, _ := m.schema(c.DataType)
-		if err := fillNulls(c.Current, sc); err != nil {
-			return nil, hookError{err}
-		}
-		c.Current.InitializeRowIDs()
-		if i < len(stored) && !bytes.Equal(c.Current.Bytes(), stored[i]) {
-			if _, err := s.storage.ReplaceData(ctx, in.ID, c.DataElement.ID, jsonContentType, c.Current.Bytes(), storage.DataOptions{}); err != nil {
-				return nil, fmt.Errorf("storing the changes of the instantiated hooks: %w", err)
-			}
-		}
+	if _, err := s.saveWork(ctx, m, in, changes, outcome); err != nil {
+		return nil, err
 	}
 	final, err := s.storage.GetInstance(ctx, in.ID)
 	if err != nil {
@@ -248,7 +242,7 @@ type autoCreated struct {
 }
 
 // autoCreateForTask is what happens to the data when the instance enters a task: for every data type with
-// appLogic.autoCreate whose task binding includes the task (taskIds, or taskId when taskIds is absent), a form data element
+// appLogic.autoCreate whose taskIds include the task, a form data element
 // is created in Storage with the initial document (every schema property null, row ids), unless the instance
 // already has an element of that data type. It is idempotent: a second call for the same task creates nothing.
 // Instantiation calls it for the first task; process next (M3) calls it for later tasks. The elements are added to
@@ -256,9 +250,9 @@ type autoCreated struct {
 //
 // .NET: at instantiation the v9 library does this in the workflow engine's CommonTaskInitialization callback
 // (task start), so at instantiation and at every later task start alike, for data types with IsBoundToTask(taskId)
-// (taskIds only, the v8 taskId binds nothing) and AutoCreate == true, only if no element of the type exists; it then
-// prefills, runs IInstantiationProcessor.DataCreation and the calculators and saves with the service owner's token.
-// Here taskId is accepted as a fallback, nothing is prefilled or calculated, and the user's token is used.
+// (taskIds only; the v8 taskId binds nothing, here as there) and AutoCreate == true, only if no element of the type
+// exists; it then prefills, runs IInstantiationProcessor.DataCreation and the calculators and saves with the service
+// owner's token. Here nothing is prefilled or calculated, and the user's token is used.
 func (s *Server) autoCreateForTask(ctx context.Context, m *appModel, in *instance.Instance, taskID string) ([]autoCreated, error) {
 	var out []autoCreated
 	for _, dt := range m.dataTypes {

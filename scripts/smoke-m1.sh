@@ -8,6 +8,7 @@
 # field), form data from the app and directly from Storage, active instances, parties. The instance it creates is
 # deleted at the end (hard delete through Storage), so the script can be run again. Prints PASS/FAIL per check and exits
 # non-zero when any check fails. Environment: PLATFORM (default http://local.altinn.cloud:8000), USER_ID (30001), PARTY_ID (530001).
+# shellcheck disable=SC2015  # "A && pass || bad" is intended: pass never fails
 set -euo pipefail
 
 PLATFORM=${PLATFORM:-http://local.altinn.cloud:8000}
@@ -69,17 +70,22 @@ check "parties: the test user's party, SSN masked" "j[0]['partyId']==$PARTY_ID a
 req "bootstrap-form" GET "$INST/bootstrap-form/Task_1?language=nb" 200
 check "bootstrap-form: layout, schema, initial data, writable" \
   "'Side1' in j['layouts'] and j['dataModels']['skjema']['dataElementId']=='$EL' and j['dataModels']['skjema']['writable'] is True and j['dataModels']['skjema']['initialData']['navn'] is None and 'properties' in j['dataModels']['skjema']['schema']"
+check "bootstrap-form: the OnInstantiate hook of the example set eier to the owner party" \
+  "j['dataModels']['skjema']['initialData']['eier']=='$PARTY_ID' and j['dataModels']['skjema']['initialData']['antallTotalt'] is None"
 
 # 3. Patches as the frontend sends them (exchanges 10, 16, 19 of docs/m1-reference).
 IGN='"ignoredValidators":["DataAnnotations","Required","Expression"]'
 patch() { req "$1" PATCH "$INST/data?language=nb" 200 "{\"patches\":[{\"dataElementId\":\"$EL\",\"patch\":$2}],$IGN}"; }
 patch "patch 1: set navn" '[{"op":"test","path":"/navn","value":null},{"op":"replace","path":"/navn","value":"Ola"}]'
+check "patch 1: the task hook computed fulltNavn from navn" "j['newDataModels'][0]['data']['fulltNavn']=='Ola'"
 check "patch 1: new model has navn, others null; instance without owner party" \
   "j['newDataModels'][0]['data']['navn']=='Ola' and j['newDataModels'][0]['data']['varer'] is None and j['validationIssues']==[] and 'party' not in j['instance']['instanceOwner'] and j['instance']['data'][0]['size']>0"
 ROW=$(python3 -I -c 'import uuid; print(uuid.uuid4())')
 patch "patch 2: add a row" "[{\"op\":\"test\",\"path\":\"/varer\",\"value\":null},{\"op\":\"replace\",\"path\":\"/varer\",\"value\":[{\"altinnRowId\":\"$ROW\"}]}]"
-check "patch 2: the row has the other properties as null" \
-  "j['newDataModels'][0]['data']['varer']==[{'altinnRowId':'$ROW','navn':None,'antall':None}]"
+check "patch 2: the row has the other properties as null; the data type hook made the total 0" \
+  "j['newDataModels'][0]['data']['varer']==[{'altinnRowId':'$ROW','navn':None,'antall':None}] and j['newDataModels'][0]['data']['antallTotalt']==0"
+patch "patch 2a: set a row quantity" '[{"op":"test","path":"/varer/0/antall","value":null},{"op":"replace","path":"/varer/0/antall","value":3}]'
+check "patch 2a: the data type hook summed the quantities" "j['newDataModels'][0]['data']['antallTotalt']==3"
 patch "patch 2b: set a row field" '[{"op":"test","path":"/varer/0/navn","value":null},{"op":"replace","path":"/varer/0/navn","value":"Epler"}]'
 patch "patch 3: remove navn" '[{"op":"test","path":"/navn","value":"Ola"},{"op":"remove","path":"/navn"}]'
 check "patch 3: navn is null again" "j['newDataModels'][0]['data']['navn'] is None and j['newDataModels'][0]['data']['varer'][0]['navn']=='Epler'"
@@ -93,11 +99,11 @@ got=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH -H "Cookie: $COOKIES" -H '
 req "reload: bootstrap-form has the data" GET "$INST/bootstrap-form/Task_1?language=nb" 200
 check "reload: initial data" "j['dataModels']['skjema']['initialData']['navn']=='Kari' and j['dataModels']['skjema']['initialData']['varer'][0]['navn']=='Epler' and j['dataModels']['skjema']['initialData']['varer'][0]['altinnRowId']=='$ROW' and 'initialValidationIssues' not in j['dataModels']['skjema']"
 req "GET form data from the app" GET "$INST/data/$EL" 200
-check "app data: all properties, no row ids" "j['navn']=='Kari' and j['alder'] is None and j['varer']==[{'navn':'Epler','antall':None}]"
+check "app data: all properties, no row ids" "j['navn']=='Kari' and j['alder'] is None and j['varer']==[{'navn':'Epler','antall':3}] and j['antallTotalt']==3 and j['fulltNavn']=='Kari'"
 req "GET form data with includeRowId" GET "$INST/data/$EL?includeRowId=true" 200
 check "app data with row ids" "j['varer'][0]['altinnRowId']=='$ROW'"
 code=$(curl -s -m 20 -o "$tmp/storage" -D "$tmp/storage.headers" -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$PLATFORM/storage/api/v1/instances/$PARTY_ID/$GUID/data/$EL" || true)
-if [[ $code == 200 ]] && grep -qi '^content-type: application/json' "$tmp/storage.headers" && py "j['navn']=='Kari' and j['varer'][0]['altinnRowId']=='$ROW' and j['varer'][0]['navn']=='Epler' and j['varer'][0]['antall'] is None" "$tmp/storage"; then
+if [[ $code == 200 ]] && grep -qi '^content-type: application/json' "$tmp/storage.headers" && py "j['navn']=='Kari' and j['varer'][0]['altinnRowId']=='$ROW' and j['varer'][0]['navn']=='Epler' and j['varer'][0]['antall']==3" "$tmp/storage"; then
   pass "Storage holds the data as application/json with the expected content"
 else
   bad "Storage content: $code $(grep -i '^content-type' "$tmp/storage.headers" || true) $(head -c 300 "$tmp/storage")"

@@ -316,7 +316,7 @@ func TestIndexExtraAssets(t *testing.T) {
 func TestIndexStatelessAnonymous(t *testing.T) {
 	meta := func(allow string) string {
 		return `{"id":"ttd/stateless","org":"ttd","onEntry":{"show":"form"},"dataTypes":[
-			{"id":"model","taskId":"Task_1","appLogic":{"classRef":"X","allowAnonymousOnStateless":` + allow + `}}]}`
+			{"id":"model","taskIds":["Task_1"],"appLogic":{"classRef":"X","allowAnonymousOnStateless":` + allow + `}}]}`
 	}
 	tests := []struct {
 		name string

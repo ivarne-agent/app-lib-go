@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"altinn.studio/app-lib-go/formdata"
@@ -10,39 +9,16 @@ import (
 	"altinn.studio/app-lib-go/validation"
 )
 
-// ErrOutcomeNotSupported is returned by the api.DataHooks methods when hooks added, removed or loaded-and-changed
-// data that the handler cannot save yet; the handler must use RunInstantiation and RunDataWrite for that.
-var ErrOutcomeNotSupported = errors.New("hooks changed data that this handler does not save")
-
 var _ api.DataHooks = (*hooks)(nil)
-
-// Instantiated implements api.DataHooks. It fails with [ErrOutcomeNotSupported] when the hooks did more than
-// change the documents in w in place, because that part of the result is lost through this interface.
-func (h *hooks) Instantiated(ctx context.Context, w api.DataWork) error {
-	o, err := h.RunInstantiation(ctx, w, nil)
-	return noLoss(o, err)
-}
-
-// DataWritten implements api.DataHooks, with the same limit as Instantiated.
-func (h *hooks) DataWritten(ctx context.Context, w api.DataWork) error {
-	o, err := h.RunDataWrite(ctx, w)
-	return noLoss(o, err)
-}
-
-func noLoss(o DataOutcome, err error) error {
-	if err == nil && !o.Empty() {
-		return ErrOutcomeNotSupported
-	}
-	return err
-}
 
 func hookErr(kind string, s site, err error) error {
 	return &HookError{Kind: kind, Site: s.String(), Err: err}
 }
 
-// RunInstantiation runs the instantiation hooks for the documents that w.Changed lists as created (Previous is
-// nil), and returns what the hooks did besides changing those documents. prefill may be nil.
-func (h *hooks) RunInstantiation(ctx context.Context, w api.DataWork, prefill map[string]string) (DataOutcome, error) {
+// Instantiated runs the instantiation hooks for the documents that w.Changed lists as created (Previous is nil),
+// and returns what the hooks did besides changing those documents.
+func (h *hooks) Instantiated(ctx context.Context, w api.DataWork) (DataOutcome, error) {
+	h.seal()
 	if len(h.instantiate) == 0 {
 		return DataOutcome{}, ctx.Err()
 	}
@@ -51,7 +27,7 @@ func (h *hooks) RunInstantiation(ctx context.Context, w api.DataWork, prefill ma
 		if err := ctx.Err(); err != nil {
 			return DataOutcome{}, err
 		}
-		in := &Instantiation{Data: mutator{u}, Prefill: prefill}
+		in := &Instantiation{Data: mutator{u}}
 		for _, c := range w.Changed {
 			if c.Previous == nil {
 				in.Created = append(in.Created, CreatedData{c.DataElement, c.DataType, c.Current})
@@ -64,9 +40,10 @@ func (h *hooks) RunInstantiation(ctx context.Context, w api.DataWork, prefill ma
 	return u.outcome(), nil
 }
 
-// RunDataWrite runs the data type hooks for each changed data element, then the hooks of the current task. The
+// DataWritten runs the data type hooks for each changed data element, then the hooks of the current task. The
 // documents in w.Changed are changed in place; the rest of what the hooks did is returned.
-func (h *hooks) RunDataWrite(ctx context.Context, w api.DataWork) (DataOutcome, error) {
+func (h *hooks) DataWritten(ctx context.Context, w api.DataWork) (DataOutcome, error) {
+	h.seal()
 	for _, c := range w.Changed {
 		if c.Previous == nil { // like IDataProcessor in .NET, not run for created data elements
 			continue
@@ -119,6 +96,7 @@ func (u *unit) changes() Changes {
 // validators run for the changed elements, a validator that has an [OnChangeOf] option runs only when one of its
 // paths changed. Each issue gets the data element of its validator and a source naming the validator.
 func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation.Issue, error) {
+	h.seal()
 	u := newUnit(w, true)
 	incremental := len(w.Changed) > 0
 	changed := map[string]api.ChangedData{}

@@ -66,43 +66,13 @@ type DataMutator interface {
 	Remove(id DataElementID) error
 }
 
-// DataOutcome is what the hooks of a request did to the instance besides changing the documents of
-// api.DataWork.Changed in place, and what the handler must do afterwards. Order is the order of the hooks.
-type DataOutcome struct {
-	// Changed are documents of data elements outside api.DataWork.Changed that a hook loaded and changed. The
-	// handler saves them like the changed ones, from Previous to Current.
-	Changed []api.ChangedData
-	// Added are data elements to create. Document is set for form data, Content for binary data.
-	Added []AddedData
-	// Updated are new contents for existing binary data elements.
-	Updated []UpdatedBinary
-	// Removed are the ids of existing data elements to delete. The handler does not save a removed element
-	// that is in Changed or api.DataWork.Changed.
-	Removed []DataElementID
-}
-
-// Empty reports whether the hooks did nothing beyond changing documents in place.
-func (o DataOutcome) Empty() bool {
-	return len(o.Changed) == 0 && len(o.Added) == 0 && len(o.Updated) == 0 && len(o.Removed) == 0
-}
-
-// AddedData is a data element a hook asked for.
-type AddedData struct {
-	// TempID is the id the hook was given. Other pending operations and documents refer to it.
-	TempID      DataElementID
-	DataType    string
-	ContentType string
-	Filename    string
-	Document    *formdata.Document // form data, nil for binary
-	Content     []byte             // binary, nil for form data
-}
-
-// UpdatedBinary is new content for an existing data element.
-type UpdatedBinary struct {
-	ID          DataElementID
-	ContentType string
-	Content     []byte
-}
+// DataOutcome is what the hooks of a request did to the instance besides changing the documents of the request in
+// place, and what the handler carries out when it saves. It is the type of the seam, see api.DataOutcome.
+type (
+	DataOutcome   = api.DataOutcome
+	AddedData     = api.AddedData
+	UpdatedBinary = api.UpdatedBinary
+)
 
 // state is what the unit of work knows about one data element.
 type state struct {

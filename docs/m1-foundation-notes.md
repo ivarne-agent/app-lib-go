@@ -109,17 +109,8 @@ Register and Profile (`PlatformAccessToken` from the generator when there is one
 Access Management, and `api.NewCDNOrgs(files.Org(), $APP_ORG_LIST_URL)`, and puts them in `api.Deps`
 (`Storage`, `Register`, `Profile`, `Parties`, and the new field `Orgs`). `internal/authorization` is not wired.
 
-`Deps.Hooks` is filled from the unexported field `options.hooks` (type `api.DataHooks`) in the single line
-`Hooks: o.hooks`. Integration, in package `app`:
-
-```go
-// 1. an Option of the hooks files sets the field directly; app.New needs no change
-func WithX(...) Option { return func(o *options) { o.hooks = registry /* implements api.DataHooks */ } }
-// 2. or call the unexported helper: withHooks(registry)(&o), before the api.New call
-```
-
-If the registry can only be built after all options ran, build it in `app.New` just before `api.New(api.Deps{...})` and
-assign `o.hooks`.
+`Deps.Hooks` is `a.registry()`: the hook registry is a field of `App`, created in `New` before `api.New` (the former `options.hooks` and `withHooks` are gone; see
+`docs/m1-hooks-notes.md`, "Wiring into `app/app.go`").
 
 Handlers that need the user's parties can reuse `(*Server).userDetails(r, p)` (a per-request lazy
 `accessmanagement.LoadUserDetails(validateSelectedParty: true)` using the `AltinnPartyId` cookie and the app's

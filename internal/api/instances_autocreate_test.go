@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"testing"
 
@@ -18,8 +19,8 @@ func TestAutoCreateForTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	yes, no := true, false
-	form := func(id string, auto *bool, taskIDs []string, taskID string) *dataType {
-		dt := &dataType{ID: id, TaskIDs: taskIDs, TaskID: taskID}
+	form := func(id string, auto *bool, taskIDs []string) *dataType {
+		dt := &dataType{ID: id, TaskIDs: taskIDs}
 		dt.AppLogic = &struct {
 			ClassRef   string `json:"classRef"`
 			AutoCreate *bool  `json:"autoCreate"`
@@ -33,17 +34,15 @@ func TestAutoCreateForTask(t *testing.T) {
 		task     string
 		want     []string
 	}{
-		{"bound to the task and missing", []*dataType{form("a", &yes, []string{"Task_1"}, "")}, nil, "Task_1", []string{"a"}},
-		{"already present", []*dataType{form("a", &yes, []string{"Task_1"}, "")}, []string{"a"}, "Task_1", nil},
-		{"bound to another task", []*dataType{form("a", &yes, []string{"Task_2"}, "")}, nil, "Task_1", nil},
-		{"autoCreate false", []*dataType{form("a", &no, []string{"Task_1"}, "")}, nil, "Task_1", nil},
-		{"autoCreate absent", []*dataType{form("a", nil, []string{"Task_1"}, "")}, nil, "Task_1", nil},
-		{"taskIds with several tasks", []*dataType{form("a", &yes, []string{"Task_1", "Task_3"}, "")}, nil, "Task_3", []string{"a"}},
-		{"taskId is the fallback", []*dataType{form("a", &yes, nil, "Task_1")}, nil, "Task_1", []string{"a"}},
-		{"taskIds win over taskId", []*dataType{form("a", &yes, []string{"Task_2"}, "Task_1")}, nil, "Task_1", nil},
-		{"no binding at all", []*dataType{form("a", &yes, nil, "")}, nil, "Task_1", nil},
+		{"bound to the task and missing", []*dataType{form("a", &yes, []string{"Task_1"})}, nil, "Task_1", []string{"a"}},
+		{"already present", []*dataType{form("a", &yes, []string{"Task_1"})}, []string{"a"}, "Task_1", nil},
+		{"bound to another task", []*dataType{form("a", &yes, []string{"Task_2"})}, nil, "Task_1", nil},
+		{"autoCreate false", []*dataType{form("a", &no, []string{"Task_1"})}, nil, "Task_1", nil},
+		{"autoCreate absent", []*dataType{form("a", nil, []string{"Task_1"})}, nil, "Task_1", nil},
+		{"taskIds with several tasks", []*dataType{form("a", &yes, []string{"Task_1", "Task_3"})}, nil, "Task_3", []string{"a"}},
+		{"no binding at all", []*dataType{form("a", &yes, nil)}, nil, "Task_1", nil},
 		{"without app logic", []*dataType{{ID: "a", TaskIDs: []string{"Task_1"}}}, nil, "Task_1", nil},
-		{"two types, one present", []*dataType{form("a", &yes, []string{"Task_1"}, ""), form("b", &yes, []string{"Task_1"}, "")}, []string{"a"}, "Task_1", []string{"b"}},
+		{"two types, one present", []*dataType{form("a", &yes, []string{"Task_1"}), form("b", &yes, []string{"Task_1"})}, []string{"a"}, "Task_1", []string{"b"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -83,5 +82,17 @@ func TestAutoCreateForTask(t *testing.T) {
 				t.Errorf("Storage has %d elements, want %d", len(fresh.Data), len(tc.existing)+len(tc.want))
 			}
 		})
+	}
+}
+
+// The v8 single "taskId" binds nothing, neither for auto creation nor for the task binding checks (owner decision).
+func TestLegacyTaskIDIsNotRead(t *testing.T) {
+	var dt dataType
+	raw := `{"id":"a","taskId":"Task_1","appLogic":{"classRef":"C.a","autoCreate":true}}`
+	if err := json.Unmarshal([]byte(raw), &dt); err != nil {
+		t.Fatal(err)
+	}
+	if dt.autoCreatedIn("Task_1") || dt.boundTo("Task_1") || dt.taskBound() {
+		t.Errorf("taskId bound the data type: %+v", dt)
 	}
 }

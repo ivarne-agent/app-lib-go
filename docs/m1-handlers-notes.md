@@ -53,23 +53,25 @@ remove/re-add differs from .NET (appended); JSON-equal.
 3. `CreateInstance` with `process` = {`status: idle`, started, startEvent, currentTask {flow 2, elementId, name, altinnTaskType, flowType}} and
    `readStatus` Read (not for service owners).
 4. `autoCreateForTask(ctx, model, instance, firstTaskID)` (see below): creates the form data elements, initial document = every schema property null.
-5. `hooks.Instantiated(DataWork{Instance, TaskID, Language, Loader, Changed})` on the created elements (`Previous` nil, `DataElement` with its id);
-   a document a hook changed is stored with `ReplaceData`; then `GetInstance` for the response.
+5. `hooks.Instantiated(DataWork{Instance, TaskID, Language, Loader, Changed})` on the created elements (`Previous` nil, `DataElement` with its id) returns a
+   `DataOutcome`; `saveWork` stores a changed document with `ReplaceData` and carries out the outcome (added elements created, removed deleted, binaries replaced);
+   then `GetInstance` for the response.
 6. A failure after step 3 (hook, data creation) hard-deletes the instance (best effort) and answers 500 for hooks or the Storage status.
 
 ## Auto creation of form data: `autoCreateForTask` (decision of the project owner)
 
 One function, `Server.autoCreateForTask(ctx, model, inst, taskID)` (`instances.go`), called by instantiation for the first task and meant to be called by
-process next (M3) for later tasks. For every data type with `appLogic.classRef` and `appLogic.autoCreate == true` whose binding includes the task (`taskIds`; when
-`taskIds` is absent or empty, `taskId`) it creates, with `CreateData` as `application/json`, an element holding the initial document, **only if the instance has no
+process next (M3) for later tasks. For every data type with `appLogic.classRef` and `appLogic.autoCreate == true` whose `taskIds` include the task it creates, with `CreateData` as `application/json`, an element holding the initial document, **only if the instance has no
 element of that type** (checked on `inst.Data`, which the function keeps up to date, so a second call creates nothing). Tests: `instances_autocreate_test.go`
-(bound and missing, present, other task, autoCreate false/absent, several `taskIds`, `taskId` fallback, `taskIds` wins, no binding, no app logic, two types, idempotent, Storage count).
+(bound and missing, present, other task, autoCreate false/absent, several `taskIds`, no binding, no app logic, two types, idempotent, Storage count;
+`TestLegacyTaskIDIsNotRead`: a data type that only has the v8 `taskId` binds nothing).
 
 Difference from .NET (read: `CommonTaskInitialization.Execute`, `InstancesController.Post`, `DataTypeExtensions`):
 - .NET runs it **at task start inside the workflow engine's `CommonTaskInitialization` callback**, so for instantiation and every later task alike, with the service owner's
   token (the elements' `createdBy` is the org); not in `Post`. Same condition on `AutoCreate == true` and "no element of the type yet".
-- .NET binds with `IsBoundToTask`: `taskIds` only. The v8 `taskId` binds nothing in v9 (the method's comment says so). Here `taskId` is the fallback when `taskIds` is absent (owner's decision),
-  only for auto creation: the write checks (`conflictsWith`, `writable`) keep the .NET `taskIds`-only rule.
+- .NET binds with `IsBoundToTask`: `taskIds` only. The v8 `taskId` binds nothing in v9 (the method's comment says so), and so it is here (owner's decision, `design/hooks.md`):
+  the Go data type model (`dataType` in `instances_model.go`) has no `TaskID` field and nothing reads the property. The application metadata pass-through (`appfiles/metadata.go`)
+  still emits `taskId` because .NET serializes it (output parity only, see `docs/m1-result.md`).
 - .NET then prefills (`IPrefill`, `models/*.prefill.json`, `prefill` of the request), runs `IInstantiationProcessor.DataCreation`, saves, and runs the calculators over the created
   elements. Here: no prefill, no calculation; the `Instantiated` hooks run afterwards on the created elements.
 - .NET `Post` also stores multipart prefill parts (`StoreParts`) for data types in the request; not supported (501).
@@ -84,14 +86,14 @@ status not idle 409, no current task 409). Then per element: `GetData` -> parse 
 `ErrPatchTestFailed` -> **409** "Precondition in patch failed" with `previousModel`, `dataElementId`, `patchOperationIndex`;
 `ErrPatchFailed` (a test of a missing path included) -> **422** "Patch Operation Failed" (same extensions); non-fitting value/unknown
 property (`CheckShape`) -> **422** "Patch operation did not deserialize". All patches are applied before anything is written (all or none).
-Then `hooks.DataWritten`, `fillNulls` again, `saveChanges` (`PUT data` for every document whose bytes differ from its previous state), response
-`{validationIssues: [], newDataModels: [every patched element, in request order, unchanged ones too], instance}` where the instance has no owner party and no
+Then `hooks.DataWritten` (returns a `DataOutcome`), `saveWork` (`fillNulls` again, `saveChanges`: `PUT data` for every document whose bytes differ from its previous state, then
+the outcome: added elements created, binaries replaced, removed elements deleted), response
+`{validationIssues: [], newDataModels: [every patched element, in request order, unchanged ones too; then the outcome's changed documents; then the added form data with its real id; never a removed element], instance}` where the instance has no owner party and no
 enrichment, with the written elements and `lastChanged` taken from Storage's answers (no re-read, as .NET).
 
 **Save with several elements.** `ReplaceData` once per changed element, in order. If the second write fails the first stays written and the request answers the
 failure (Storage status, 502 for 5xx). The .NET library uses Storage's aggregate `mutations` endpoint (all or nothing, and one `If-Match` over the instance);
-the Go client has none: **gap**, to close when `storage.API` gets `mutations`. `saveChanges` is the single place to change; the hooks agent's proposed extensions
-(more changed documents, pending add/remove) fit in `DataWork.Changed` and that function.
+the Go client has none: **gap**, to close when `storage.API` gets `mutations`. `saveWork`/`saveChanges` (`data.go`) are the single place to change; the hooks' extra changed documents, added, updated and removed elements are carried out there, equally non-atomic.
 
 **Concurrency.** No locks. Two PATCHes of the same element rely on the `test` operations (as .NET) and on Storage. Without `If-Match` on `ReplaceData` two
 requests that touch different fields can still overwrite each other (read-modify-write); `GetData` returns the blob version and `DataOptions` should get an

@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 
 	"altinn.studio/app-lib-go/formdata"
@@ -211,6 +212,94 @@ func (s *Server) saveChanges(ctx context.Context, in *instance.Instance, changes
 		}
 	}
 	return nil
+}
+
+// saveWork is the save step after the hooks, for instantiation and PATCH alike. It saves the documents of changed and
+// of the outcome (each only when it differs from its previous state), then creates the added elements, replaces
+// updated binaries and deletes removed elements, one Storage call each. A removed element is not saved. Documents get
+// the .NET shape (fillNulls) and row ids first. It returns the form data that was created or updated, with the ids
+// Storage assigned: what the PATCH response lists as newDataModels (GetNewDataModels in .NET: every form data change
+// that is not a deletion). Nothing here is atomic; see saveChanges.
+func (s *Server) saveWork(ctx context.Context, m *appModel, in *instance.Instance, changed []ChangedData, o DataOutcome) ([]ChangedData, error) {
+	removed := map[string]bool{}
+	for _, id := range o.Removed {
+		removed[id] = true
+	}
+	var docs []ChangedData
+	for _, c := range append(slices.Clone(changed), o.Changed...) {
+		if !removed[c.DataElement.ID] {
+			docs = append(docs, c)
+		}
+	}
+	for i := range docs {
+		sc, _ := m.schema(docs[i].DataType)
+		if err := fillNulls(docs[i].Current, sc); err != nil {
+			return nil, hookError{fmt.Errorf("shaping the document of data element %s after the hooks: %w", docs[i].DataElement.ID, err)}
+		}
+	}
+	if err := s.saveChanges(ctx, in, docs); err != nil {
+		return nil, err
+	}
+
+	for _, a := range o.Added {
+		var body []byte
+		ct := a.ContentType
+		if a.Document != nil {
+			dt := m.dataType(a.DataType)
+			if dt == nil || !dt.isForm() {
+				return nil, hookError{fmt.Errorf("a hook added form data of data type %q, which is not a data type with appLogic in applicationmetadata.json", a.DataType)}
+			}
+			sc, err := m.schema(dt.ID)
+			if err != nil {
+				return nil, hookError{err}
+			}
+			if err := fillNulls(a.Document, sc); err != nil {
+				return nil, hookError{fmt.Errorf("shaping the added data element %s: %w", a.TempID, err)}
+			}
+			a.Document.InitializeRowIDs()
+			body, ct = a.Document.Bytes(), jsonContentType
+		} else {
+			body = a.Content
+		}
+		el, err := s.storage.CreateData(ctx, in.ID, a.DataType, ct, body, storage.DataOptions{Filename: a.Filename})
+		if err != nil {
+			return nil, fmt.Errorf("creating data element of type %s: %w", a.DataType, err)
+		}
+		in.Data = append(in.Data, *el)
+		noteChanged(in, el)
+		if a.Document != nil {
+			docs = append(docs, ChangedData{DataElement: *el, DataType: a.DataType, Current: a.Document})
+		}
+	}
+	for _, u := range o.Updated {
+		if removed[u.ID] {
+			continue
+		}
+		el, err := s.storage.ReplaceData(ctx, in.ID, u.ID, u.ContentType, u.Content, storage.DataOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("replacing data element %s: %w", u.ID, err)
+		}
+		for j := range in.Data {
+			if in.Data[j].ID == el.ID {
+				in.Data[j] = *el
+			}
+		}
+		noteChanged(in, el)
+	}
+	for _, id := range o.Removed {
+		if err := s.storage.DeleteData(ctx, in.ID, id, false); err != nil {
+			return nil, fmt.Errorf("deleting data element %s: %w", id, err)
+		}
+		in.Data = slices.DeleteFunc(in.Data, func(e instance.DataElement) bool { return e.ID == id })
+	}
+	return docs, nil
+}
+
+// noteChanged copies the change time of a written element to the instance, as Storage does.
+func noteChanged(in *instance.Instance, el *instance.DataElement) {
+	if el.LastChanged != nil {
+		in.LastChanged, in.LastChangedBy = el.LastChanged, el.LastChangedBy
+	}
 }
 
 // handleGetData is DataController.Get: form data as JSON (row ids only with includeRowId=true), binary data as is.
@@ -460,21 +549,14 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 
 	work := DataWork{Instance: in, TaskID: taskID, Language: r.URL.Query().Get("language"), Changed: changes}
 	work.Loader = s.newLoader(m, in, &work)
-	if err := s.hooks.DataWritten(r.Context(), work); err != nil {
+	outcome, err := s.hooks.DataWritten(r.Context(), work)
+	if err != nil {
 		s.log.ErrorContext(r.Context(), "data hook failed", "instance", in.ID, "error", err)
 		writeProblem(w, http.StatusInternalServerError, "", nil)
 		return
 	}
-	// A hook may have changed a document to something the model does not fit, or removed properties.
-	for i := range work.Changed {
-		sc, _ := m.schema(work.Changed[i].DataType)
-		if err := fillNulls(work.Changed[i].Current, sc); err != nil {
-			s.log.ErrorContext(r.Context(), "shaping the document after the hooks", "error", err)
-			writeProblem(w, http.StatusInternalServerError, "", nil)
-			return
-		}
-	}
-	if err := s.saveChanges(r.Context(), in, work.Changed); err != nil {
+	saved, err := s.saveWork(r.Context(), m, in, work.Changed, outcome)
+	if err != nil {
 		s.log.ErrorContext(r.Context(), "saving form data failed", "instance", in.ID, "error", err)
 		if httpStatus(err) != 0 {
 			s.storageError(w, r, err, "saving form data")
@@ -488,8 +570,8 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 		DataElementID string          `json:"dataElementId"`
 		Data          json.RawMessage `json:"data"`
 	}
-	models := make([]modelPair, 0, len(work.Changed))
-	for _, c := range work.Changed {
+	models := make([]modelPair, 0, len(saved))
+	for _, c := range saved {
 		models = append(models, modelPair{DataElementID: c.DataElement.ID, Data: c.Current.Bytes()})
 	}
 	// No owner party and no enrichment in this response (capture 10-20).

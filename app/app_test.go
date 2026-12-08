@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 
 	"altinn.studio/app-lib-go/app"
+	"altinn.studio/app-lib-go/validation"
 )
 
 func quiet() app.Option { return app.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))) }
@@ -128,6 +130,110 @@ func TestRunServesAndShutsDownOnCancel(t *testing.T) {
 		t.Fatal("server still accepting after shutdown")
 	}
 }
+
+func noop(context.Context, *app.DataWrite) error { return nil }
+
+func TestRunReturnsRegistrationErrors(t *testing.T) {
+	a, err := app.New(quiet(), app.WithFiles(os.DirFS("../internal/testdata"), "App"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.OnDataWrite("model", noop)      // fine
+	a.OnDataWrite("typo", noop)       // unknown data type
+	a.OnDataWrite("attachment", noop) // no appLogic
+	a.Task("Task_9").OnDataWrite(func(context.Context, app.DataMutator, app.Changes) error { return nil })
+	err = a.Run(context.Background()) // returns before it listens
+	if err == nil {
+		t.Fatal("Run returned nil with bad registrations")
+	}
+	for _, want := range []string{"hook registrations", `OnDataWrite("typo")`, `OnDataWrite("attachment")`, `Task("Task_9")`, "app_test.go:"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error lacks %q:\n%v", want, err)
+		}
+	}
+	if err := a.CheckRegistrations(); err == nil {
+		t.Error("CheckRegistrations returned nil")
+	}
+
+	ok, err := app.New(quiet(), app.WithFiles(os.DirFS("../internal/testdata"), "App"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok.OnDataWrite("model", noop)
+	ok.Task("Task_1").OnDataWrite(func(context.Context, app.DataMutator, app.Changes) error { return nil })
+	if err := ok.CheckRegistrations(); err != nil {
+		t.Errorf("CheckRegistrations = %v", err)
+	}
+}
+
+// A registration after Run started is ignored with a warning. Run with -race: registering while requests are served
+// must not race with the readers.
+func TestRegistrationAfterRunIsIgnored(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	t.Setenv("Kestrel__EndPoints__Http__Url", "http://"+addr)
+
+	var logs syncBuffer
+	a, err := app.New(app.WithLogger(slog.New(slog.NewTextHandler(&logs, nil))), app.WithFiles(os.DirFS("../internal/testdata"), "App"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- a.Run(ctx) }()
+	for range 50 {
+		if resp, err := http.Get("http://" + addr + "/health"); err == nil {
+			resp.Body.Close()
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 20 {
+				w := httptest.NewRecorder()
+				a.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/health", nil))
+			}
+		}()
+	}
+	a.OnDataWrite("model", noop)
+	a.OnInstantiate(func(context.Context, *app.Instantiation) error { return nil })
+	a.Validate("model", func(context.Context, *app.DataValidation) ([]validation.Issue, error) { return nil, nil })
+	late := a.Task("Task_1")
+	late.OnDataWrite(func(context.Context, app.DataMutator, app.Changes) error { return nil })
+	late.Validate(func(context.Context, app.DataAccessor) ([]validation.Issue, error) { return nil, nil })
+	wg.Wait()
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(logs.String(), "hook registration ignored"); n != 5 {
+		t.Errorf("%d warnings, want 5:\n%s", n, logs.String())
+	}
+	if err := a.CheckRegistrations(); err != nil {
+		t.Errorf("ignored registrations must not be checked: %v", err)
+	}
+}
+
+type syncBuffer struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
 
 func TestRunFailsWhenPortTaken(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

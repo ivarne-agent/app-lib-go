@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -107,7 +108,7 @@ func TestRunDataWriteOrderAndVisibility(t *testing.T) {
 	})
 	task.OnDataWrite(func(context.Context, DataMutator, Changes) error { log = append(log, "task2"); return nil })
 
-	o, err := a.registry().RunDataWrite(context.Background(), f.work)
+	o, err := a.registry().DataWritten(context.Background(), f.work)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +132,7 @@ func TestDataWriteSkipsCreatedElements(t *testing.T) {
 	f.work.Changed[0].Previous = nil
 	var a App
 	a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { t.Error("ran for created element"); return nil })
-	if _, err := a.registry().RunDataWrite(context.Background(), f.work); err != nil {
+	if _, err := a.registry().DataWritten(context.Background(), f.work); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -146,14 +147,14 @@ func TestHookErrorsAreWrapped(t *testing.T) {
 	}{
 		{"data type", func(a *App) {
 			a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { return boom })
-		}, func(h *hooks, w api.DataWork) error { _, err := h.RunDataWrite(context.Background(), w); return err }, `OnDataWrite("skjema")`},
+		}, func(h *hooks, w api.DataWork) error { _, err := h.DataWritten(context.Background(), w); return err }, `OnDataWrite("skjema")`},
 		{"task", func(a *App) {
 			a.Task("Task_1").OnDataWrite(func(context.Context, DataMutator, Changes) error { return boom })
-		}, func(h *hooks, w api.DataWork) error { _, err := h.RunDataWrite(context.Background(), w); return err }, `Task("Task_1").OnDataWrite`},
+		}, func(h *hooks, w api.DataWork) error { _, err := h.DataWritten(context.Background(), w); return err }, `Task("Task_1").OnDataWrite`},
 		{"instantiate", func(a *App) {
 			a.OnInstantiate(func(context.Context, *Instantiation) error { return boom })
 		}, func(h *hooks, w api.DataWork) error {
-			_, err := h.RunInstantiation(context.Background(), w, nil)
+			_, err := h.Instantiated(context.Background(), w)
 			return err
 		}, `OnInstantiate`},
 		{"data validator", func(a *App) {
@@ -187,7 +188,7 @@ func TestContextCancelled(t *testing.T) {
 	ran := 0
 	a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { ran++; cancel(); return nil })
 	a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { ran++; return nil })
-	_, err := a.registry().RunDataWrite(ctx, newFixture(t).work)
+	_, err := a.registry().DataWritten(ctx, newFixture(t).work)
 	if !errors.Is(err, context.Canceled) || ran != 1 {
 		t.Errorf("err=%v ran=%d, want canceled after 1 hook", err, ran)
 	}
@@ -199,7 +200,7 @@ func TestContextCancelled(t *testing.T) {
 	})
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	cancel2()
-	if _, err := a.registry().RunDataWrite(ctx2, f.work); !errors.Is(err, context.Canceled) {
+	if _, err := a.registry().DataWritten(ctx2, f.work); !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -222,7 +223,7 @@ func TestLazyLoadingAndChangeTracking(t *testing.T) {
 		}
 		return sum.Set("antallVedlegg", 3)
 	})
-	o, err := a.registry().RunDataWrite(context.Background(), f.work)
+	o, err := a.registry().DataWritten(context.Background(), f.work)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +247,7 @@ func TestLazyLoadingAndChangeTracking(t *testing.T) {
 		_, err := d.FormData(ctx, "e-sum")
 		return err
 	})
-	if o, err := b.registry().RunDataWrite(context.Background(), f.work); err != nil || !o.Empty() {
+	if o, err := b.registry().DataWritten(context.Background(), f.work); err != nil || !o.Empty() {
 		t.Errorf("o=%+v err=%v", o, err)
 	}
 }
@@ -285,7 +286,7 @@ func TestMutatorOperations(t *testing.T) {
 		tmp, _ := d.AddBinary("pdf", "a", "b", nil)
 		return d.Remove(tmp) // added and removed again: nothing
 	})
-	o, err := a.registry().RunDataWrite(context.Background(), f.work)
+	o, err := a.registry().DataWritten(context.Background(), f.work)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,34 +413,30 @@ func TestInstantiation(t *testing.T) {
 	a.OnInstantiate(func(ctx context.Context, in *Instantiation) error {
 		for _, c := range in.Created {
 			got = append(got, c.DataType)
-			_ = c.Data.Set("navn", in.Prefill["navn"])
+			_ = c.Data.Set("navn", "Ola")
 		}
 		_, err := in.Data.AddBinary("vedlegg", "text/plain", "a.txt", []byte("hi"))
 		return err
 	})
 	a.OnInstantiate(func(ctx context.Context, in *Instantiation) error { got = append(got, "second"); return nil })
-	o, err := a.registry().RunInstantiation(context.Background(), f.work, map[string]string{"navn": "Ola"})
+	o, err := a.registry().Instantiated(context.Background(), f.work)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(got, ",") != "skjema,ny,second" || str(t, f.skjema, "navn") != "Ola" || len(o.Added) != 1 {
 		t.Errorf("got=%v doc=%s outcome=%+v", got, f.skjema, o)
 	}
-	// the created element without id is known to the accessor under a temporary id
-	if err := a.registry().Instantiated(context.Background(), f.work); !errors.Is(err, ErrOutcomeNotSupported) {
-		t.Errorf("Instantiated = %v, want ErrOutcomeNotSupported", err)
-	}
 	var none App
-	if err := none.registry().Instantiated(context.Background(), f.work); err != nil {
-		t.Error(err)
+	if o, err := none.registry().Instantiated(context.Background(), f.work); err != nil || !o.Empty() {
+		t.Error(o, err)
 	}
-	if err := none.registry().DataWritten(context.Background(), f.work); err != nil {
-		t.Error(err)
+	if o, err := none.registry().DataWritten(context.Background(), f.work); err != nil || !o.Empty() {
+		t.Error(o, err)
 	}
 	var c App
 	c.Task("Task_1").OnDataWrite(func(ctx context.Context, d DataMutator, _ Changes) error { return d.Remove("e-sum") })
-	if err := c.registry().DataWritten(context.Background(), newFixture(t).work); !errors.Is(err, ErrOutcomeNotSupported) {
-		t.Errorf("DataWritten = %v", err)
+	if o, err := c.registry().DataWritten(context.Background(), newFixture(t).work); err != nil || len(o.Removed) != 1 || o.Removed[0] != "e-sum" {
+		t.Errorf("DataWritten = %+v, %v", o, err)
 	}
 }
 
@@ -539,5 +536,33 @@ func TestCheckHooksFromFiles(t *testing.T) {
 	}
 	if a.checkHooksFromFiles([]byte(`{`), []byte(bpmn)) == nil || a.checkHooksFromFiles([]byte(types), []byte(`<a>`)) == nil {
 		t.Error("want parse errors")
+	}
+}
+
+// The first request that runs a hook seals the registry, so a handler used without Run is safe as well: a later
+// registration is dropped (with a warning), also when it comes from another goroutine while hooks run.
+func TestFirstRunSealsRegistry(t *testing.T) {
+	var logs strings.Builder
+	var a App
+	a.hooks.log = slog.New(slog.NewTextHandler(&logs, nil))
+	ran := 0
+	a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { ran++; return nil })
+	if _, err := a.registry().DataWritten(context.Background(), newFixture(t).work); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 50 {
+			if _, err := a.registry().DataWritten(context.Background(), newFixture(t).work); err != nil {
+				t.Error(err)
+			}
+		}
+	}()
+	a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { t.Error("late hook ran"); return nil })
+	a.Task("Task_1").OnDataWrite(func(context.Context, DataMutator, Changes) error { t.Error("late task hook ran"); return nil })
+	<-done
+	if ran != 51 || strings.Count(logs.String(), "hook registration ignored") != 2 {
+		t.Errorf("ran %d, log:\n%s", ran, logs.String())
 	}
 }

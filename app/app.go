@@ -52,10 +52,17 @@ const orgListEnv = "APP_ORG_LIST_URL"
 const shutdownTimeout = 20 * time.Second
 
 // App is a configured app runtime.
+//
+// Register hooks ([App.OnDataWrite], [App.Validate], [App.OnInstantiate], [App.Task]) between New and Run. Run checks
+// the registrations against the app files and fails with every mistake listed. The registry is sealed when Run
+// starts (or, for a handler used without Run, at the first request that runs a hook); a hook registered after that is
+// ignored and a warning is logged.
 type App struct {
 	handler http.Handler
 	addr    string
 	log     *slog.Logger
+	files   *appfiles.Files
+	hooks   hooks
 }
 
 type options struct {
@@ -64,15 +71,7 @@ type options struct {
 	frontend     fs.FS
 	frontendRoot string
 	log          *slog.Logger
-
-	// hooks is the registry the handlers run data hooks through (api.Deps.Hooks). The hook registry sets it from
-	// an Option it defines; nil means the app registered no hooks.
-	hooks api.DataHooks
 }
-
-// withHooks passes a hook registry to the handlers. It is not exported: the options that register hooks build the
-// registry and call it (see docs/m1-foundation-notes.md).
-func withHooks(h api.DataHooks) Option { return func(o *options) { o.hooks = h } }
 
 // Option configures New.
 type Option func(*options)
@@ -132,6 +131,10 @@ func New(opts ...Option) (*App, error) {
 		return nil, err
 	}
 
+	// The registry exists before the handlers so they can hold it; the app registers hooks into it after New returns.
+	a := &App{addr: cfg.ListenAddr, log: log, files: files}
+	a.hooks.log = log
+
 	h, err := api.New(api.Deps{
 		Config:    cfg,
 		Files:     files,
@@ -143,20 +146,39 @@ func New(opts ...Option) (*App, error) {
 		Profile:   pc.profile,
 		Parties:   pc.parties,
 		Orgs:      api.NewCDNOrgs(files.Org(), os.Getenv(orgListEnv)),
-		Hooks:     o.hooks,
+		Hooks:     a.registry(),
 	})
 	if err != nil {
 		return nil, err
 	}
 	log.Info("app loaded", "app", files.Org()+"/"+files.App(), "environment", cfg.Environment)
-	return &App{handler: h, addr: cfg.ListenAddr, log: log}, nil
+	a.handler = h
+	return a, nil
+}
+
+// CheckRegistrations verifies the hook registrations against the app files: every data type has to exist and have
+// appLogic, every task id has to be in process.bpmn, and no registration may have a nil function. It returns every
+// mistake at once, each with the file and line of the registration. [App.Run] calls it first; a test that uses
+// [App.Handler] without Run calls it itself after registering.
+func (a *App) CheckRegistrations() error {
+	dataTypes, _ := a.files.ApplicationMetadata(nil, false).Get("dataTypes")
+	if len(dataTypes) == 0 {
+		dataTypes = []byte("[]")
+	}
+	return a.checkHooksFromFiles(dataTypes, a.files.Process())
 }
 
 // Handler returns the HTTP handler for the whole app, for tests and for embedding in another server.
 func (a *App) Handler() http.Handler { return a.handler }
 
-// Run serves HTTP until ctx is cancelled or the process gets SIGTERM or SIGINT, then drains in-flight requests.
+// Run checks the hook registrations ([App.CheckRegistrations]) and returns their error before it listens, so a bad
+// registration stops the deploy. It then seals the registry and serves HTTP until ctx is cancelled or the process gets
+// SIGTERM or SIGINT, then drains in-flight requests.
 func (a *App) Run(ctx context.Context) error {
+	if err := a.CheckRegistrations(); err != nil {
+		return fmt.Errorf("hook registrations: %w", err)
+	}
+	a.hooks.seal()
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM, os.Interrupt)
 	defer stop()
 

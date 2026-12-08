@@ -40,11 +40,13 @@ func (t *Task) ID() string { return t.id }
 // Hooks of a task run in registration order. A returned error aborts the request.
 func (t *Task) OnDataWrite(fn TaskDataWriteFunc) {
 	s := callerSite(1)
-	if fn == nil {
-		t.h.fail(s, "Task(%q).OnDataWrite: fn is nil", t.id)
-		return
-	}
-	t.write = append(t.write, taskWriteReg{fn, s})
+	t.h.register(s, "Task("+t.id+").OnDataWrite", func() {
+		if fn == nil {
+			t.h.fail(s, "Task(%q).OnDataWrite: fn is nil", t.id)
+			return
+		}
+		t.write = append(t.write, taskWriteReg{fn, s})
+	})
 }
 
 // Validate registers a task validator: fn runs when the data of the task is validated and gets a read-only accessor
@@ -53,11 +55,13 @@ func (t *Task) OnDataWrite(fn TaskDataWriteFunc) {
 // in incremental validation when the data it reads did not change.
 func (t *Task) Validate(fn TaskValidateFunc, opts ...ValidateOption) {
 	s := callerSite(1)
-	if fn == nil {
-		t.h.fail(s, "Task(%q).Validate: fn is nil", t.id)
-		return
-	}
-	t.validate = append(t.validate, taskValidateReg{fn, buildOpts(opts), s})
+	t.h.register(s, "Task("+t.id+").Validate", func() {
+		if fn == nil {
+			t.h.fail(s, "Task(%q).Validate: fn is nil", t.id)
+			return
+		}
+		t.validate = append(t.validate, taskValidateReg{fn, buildOpts(opts), s})
+	})
 }
 
 // Changes describes what the request changed, for a task hook.

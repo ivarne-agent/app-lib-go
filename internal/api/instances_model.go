@@ -26,22 +26,15 @@ type dataType struct {
 		ClassRef   string `json:"classRef"`
 		AutoCreate *bool  `json:"autoCreate"`
 	} `json:"appLogic"`
+	// TaskIDs is the only task binding (project owner decision, as in .NET v9). The older single "taskId" of the
+	// application metadata is not read here; the metadata pass-through in appfiles only echoes it.
 	TaskIDs []string `json:"taskIds"`
-	// TaskID is the v8 spelling of the task binding. .NET v9 ignores it (DataTypeExtensions.IsBoundToTask); only
-	// auto creation falls back to it, by decision of the project owner.
-	TaskID string `json:"taskId"`
 }
 
 // autoCreatedIn is whether entering the task creates a data element of this type: appLogic.autoCreate, and the task is
-// in taskIds, or equals taskId when taskIds is absent.
+// in taskIds.
 func (d *dataType) autoCreatedIn(taskID string) bool {
-	if !d.isForm() || !d.autoCreate() || taskID == "" {
-		return false
-	}
-	if len(d.TaskIDs) > 0 {
-		return slices.Contains(d.TaskIDs, taskID)
-	}
-	return d.TaskID == taskID
+	return d.isForm() && d.autoCreate() && d.boundTo(taskID)
 }
 
 // isForm is a data type with app logic: its data elements are form data the app reads and patches.

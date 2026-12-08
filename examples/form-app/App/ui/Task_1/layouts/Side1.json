@@ -69,6 +69,28 @@
         "formatting": { "number": { "thousandSeparator": "" } }
       },
       {
+        "id": "antallTotalt",
+        "type": "Input",
+        "readOnly": true,
+        "dataModelBindings": { "simpleBinding": "antallTotalt" },
+        "textResourceBindings": { "title": "antallTotalt.title" },
+        "formatting": { "number": { "thousandSeparator": "" } }
+      },
+      {
+        "id": "fulltNavn",
+        "type": "Input",
+        "readOnly": true,
+        "dataModelBindings": { "simpleBinding": "fulltNavn" },
+        "textResourceBindings": { "title": "fulltNavn.title" }
+      },
+      {
+        "id": "eier",
+        "type": "Input",
+        "readOnly": true,
+        "dataModelBindings": { "simpleBinding": "eier" },
+        "textResourceBindings": { "title": "eier.title" }
+      },
+      {
         "id": "submit",
         "type": "Button",
         "textResourceBindings": { "title": "submit" }

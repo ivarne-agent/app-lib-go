@@ -13,6 +13,9 @@
     "alder": { "type": "integer", "minimum": 0, "maximum": 150 },
     "harKommentar": { "type": "string", "enum": ["ja", "nei"] },
     "kommentar": { "type": "string", "maxLength": 500 },
+    "fulltNavn": { "type": "string" },
+    "eier": { "type": "string" },
+    "antallTotalt": { "type": "integer" },
     "varer": {
       "type": "array",
       "maxItems": 5,
