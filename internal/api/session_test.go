@@ -57,6 +57,18 @@ func TestStubsAnswer501Problem(t *testing.T) {
 	}
 }
 
+func TestStubsRequireAuthentication(t *testing.T) {
+	e := newEnv(t, envOpts{})
+	w := e.do(request{method: "GET", path: "/ttd/testapp/api/v1/parties"})
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous: status = %d, want 401", w.Code)
+	}
+	w = e.do(request{method: "GET", path: "/ttd/testapp/api/v1/parties", headers: map[string]string{"Authorization": "Bearer abc.def.ghi"}})
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("garbage token: status = %d, want 401", w.Code)
+	}
+}
+
 func TestKeepAlive(t *testing.T) {
 	tests := []struct {
 		name       string

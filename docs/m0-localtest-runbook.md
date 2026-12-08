@@ -121,7 +121,7 @@ Platform access token: Storage's app endpoints require the header `PlatformAcces
 carrying a JWT signed with the test certificate (RS256, header `kid`/`x5t` = base64url SHA-1 of the DER certificate, claims `iss` = org, `urn:altinn:app` = app name).
 `$LT/certs/mint-platform-access-token.sh ttd go-form-app` mints one with openssl (so the Go app can do the same with the PEM key). **[unverified]** against Storage: I did not call a Storage app endpoint with it.
 
-Convenience variables of this repository's scripts (not from the stack; rename to what `main.go` reads): `APP_DIR` (`examples/form-app/App`), `APP_ORG=ttd`, `APP_NAME=go-form-app`, `APP_FRONTEND_DIST` (directory with the bundle).
+The one variable that is not from the stack is `APP_FRONTEND_DIST`, the directory with the frontend bundle. The runtime takes org and app from the `id` in the application metadata, and `main.go` picks the app files (the process starts in `examples/form-app/App`).
 The working directory of the process is the `App/` folder, like a .NET app. Also `PORT` (default 5005) and `PLATFORM` select the listen port and the front door origin for the scripts only.
 
 ## 4. Login and token validation
@@ -173,7 +173,7 @@ v9 format, taken from `src/App/template/v9/src/App` **[code]**, which differs fr
 - `policy.xml` is the v9 template's (role `priv`/`DAGL`, resource `app_[ORG]_[APP]`), the placeholders `[ORG]`/`[APP]` are replaced by the front door.
 
 Files: `config/applicationmetadata.json` (data type `skjema`, `application/json`, `classRef` `Altinn.App.Models.skjema.skjema`, `autoCreate`, `maxCount`/`minCount` 1),
-`config/process/process.bpmn`, `config/authorization/policy.xml`, `config/texts/resource.{nb,en}.json`, `ui/Task_1/Settings.json`, `ui/Task_1/layouts/Side1.json`, `ui/footer.json`, `models/model.schema.json`, `wwwroot/testData.json`.
+`config/process/process.bpmn`, `config/authorization/policy.xml`, `config/texts/resource.{nb,en}.json`, `ui/Task_1/Settings.json`, `ui/Task_1/layouts/Side1.json`, `ui/footer.json`, `models/skjema.schema.json`, `wwwroot/testData.json`.
 Form: `navn` (required), `etternavn`, `alder` (integer), `harKommentar` (radio `ja`/`nei`), `kommentar` (TextArea, `hidden: ["notEquals", ["dataModel","harKommentar"], "ja"]`), repeating group `varer` (max 5; `navn` required, `antall` integer), a submit `Button`.
 Model schema is JSON Schema with `info.rootNode: ""` (properties at the top level, like the repo's `multiple-datamodels-test` app); the frontend uses `rootNode` first and only otherwise `classRef` minus `Altinn.App.Models.` as a `$defs` key
 (`src/App/frontend/src/utils/schemaUtils.ts:7-26`), so with `rootNode: ""` the `classRef` string is not used for lookup but is kept in the metadata as asked.

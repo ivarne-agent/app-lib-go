@@ -291,10 +291,9 @@ my-app/
 │   │   ├── process/process.bpmn
 │   │   └── texts/resource.nb.json
 │   ├── ui/
-│   │   ├── layout-sets.json
 │   │   └── Task_1/layouts/*.json, Settings.json
 │   ├── models/
-│   │   ├── model.schema.json             the source of truth; model.xsd and model.cs are gone
+│   │   ├── <dataType>.schema.json            the source of truth; model.xsd and model.cs are gone
 │   │   └── model.go                      optional, generated
 │   └── appsettings.json                  optional overrides
 ├── deployment/                  unchanged

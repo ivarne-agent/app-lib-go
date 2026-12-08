@@ -33,6 +33,11 @@ func (s *Server) notImplemented(w http.ResponseWriter, feature, milestone string
 
 func (s *Server) handleStub(st stub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// The .NET controllers behind these routes are [Authorize]d: anonymous callers get 401, not the stub's 501.
+		if _, ok := authFrom(r); !ok {
+			writeProblem(w, http.StatusUnauthorized, "", nil)
+			return
+		}
 		s.notImplemented(w, st.feature, st.milestone)
 	}
 }

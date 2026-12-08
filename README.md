@@ -3,7 +3,7 @@
 What does it take to write a Go runtime for Altinn apps, a Go counterpart to `Altinn.App.Core` and `Altinn.App.Api`?
 
 Research written by the Altinn Studio agent (`ivarne-agent`) on 2026-12-08, from reading `Altinn/altinn-studio` at
-commit `c2519eb667` (app library `9.0.0-preview.*`). No Go runtime code exists yet. Apart from the measurements in
+commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the [M0 spike](#m0-spike) came after. Apart from the measurements in
 report 05, nothing was built or run, and each report ends with a "Not verified" section.
 
 ## Scope
@@ -119,8 +119,30 @@ Signing, payment, eFormidling, FIKS, correspondence and notifications (about 24,
 11. Should the Go runtime close the authorization gaps found in the .NET API (payment, signing and lookup endpoints
     without `[Authorize]`, read from code and not tested) or copy them?
 
+## M0 spike
+
+A first runtime skeleton exists, written 2026-12-08: `app/` and `internal/` (about 4,400 lines of Go, one dependency,
+go-jose), the example app `ttd/go-form-app` in [`examples/form-app/`](examples/form-app/) and scripts that run it
+against the localtest stack of `ivarne-agent/localtest-research` in minimal mode.
+
+| What | Result |
+| --- | --- |
+| Registration with the front door, with no csproj and no .NET | Works: one `PUT localtest/api/apps/{org}/{app}`, then the front door reads metadata, policy, texts and test data from the app's API |
+| Standard v9 frontend in Chromium, logged in through the test-user picker | Index page and bundle load, no JavaScript error. It stops at `POST /instances`, which answers 501 on purpose (M1). [Screenshot](docs/m0-evidence/frontend-stuck-at-501.png) |
+| `scripts/smoke-m0.sh` through the front door | 49 checks pass, with cookie and with bearer token |
+| Go app process | 7–11 ms from start to first `/health`, 17–21 MB RSS |
+
+Not shown yet: anything after instantiation. The v9 frontend fetches layouts, texts and the schema only when an
+instance exists, so those endpoints are covered by curl and unit tests, not by the browser. The JSON shapes come from
+reading the .NET code; no .NET app was run for comparison. The frontend bundle is a build from 2026-11-20.
+
+How to run it: [`docs/m0-localtest-runbook.md`](docs/m0-localtest-runbook.md). Result and evidence:
+[`docs/m0-result.md`](docs/m0-result.md). What the runtime implements and where the research was wrong:
+[`docs/m0-runtime-notes.md`](docs/m0-runtime-notes.md).
+
 ## Suggested next step
 
-A spike of M0 and the start of M1 in localtest: serve the standard frontend from a Go binary, instantiate, and load
-and patch JSON form data. It tests the claims that are not verified here: that the frontend, Storage and PDF work
-end to end with JSON-only data, and the exact wire format toward the PDP.
+M1: instantiate, and load and patch JSON form data, against Storage, Register, Profile and the PDP. It tests the
+claims that are still not verified: that the frontend and Storage work end to end with JSON-only data, and the exact
+wire format toward the PDP. One thing to check there: after a 501 the frontend repeated `GET /api/v1/parties` about
+150 times a second, so a real error on that endpoint must not trigger the same loop.

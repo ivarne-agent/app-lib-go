@@ -104,10 +104,7 @@ export PlatformSettings__ApiPdf2Endpoint="${PLATFORM%%://*}://pdf.${PLATFORM#*:/
 export PlatformSettings__ApiWorkflowEngineEndpoint="${PLATFORM%%://*}://workflow-engine.${PLATFORM#*://}/api/v1/"
 export PlatformFrontendSettings__ArbeidsflateInboxUrl="$PLATFORM/"
 export PlatformFrontendSettings__LogoutUrl="$PLATFORM/authentication/api/v1/logout"
-# Not part of studioctl's environment: this repo's own convenience variables for the Go app (adapt to main.go).
-export APP_DIR
-export APP_ORG=$ORG
-export APP_NAME=$APP
+# Not part of studioctl: the Go runtime reads the frontend bundle directory from APP_FRONTEND_DIST (org and app come from the metadata).
 export APP_FRONTEND_DIST=$FRONTEND_DIST
 
 # The app runs in the background with its working directory in App/, as a .NET app does (the config/ and ui/ folders are relative to it).

@@ -3,8 +3,9 @@
 Milestone M0 of the Go app runtime: a binary that serves the app frontend and every endpoint that can be answered from
 the app files, and answers `501` (RFC 7807, `milestone: "M1"`) for the routes that need instances. Verified against
 `Altinn/altinn-studio` at `c2519eb667`. Paths below are relative to `src/App/backend/src/` unless they start with `FE/`
-(`src/App/frontend/src/`). Everything here was checked with `httptest` unit tests only; nothing was run against the
-localtest stack and no .NET app was run, so the "shape" claims come from reading the code.
+(`src/App/frontend/src/`). This file was written from `httptest` unit tests only. The run against the localtest stack came afterwards and is in
+[`m0-result.md`](m0-result.md), which also records that the `501` routes now answer `401` without a valid token.
+No .NET app was run, so the "shape" claims come from reading the code.
 
 ## Implemented
 
