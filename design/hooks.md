@@ -71,6 +71,17 @@ task, in registration order. A task hook therefore sees what the data type hooks
 Startup checks (returned from `a.Run`): the data type exists and has `appLogic`; the task id exists in
 `process.bpmn`.
 
+## Auto-created data
+
+Decided 2026-12-08: auto create runs when the instance enters a task. For every data type with `appLogic.autoCreate`
+whose `taskIds` in the application metadata include the task being entered, a data element is created if the
+instance has no data element of that data type yet.
+
+- Instantiation is entering the first task, so it uses the same rule, and `OnInstantiate` hooks run after it.
+- The rule is idempotent: entering a task again, for example after a return from a later task, creates nothing and
+  keeps the data that is there.
+- A data type bound to several tasks is created at the first of them the instance enters.
+
 ## Accessor and mutator
 
 ```go
