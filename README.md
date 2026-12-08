@@ -21,6 +21,7 @@ Set by the decision maker during the research:
 | --- | --- | --- |
 | 2026-12-08 | Form data is a dynamic document addressed by path strings, as `IFormDataWrapper` in .NET. Both the dotted path and JSON Pointer are accepted | [`design/form-data-document.md`](design/form-data-document.md) |
 | 2026-12-08 | Two shapes of hook: per data type for simple work on one document, and per task with an accessor or mutator for all data of the instance. Processors are registered per task | [`design/hooks.md`](design/hooks.md) |
+| 2026-12-08 | The runtime does not call the PDP directly. Storage authorizes when the app fetches or changes an instance with the user's token. A deliberate change from .NET | [`design/authorization.md`](design/authorization.md) |
 
 ## Reports
 
