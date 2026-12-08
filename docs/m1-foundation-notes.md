@@ -91,6 +91,7 @@ Deliberately different (not fixed):
 | `CacheSettings__ProfileCacheLifetimeSeconds` | `Cache.ProfileCacheLifetime` | 540 s | `profile.NewCached` (**new**) |
 | `APP_ORG_LIST_URL` (runtime specific) | `OrgListURL` | `https://altinncdn.no/orgs/altinn-orgs.json` | org name and logo; for networks without access to the CDN |
 | `APP_FRONTEND_DIST` (runtime specific) | `FrontendDist` | | frontend bundle directory |
+| `APP_STRICT_FORMDATA` (runtime specific) | `StrictFormData` | `false` | `true` makes every form data document handed to hooks strict (`formdata.WithStrict`): a path the data model does not have fails, and a typed read that does not fit the schema type is reported. `false`: such a path reads as missing and is logged once per path at warn level. `scripts/run-example.sh` and the test harnesses in `app` set it; an invalid value fails `config.FromEnv` |
 
 The M0 variables (`AppSettings__*`, `GeneralSettings__*`, `FrontEndSettings__*`, `FeatureManagement__*`,
 `PlatformFrontendSettings__*`, `Kestrel__EndPoints__Http__Url`, `ASPNETCORE_*`) are unchanged. Non-integer seconds fail

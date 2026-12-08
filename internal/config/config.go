@@ -38,6 +38,10 @@ type Config struct {
 	// OrgListURL is APP_ORG_LIST_URL (Go runtime specific): where the Altinn CDN's org list is read from, for networks
 	// that cannot reach the CDN. Empty means the CDN.
 	OrgListURL string
+	// StrictFormData is APP_STRICT_FORMDATA (Go runtime specific, default false): the documents handed to hooks are
+	// strict, so a path the data model does not have, or a typed read that does not fit the schema type, is an
+	// error. Off, such a path reads as missing and is logged once per path at warn level.
+	StrictFormData bool
 
 	// AppFrontendAssetBaseURL, when set, replaces /{org}/{app}/altinn-app-frontend as the base of the bundle URLs.
 	AppFrontendAssetBaseURL string
@@ -143,6 +147,9 @@ func FromEnv(environ []string) (Config, error) {
 	}
 
 	var err error
+	if cfg.StrictFormData, err = boolValue(get("APP_STRICT_FORMDATA", "false")); err != nil {
+		return Config{}, fmt.Errorf("APP_STRICT_FORMDATA: %w", err)
+	}
 	if cfg.DisableCSRFCheck, err = boolValue(get("AppSettings__DisableCsrfCheck", "false")); err != nil {
 		return Config{}, fmt.Errorf("AppSettings__DisableCsrfCheck: %w", err)
 	}

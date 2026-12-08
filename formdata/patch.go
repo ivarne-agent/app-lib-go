@@ -131,7 +131,9 @@ func (o *PatchOperation) Validate() error {
 //
 // Pointer tokens are resolved against the data: a token addresses a row when the parent is a list and a property
 // when it is an object. The patch is not checked against the schema; run CheckShape on the result, and roll back
-// (by working on a Clone) when it reports errors.
+// (by working on a Clone) when it reports errors. The operations work on the plain JSON, so a remove deletes the
+// property; when the document has a schema the result is completed afterwards (see complete.go), and a
+// property that was removed is null again.
 func (d *Document) ApplyPatch(ops []PatchOperation) error {
 	if len(ops) == 0 {
 		return nil
@@ -188,6 +190,9 @@ func (d *Document) ApplyPatch(ops []PatchOperation) error {
 			}
 			return fail(ErrPatchFailed, "%v", opErr)
 		}
+	}
+	if d.schema != nil {
+		complete(work, d.schema.root) // a property the patch removed is null again, as in the .NET model
 	}
 	d.root = work
 	return nil

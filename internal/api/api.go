@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"altinn.studio/app-lib-go/internal/appfiles"
@@ -61,6 +62,8 @@ type Server struct {
 	hooks    DataHooks
 	orgs     OrgDirectory
 	mux      *http.ServeMux
+
+	reported sync.Map // form data reports already logged, by data type and message
 }
 
 // New returns the handler for the whole app, including /health.

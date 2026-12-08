@@ -27,26 +27,28 @@ func (e ShapeError) Error() string { return fmt.Sprintf("%s: %s", e.Path.String(
 // deserialization that gives .NET a 422: it is about whether the data can be stored in the model at all, not
 // about validation rules such as length, pattern or required.
 //
-// Null is accepted for every property except an integer, number or boolean that is not nullable. Required
-// properties and values outside the range of an enum are not checked here.
+// Null is accepted for every property, whatever its type, because the stored shape has null for every property
+// that is not set (see complete.go) and the properties of the .NET model are nullable. It is not accepted for an
+// item of a list of integers, numbers or booleans that cannot be null. Required properties and values outside
+// the range of an enum are not checked here.
 func (d *Document) CheckShape() []ShapeError {
 	if d.schema == nil {
 		return nil
 	}
 	var errs []ShapeError
-	d.shape(d.root, d.schema.root, make([]segment, 0, 16), false, &errs)
+	d.shape(d.root, d.schema.root, make([]segment, 0, 16), placeProp, &errs)
 	return errs
 }
 
 // shape walks the tree; at is the stack of segments down to n, copied only when an error is reported.
-func (d *Document) shape(n *node, t *Type, at []segment, isRow bool, errs *[]ShapeError) {
+func (d *Document) shape(n *node, t *Type, at []segment, pl place, errs *[]ShapeError) {
 	if !t.known() {
 		return
 	}
 	bad := func(format string, args ...any) { addShapeError(errs, at, false, "", format, args...) }
 	if n.kind == kNull {
-		if t.nonNullableScalar() {
-			bad("null is not allowed for a %s", t.kind)
+		if pl == placeItem && t.nonNullableScalar() {
+			bad("null is not allowed for an item of a list of %s", t.kind)
 		}
 		return
 	}
@@ -83,7 +85,7 @@ func (d *Document) shape(n *node, t *Type, at []segment, isRow bool, errs *[]Sha
 		for _, m := range n.obj {
 			c, ok := t.props[m.key]
 			if !ok {
-				if isRow && m.key == rowIDKey {
+				if pl == placeRow && m.key == rowIDKey {
 					if m.val.kind != kString {
 						addShapeError(errs, at, false, m.key, "expected string, found %s", m.val.kind)
 					}
@@ -98,16 +100,16 @@ func (d *Document) shape(n *node, t *Type, at []segment, isRow bool, errs *[]Sha
 				}
 				continue
 			}
-			d.shape(m.val, c, append(at, segment{kind: segKey, key: m.key}), false, errs)
+			d.shape(m.val, c, append(at, segment{kind: segKey, key: m.key}), placeProp, errs)
 		}
 	case KindArray:
 		if n.kind != kArray {
 			bad("expected list, found %s", n.kind)
 			return
 		}
-		row := t.elem.known() && t.elem.kind == KindObject
+		item := placeOfItem(t.elem)
 		for i, e := range n.arr {
-			d.shape(e, t.elem, append(at, segment{kind: segIdx, index: i}), row, errs)
+			d.shape(e, t.elem, append(at, segment{kind: segIdx, index: i}), item, errs)
 		}
 	}
 }

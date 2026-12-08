@@ -52,8 +52,16 @@ type DataAccessor interface {
 // to be handed back. Adding, replacing and removing data elements is recorded and executed after the hooks.
 type DataMutator interface {
 	DataAccessor
-	// AddFormData adds a form data element of the data type. The document is saved as it is after the last
-	// hook, so it can be changed after adding.
+	// NewFormData returns a new empty document of the form data type, with the schema of the data type attached
+	// and every property null, so that coercion, completion, CheckShape and path checking apply to it from the
+	// start. Fill it with Set and AddRow and give it to AddFormData. It fails for a data type that is not in
+	// applicationmetadata.json or has no appLogic.
+	NewFormData(dataType string) (*formdata.Document, error)
+	// AddFormData adds a form data element of the data type. The runtime attaches the schema of the data type to the
+	// document here, so it is checked, coerced and completed like a loaded one; it fails with an error naming the
+	// data type and the first problem when the document already has another schema or its content does not fit.
+	// Use NewFormData to avoid a document without a schema. The document is saved as it is after the last hook, so
+	// it can be changed after adding.
 	AddFormData(dataType string, doc *formdata.Document) (string, error)
 	// AddBinary adds a data element with binary content, such as an attachment or a generated file.
 	AddBinary(dataType, contentType, filename string, content []byte) (string, error)
@@ -298,9 +306,28 @@ func (p previous) Binary(ctx context.Context, id string) ([]byte, error) {
 // mutator adds the write side to a unit.
 type mutator struct{ *unit }
 
+func (m mutator) NewFormData(dataType string) (*formdata.Document, error) {
+	if dataType == "" {
+		return nil, errors.New("NewFormData: data type is required")
+	}
+	if m.w.Docs == nil {
+		return formdata.New(), nil
+	}
+	doc, err := m.w.Docs.New(dataType)
+	if err != nil {
+		return nil, fmt.Errorf("NewFormData(%q): %w", dataType, err)
+	}
+	return doc, nil
+}
+
 func (m mutator) AddFormData(dataType string, doc *formdata.Document) (string, error) {
 	if dataType == "" || doc == nil {
 		return "", errors.New("AddFormData: data type and document are required")
+	}
+	if m.w.Docs != nil {
+		if err := m.w.Docs.Adopt(dataType, doc); err != nil {
+			return "", fmt.Errorf("AddFormData(%q): %w", dataType, err)
+		}
 	}
 	st := &state{el: instance.DataElement{ID: m.tempID(), DataType: dataType, ContentType: "application/json"},
 		doc: doc, loaded: true, added: true}

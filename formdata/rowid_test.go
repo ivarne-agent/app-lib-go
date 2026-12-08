@@ -29,7 +29,7 @@ func TestInitializeRowIDs(t *testing.T) {
 			}
 			continue
 		}
-		s, ok := v.String()
+		s, ok := v.AsString()
 		if !ok {
 			t.Fatalf("row %d has no id: %s", i, d)
 		}

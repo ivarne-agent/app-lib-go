@@ -36,14 +36,17 @@ Errors use problem JSON with the .NET titles (`writeTitled`): "Instance Not Foun
 ## The shape of the stored model (important)
 
 .NET serializes its model with every property, `null` where unset, and the frontend's patches start with
-`{"op":"test","path":"/navn","value":null}`. The Go document is a JSON tree: a test of a missing path fails with 422
-(`formdata` follows .NET here). So the handlers keep the .NET shape: `Server.shape` adds a `null` for every schema property
-of every object and row (via `add` operations, because `Document.Set` removes a non-nullable number instead of storing
-null). Done at creation (`{}` becomes the 93 byte document of the capture), on every read, and after every patch/hook
-(a removed property is null again, ex. 19). `CheckShape` errors on a value that is `null` are ignored: .NET's models of
-optional scalars are nullable although the schema says `integer`. Row objects get `altinnRowId` first (`InitializeRowIDs`)
-before the save and in `bootstrap-form`; `GET data` without `includeRowId` strips them. A property order after a
-remove/re-add differs from .NET (appended); JSON-equal.
+`{"op":"test","path":"/navn","value":null}`. A test of a missing path fails with 422. Since 2026-12-08 the rule lives in
+`formdata`, not in the handlers (`formdata/complete.go`): a document with a schema always has every schema property, `null`
+when unset, in every object and row, and the package keeps it so at parse, `New`, `AttachSchema`, `Set`, `AddRow`,
+`Remove` and `ApplyPatch`. `Server.shape` and the `CheckShape` error filter are gone: `docOptions` gives every document the
+schema and strict mode, `CheckShape` accepts null for any property, and a patched document is checked with `CheckShape` as is.
+Matches the capture: `{}` becomes the 93 byte document of the capture, a removed property is null again (ex. 19), a new row is
+`{altinnRowId, navn: null, antall: null}` (ex. 16), an unset list is `null` (`"varer":null`), an unset object is `null` and
+becomes an object of nulls when something is written below it (the capture's model has no nested object; .NET writes null for
+an unset reference property). Row objects get `altinnRowId` first (`InitializeRowIDs`) before the save and in `bootstrap-form`;
+`GET data` without `includeRowId` strips them. A property order after a remove through a patch differs from .NET (appended);
+JSON-equal. `Document.Remove` nulls in place.
 
 ## Instantiate sequence (as implemented)
 
@@ -83,11 +86,11 @@ Difference from .NET (read: `CommonTaskInitialization.Execute`, `InstancesContro
 Body `{patches:[{dataElementId,patch}], ignoredValidators, expectedProcessStateVersion}`: bad JSON/missing `patches`/non-GUID id/same
 element twice/`move`/`copy`/malformed op -> 400 (ValidationProblemDetails-like). Then: instance read; element and data type exist
 (404, 500 for a type missing in the metadata), element is form data (400); mutation checks (task binding 409, archived/deleted 409, process
-status not idle 409, no current task 409). Then per element: `GetData` -> parse with schema -> `shape` -> clone -> `ApplyPatch`:
+status not idle 409, no current task 409). Then per element: `GetData` -> parse with schema (complete) -> clone -> `ApplyPatch`:
 `ErrPatchTestFailed` -> **409** "Precondition in patch failed" with `previousModel`, `dataElementId`, `patchOperationIndex`;
 `ErrPatchFailed` (a test of a missing path included) -> **422** "Patch Operation Failed" (same extensions); non-fitting value/unknown
 property (`CheckShape`) -> **422** "Patch operation did not deserialize". All patches are applied before anything is written (all or none).
-Then `hooks.DataWritten` (returns a `DataOutcome`), `saveWork` (`shape` again for the changed and the added documents, `saveChanges`: `PUT data` for every document whose bytes differ from its previous state, then
+Then `hooks.DataWritten` (returns a `DataOutcome`), `saveWork` (`Adopt` of the added documents, `saveChanges`: `PUT data` for every document whose bytes differ from its previous state, then
 the outcome: added elements created, binaries replaced, removed elements deleted), response
 `{validationIssues: [], newDataModels: [every patched element, in request order, unchanged ones too; then the outcome's changed documents; then the added form data with its real id; never a removed element], instance}` where the instance has no owner party and no
 enrichment, with the written elements and `lastChanged` taken from Storage's answers (no re-read, as .NET).

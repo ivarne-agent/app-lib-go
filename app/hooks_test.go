@@ -79,7 +79,7 @@ func newFixture(t testing.TB) *fixture {
 
 func str(t testing.TB, d *formdata.Document, path string) string {
 	t.Helper()
-	s, _ := d.Get(path).String()
+	s, _ := d.Get(path).AsString()
 	return s
 }
 
@@ -235,10 +235,10 @@ func TestLazyLoadingAndChangeTracking(t *testing.T) {
 		t.Fatalf("outcome.Changed = %+v", o.Changed)
 	}
 	c := o.Changed[0]
-	if n, _ := c.Previous.Get("antallVedlegg").Int(); n != 0 {
+	if n, _ := c.Previous.Get("antallVedlegg").AsInt(); n != 0 {
 		t.Errorf("previous = %s", c.Previous)
 	}
-	if n, _ := c.Current.Get("antallVedlegg").Int(); n != 3 {
+	if n, _ := c.Current.Get("antallVedlegg").AsInt(); n != 3 {
 		t.Errorf("current = %s", c.Current)
 	}
 
@@ -295,7 +295,7 @@ func TestMutatorOperations(t *testing.T) {
 		string(o.Added[1].Content) != "x" || o.Added[1].Filename != "k.pdf" {
 		t.Errorf("Added = %+v", o.Added)
 	}
-	if n, _ := o.Added[0].Document.Get("a").Int(); n != 2 {
+	if n, _ := o.Added[0].Document.Get("a").AsInt(); n != 2 {
 		t.Errorf("added document = %s", o.Added[0].Document)
 	}
 	if len(o.Updated) != 1 || o.Updated[0].ID != "e-vedlegg" || string(o.Updated[0].Content) != "new" || o.Updated[0].ContentType != "text/plain" {
@@ -371,7 +371,7 @@ func TestPrevious(t *testing.T) {
 	sum, _ := m.FormData(ctx, "e-sum")
 	_ = sum.Set("antallVedlegg", 9)
 	ps, err := prev.FormDataOfType(ctx, "oppsummering")
-	if n, _ := ps.Get("antallVedlegg").Int(); err != nil || n != 0 {
+	if n, _ := ps.Get("antallVedlegg").AsInt(); err != nil || n != 0 {
 		t.Errorf("previous summary %s %v", ps, err)
 	}
 	// added elements did not exist before

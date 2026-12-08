@@ -22,79 +22,72 @@ import (
 
 const jsonContentType = "application/json"
 
-func schemaOpts(sc *formdata.Schema) []formdata.Option {
-	if sc == nil {
-		return nil
+// docOptions are the options of every form data document of a data type that the runtime creates: its schema,
+// which makes the document complete (formdata owns the stored shape, see formdata/complete.go), and strict mode
+// as APP_STRICT_FORMDATA says, with a report function that logs.
+func (s *Server) docOptions(dataType string) []formdata.Option {
+	opts := s.strictOptions(dataType)
+	if sc := s.files.Schema(dataType); sc != nil {
+		opts = append(opts, formdata.WithSchema(sc))
 	}
-	return []formdata.Option{formdata.WithSchema(sc)}
+	return opts
 }
 
-// shape gives a document of the data type the shape the .NET model has when it is serialized: every property of the
-// schema is there, null where it has no value, in every object and every row. It is the only place that does it, and
-// it is called where a document enters or changes: when it is created (autoCreateForTask), read (readFormData),
-// patched (handlePatch, so the hooks see the shape) and before it is saved (saveWork, after the hooks may have
-// changed it).
-//
-// The frontend depends on the shape: its JSON patches start with a `test` of the old value, and
-// `{"op":"test","path":"/navn","value":null}` fails on a missing property (docs/m1-reference/README.md, PATCH
-// details). A property that is removed by a patch is null again afterwards, as in the capture (exchange 19).
-//
-// The nulls are added with `add` operations, because Document.Set removes a property instead of storing null when
-// the schema type is a non-nullable number.
-func (s *Server) shape(doc *formdata.Document, dataTypeID string) error {
-	sc := s.files.Schema(dataTypeID)
-	if sc == nil {
-		return nil
-	}
-	var ops []formdata.PatchOperation
-	collectNulls(doc, formdata.Path{}, sc.Root(), &ops)
-	if len(ops) == 0 {
-		return nil
-	}
-	return doc.ApplyPatch(ops)
+// strictOptions are the options for strict mode and its report, for documents that get their schema separately.
+func (s *Server) strictOptions(dataType string) []formdata.Option {
+	return []formdata.Option{formdata.WithStrict(s.cfg.StrictFormData), formdata.WithReport(s.reportFormData(dataType))}
 }
 
-func collectNulls(doc *formdata.Document, at formdata.Path, t *formdata.Type, ops *[]formdata.PatchOperation) {
-	if t == nil {
-		return
-	}
-	switch t.Kind() {
-	case formdata.KindObject:
-		v := doc.GetPath(at)
-		if !v.IsObject() {
+// reportFormData logs what a document reports: in strict mode a typed read that does not fit the schema type
+// (an error in the app's hook), otherwise a path the schema does not have (a warning). Each message is logged once
+// while the process runs, so a hook that runs for every request does not fill the log.
+func (s *Server) reportFormData(dataType string) func(error) {
+	return func(err error) {
+		if _, seen := s.reported.LoadOrStore(dataType+"|"+err.Error(), struct{}{}); seen {
 			return
 		}
-		for _, name := range t.Properties() {
-			child := at.Child(name)
-			pt, _ := t.Property(name)
-			if !doc.GetPath(child).Exists() {
-				*ops = append(*ops, formdata.PatchOperation{Op: formdata.OpAdd, Path: child.Pointer(), Value: json.RawMessage("null")})
-				continue
-			}
-			collectNulls(doc, child, pt, ops)
-		}
-	case formdata.KindArray:
-		v := doc.GetPath(at)
-		if !v.IsArray() || t.Elem() == nil {
+		if s.cfg.StrictFormData {
+			s.log.Error("form data access that does not match the data model", "dataType", dataType, "error", err)
 			return
 		}
-		for i := range v.Len() {
-			collectNulls(doc, at.Row(i), t.Elem(), ops)
-		}
+		s.log.Warn("form data path that is not in the data model reads as missing", "dataType", dataType, "error", err)
 	}
 }
 
-// shapeProblems are the CheckShape errors that .NET's deserialization would report: a null is never one of them,
-// because the model properties of optional fields are nullable even when the schema says "integer".
-func shapeProblems(doc *formdata.Document) []string {
-	var out []string
-	for _, e := range doc.CheckShape() {
-		if doc.GetPath(e.Path).IsNull() {
-			continue
-		}
-		out = append(out, e.Path.Pointer()+": "+e.Message)
+// docSource gives hooks documents of a data type with the schema attached: DataWork.Docs.
+type docSource struct{ s *Server }
+
+func (d docSource) formDataType(dataType string) error {
+	dt := d.s.files.DataType(dataType)
+	if dt == nil {
+		return fmt.Errorf("data type %q is not in applicationmetadata.json", dataType)
 	}
-	return out
+	if !dt.IsFormData() {
+		return fmt.Errorf("data type %q has no appLogic, so it holds no form data", dataType)
+	}
+	return nil
+}
+
+// New returns an empty, complete document of the data type.
+func (d docSource) New(dataType string) (*formdata.Document, error) {
+	if err := d.formDataType(dataType); err != nil {
+		return nil, err
+	}
+	return formdata.New(d.s.docOptions(dataType)...), nil
+}
+
+// Adopt attaches the schema of the data type to a document an app built, and makes it strict as the runtime's own are.
+func (d docSource) Adopt(dataType string, doc *formdata.Document) error {
+	if err := d.formDataType(dataType); err != nil {
+		return err
+	}
+	if sc := d.s.files.Schema(dataType); sc != nil {
+		if err := doc.AttachSchema(sc); err != nil {
+			return fmt.Errorf("the document does not fit the schema of data type %q: %w", dataType, err)
+		}
+	}
+	doc.Configure(d.s.strictOptions(dataType)...)
+	return nil
 }
 
 // dataLoader is the DataLoader of the hooks, over the Storage client and the token of the request.
@@ -158,7 +151,7 @@ func (s *Server) findElement(in *instance.Instance, id string) (instance.DataEle
 }
 
 // readFormData reads a form data element from Storage and parses it with the schema of its data type. The document
-// has the .NET shape (shape) but no row ids are added.
+// is complete (every schema property, null when unset) but no row ids are added.
 func (s *Server) readFormData(ctx context.Context, in *instance.Instance, el instance.DataElement, dt *appfiles.DataType) (*formdata.Document, error) {
 	c, err := s.storage.GetData(ctx, in.ID, el.ID)
 	if err != nil {
@@ -168,12 +161,9 @@ func (s *Server) readFormData(ctx context.Context, in *instance.Instance, el ins
 	if len(bytes.TrimSpace(body)) == 0 {
 		body = []byte("{}")
 	}
-	doc, err := formdata.ParseDocument(body, schemaOpts(s.files.Schema(dt.ID))...)
+	doc, err := formdata.ParseDocument(body, s.docOptions(dt.ID)...)
 	if err != nil {
 		return nil, fmt.Errorf("data element %s is not valid JSON form data: %w", el.ID, err)
-	}
-	if err := s.shape(doc, dt.ID); err != nil {
-		return nil, fmt.Errorf("shaping data element %s: %w", el.ID, err)
 	}
 	return doc, nil
 }
@@ -219,8 +209,8 @@ func (s *Server) saveChanges(ctx context.Context, in *instance.Instance, changes
 
 // saveWork is the save step after the hooks, for instantiation and PATCH alike. It saves the documents of changed and
 // of the outcome (each only when it differs from its previous state), then creates the added elements, replaces
-// updated binaries and deletes removed elements, one Storage call each. A removed element is not saved. Documents get
-// the .NET shape and row ids first. It returns the form data that was created or updated, with the ids
+// updated binaries and deletes removed elements, one Storage call each. A removed element is not saved. Documents are
+// complete already (formdata keeps them so); row ids are added first. It returns the form data that was created or updated, with the ids
 // Storage assigned: what the PATCH response lists as newDataModels (GetNewDataModels in .NET: every form data change
 // that is not a deletion). Nothing here is atomic; see saveChanges.
 func (s *Server) saveWork(ctx context.Context, in *instance.Instance, changed []ChangedData, o DataOutcome) ([]ChangedData, error) {
@@ -234,17 +224,6 @@ func (s *Server) saveWork(ctx context.Context, in *instance.Instance, changed []
 			docs = append(docs, c)
 		}
 	}
-	// Every document that is saved leaves here with the .NET shape: the changed ones, which a hook may have changed
-	// after the patch was shaped, and the form data the hooks add.
-	type shaped struct {
-		doc      *formdata.Document
-		dataType string
-		what     string
-	}
-	var toShape []shaped
-	for _, c := range docs {
-		toShape = append(toShape, shaped{c.Current, c.DataType, "the document of data element " + c.DataElement.ID})
-	}
 	for _, a := range o.Added {
 		if a.Document == nil {
 			continue
@@ -252,11 +231,10 @@ func (s *Server) saveWork(ctx context.Context, in *instance.Instance, changed []
 		if dt := s.files.DataType(a.DataType); dt == nil || !dt.IsFormData() {
 			return nil, internalError{fmt.Errorf("a hook added form data of data type %q, which is not a data type with appLogic in applicationmetadata.json", a.DataType)}
 		}
-		toShape = append(toShape, shaped{a.Document, a.DataType, "the added data element " + a.TempID})
-	}
-	for _, x := range toShape {
-		if err := s.shape(x.doc, x.dataType); err != nil {
-			return nil, internalError{fmt.Errorf("shaping %s after the hooks: %w", x.what, err)}
+		// DataMutator.AddFormData did this already; it is idempotent, and keeps a document that reaches here by
+		// another route from being saved without its schema.
+		if err := (docSource{s}).Adopt(a.DataType, a.Document); err != nil {
+			return nil, internalError{fmt.Errorf("the added data element %s: %w", a.TempID, err)}
 		}
 	}
 	if err := s.saveChanges(ctx, in, docs); err != nil {
@@ -528,20 +506,19 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 			s.patchFailed(w, r, err, prev, t.el.ID)
 			return
 		}
-		if probs := shapeProblems(cur); len(probs) > 0 {
+		if errs := cur.CheckShape(); len(errs) > 0 {
+			probs := make([]string, len(errs))
+			for i, e := range errs {
+				probs[i] = e.Path.Pointer() + ": " + e.Message
+			}
 			writeTitled(w, http.StatusUnprocessableEntity, "https://datatracker.ietf.org/doc/html/rfc6902/", "Patch operation did not deserialize",
 				strings.Join(probs, "; "), nil)
-			return
-		}
-		if err := s.shape(cur, t.dt.ID); err != nil {
-			s.log.ErrorContext(r.Context(), "shaping the patched document", "element", t.el.ID, "error", err)
-			writeProblem(w, http.StatusInternalServerError, "", nil)
 			return
 		}
 		changes = append(changes, ChangedData{DataElement: t.el, DataType: t.dt.ID, Previous: prev, Current: cur})
 	}
 
-	work := DataWork{Instance: in, TaskID: taskID, Language: r.URL.Query().Get("language"), Changed: changes}
+	work := DataWork{Instance: in, TaskID: taskID, Language: r.URL.Query().Get("language"), Changed: changes, Docs: docSource{s}}
 	work.Loader = s.newLoader(in, &work)
 	outcome, err := s.hooks.DataWritten(r.Context(), work)
 	if err != nil {

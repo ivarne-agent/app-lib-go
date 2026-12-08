@@ -82,7 +82,7 @@ func BenchmarkGetDotted(b *testing.B) {
 	d := benchDoc(b)
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, ok := d.Get("applicant.address.city").String(); !ok {
+		if _, ok := d.Get("applicant.address.city").AsString(); !ok {
 			b.Fatal("missing")
 		}
 	}
@@ -92,7 +92,7 @@ func BenchmarkGetDottedWithRows(b *testing.B) {
 	d := benchDoc(b)
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, ok := d.Get("expenses.notes.n", 39, 1).String(); !ok {
+		if _, ok := d.Get("expenses.notes.n", 39, 1).AsString(); !ok {
 			b.Fatal("missing")
 		}
 	}
@@ -102,7 +102,7 @@ func BenchmarkGetPointer(b *testing.B) {
 	d := benchDoc(b)
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, ok := d.Get("/expenses/39/amount").Decimal(); !ok {
+		if _, ok := d.Get("/expenses/39/amount").AsDecimal(); !ok {
 			b.Fatal("missing")
 		}
 	}
@@ -113,7 +113,7 @@ func BenchmarkGetPath(b *testing.B) {
 	p, _ := d.Resolve("expenses.amount", 39)
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, ok := d.GetPath(p).Decimal(); !ok {
+		if _, ok := d.GetPath(p).AsDecimal(); !ok {
 			b.Fatal("missing")
 		}
 	}
@@ -162,7 +162,7 @@ func BenchmarkRowsLoop(b *testing.B) {
 		total := Zero
 		rows, _ := d.Rows("expenses")
 		for _, r := range rows {
-			if a, ok := r.Get("amount").Decimal(); ok {
+			if a, ok := r.Get("amount").AsDecimal(); ok {
 				total = total.Add(a)
 			}
 		}

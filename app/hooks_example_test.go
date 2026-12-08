@@ -21,11 +21,11 @@ func Example() {
 		if !w.Changed("soker.postnummer") {
 			return nil
 		}
-		code, _ := w.Data.Get("soker.postnummer").String()
+		code, _ := w.Data.Get("soker.postnummer").AsString()
 		return w.Data.Set("soker.poststed", lookupCity(ctx, code))
 	})
 	a.Validate("skjema", func(ctx context.Context, v *app.DataValidation) ([]validation.Issue, error) {
-		if age, ok := v.Data.Get("soker.alder").Int(); ok && age < 18 && v.Data.Get("verge.fnr").IsEmpty() {
+		if age, ok := v.Data.Get("soker.alder").AsInt(); ok && age < 18 && v.Data.Get("verge.fnr").IsEmpty() {
 			return []validation.Issue{validation.Error("verge.fnr", "verge.mangler")}, nil
 		}
 		return nil, nil

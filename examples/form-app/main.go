@@ -28,7 +28,7 @@ func main() {
 		var total int64
 		n, _ := w.Data.RowCount("varer")
 		for i := range n {
-			q, _ := w.Data.Get("varer.antall", i).Int()
+			q, _ := w.Data.Get("varer.antall", i).AsInt()
 			total += q
 		}
 		return w.Data.Set("antallTotalt", total)
@@ -59,7 +59,7 @@ func main() {
 
 	// Validator: the runtime does not run validators yet, but this shows the registration.
 	a.Validate("skjema", func(ctx context.Context, v *app.DataValidation) ([]validation.Issue, error) {
-		if n, ok := v.Data.Get("alder").Int(); ok && n < 18 && v.Data.Get("kommentar").IsEmpty() {
+		if n, ok := v.Data.Get("alder").AsInt(); ok && n < 18 && v.Data.Get("kommentar").IsEmpty() {
 			return []validation.Issue{validation.Error("kommentar", "kommentar.mangler")}, nil
 		}
 		return nil, nil

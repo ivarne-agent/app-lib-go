@@ -237,7 +237,7 @@ func (s *Server) createInitialData(r *http.Request, in *instance.Instance, taskI
 	for i, c := range created {
 		changes[i] = ChangedData{DataElement: c.el, DataType: c.el.DataType, Previous: c.doc.Clone(), Current: c.doc}
 	}
-	work := DataWork{Instance: in, TaskID: taskID, Language: language}
+	work := DataWork{Instance: in, TaskID: taskID, Language: language, Docs: docSource{s}}
 	// The hooks see the elements as created in this request: no previous state.
 	work.Changed = make([]ChangedData, len(created))
 	for i, c := range created {
@@ -281,10 +281,7 @@ func (s *Server) autoCreateForTask(ctx context.Context, in *instance.Instance, t
 		if !autoCreatedIn(dt, taskID) || len(in.DataElementsOfType(dt.ID)) > 0 {
 			continue
 		}
-		doc := formdata.New(schemaOpts(s.files.Schema(dt.ID))...)
-		if err := s.shape(doc, dt.ID); err != nil {
-			return nil, internalError{err}
-		}
+		doc := formdata.New(s.docOptions(dt.ID)...)
 		el, err := s.storage.CreateData(ctx, in.ID, dt.ID, jsonContentType, doc.Bytes(), storage.DataOptions{})
 		if err != nil {
 			return nil, fmt.Errorf("creating data element of type %s: %w", dt.ID, err)

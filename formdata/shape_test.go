@@ -30,8 +30,10 @@ func TestCheckShape(t *testing.T) {
 		{"unknown property", `{"skjemanumer":"1"}`, []string{`/skjemanumer: unknown property "skjemanumer", did you mean "skjemanummer"?`}},
 		{"unknown property in a row", `{"skjemainnhold":[{"navn":"x","foo":1}]}`, []string{`/skjemainnhold/0/foo: unknown property "foo"`}},
 		{"null where null is fine", `{"skjemanummer":null,"eierAdresse":null,"skjemainnhold":[null,{"belop":null,"adresse":{"poststed":null}}]}`, nil},
-		{"null integer", `{"skjemainnhold":[{"alder":null}]}`, []string{"/skjemainnhold/0/alder: null is not allowed for a integer"}},
-		{"null boolean", `{"skjemainnhold":[{"deltar":null}]}`, []string{"/skjemainnhold/0/deltar: null is not allowed"}},
+		{"null integer property", `{"skjemainnhold":[{"alder":null}]}`, nil},
+		{"null boolean property", `{"skjemainnhold":[{"deltar":null}]}`, nil},
+		{"null in a list of integers", `{"skjemainnhold":[{"withListOfInt":[1,null]}]}`, []string{"/skjemainnhold/0/withListOfInt/1: null is not allowed for an item of a list of integer"}},
+		{"null in a list of strings", `{"skjemainnhold":[{"adresse":{"tags":["a",null]}}]}`, nil},
 		{"row id on a row", `{"skjemainnhold":[{"altinnRowId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","navn":"x"}]}`, nil},
 		{"row id that is not a string", `{"skjemainnhold":[{"altinnRowId":5}]}`, []string{"/skjemainnhold/0/altinnRowId: expected string, found number"}},
 		{"row id on the root", `{"altinnRowId":"x"}`, []string{"unknown property"}},
@@ -102,7 +104,7 @@ func TestPatchThenShapeCheck(t *testing.T) {
 		t.Fatalf("errs = %v", errs)
 	}
 	// the caller keeps the original
-	if n, _ := d.Get("skjemainnhold[0].alder").Int(); n != 42 {
+	if n, _ := d.Get("skjemainnhold[0].alder").AsInt(); n != 42 {
 		t.Error("the original changed")
 	}
 }

@@ -181,7 +181,17 @@ func TestRuntimeSpecificSettingsAndCamelCasedFrontEndSettings(t *testing.T) {
 	if c.FrontEndSettings["PascalKey"] != "v" {
 		t.Error("the global data keeps the keys as written")
 	}
-	if d, _ := FromEnv(nil); d.FrontendDist != "" || d.OrgListURL != "" {
-		t.Errorf("defaults: %q, %q", d.FrontendDist, d.OrgListURL)
+	if d, _ := FromEnv(nil); d.FrontendDist != "" || d.OrgListURL != "" || d.StrictFormData {
+		t.Errorf("defaults: %q, %q, strict %v", d.FrontendDist, d.OrgListURL, d.StrictFormData)
+	}
+}
+
+func TestStrictFormData(t *testing.T) {
+	c, err := FromEnv([]string{"APP_STRICT_FORMDATA=true"})
+	if err != nil || !c.StrictFormData {
+		t.Errorf("true: %v %v", c.StrictFormData, err)
+	}
+	if _, err := FromEnv([]string{"APP_STRICT_FORMDATA=maybe"}); err == nil {
+		t.Error("invalid value accepted")
 	}
 }

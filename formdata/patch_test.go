@@ -63,7 +63,7 @@ func TestPatchRFC6902Examples(t *testing.T) {
 // The patch the frontend sends (createPatch.ts): a test of the old value before every change, row additions with
 // "-" or an index, removals from the end, and a whole-array test and replace for lists of strings.
 func TestPatchFrontendShapes(t *testing.T) {
-	d := skjema(t, false)
+	d := mustDoc(t, skjemaData) // plain JSON: without a schema nothing is completed
 	patch := `[
 	  {"op":"test","path":"/skjemainnhold/0/navn","value":"navn"},
 	  {"op":"replace","path":"/skjemainnhold/0/navn","value":"Ola"},
@@ -85,6 +85,41 @@ func TestPatchFrontendShapes(t *testing.T) {
 	}
 	if errs := d.CheckShape(); len(errs) != 0 {
 		t.Errorf("shape: %v", errs)
+	}
+}
+
+// TestPatchOnACompleteDocument is the patch of the frontend on a document with a schema: every unset property is
+// null, so a test of null passes, and a property that a patch removes is null again.
+func TestPatchOnACompleteDocument(t *testing.T) {
+	d := mustDoc(t, `{"skjemanummer":"1"}`, WithSchema(mustSchema(t, skjemaSchema)))
+	if got, want := d.String(), `{"skjemanummer":"1","skjemaversjon":null,"skjemainnhold":null,"eierAdresse":null}`; got != want {
+		t.Fatalf("parsed: got %s, want %s", got, want)
+	}
+	patch := `[
+	  {"op":"test","path":"/skjemaversjon","value":null},
+	  {"op":"replace","path":"/skjemaversjon","value":"v1"},
+	  {"op":"test","path":"/skjemainnhold","value":null},
+	  {"op":"replace","path":"/skjemainnhold","value":[{"altinnRowId":"r1"}]},
+	  {"op":"test","path":"/skjemanummer","value":"1"},
+	  {"op":"remove","path":"/skjemanummer"}
+	]`
+	if err := d.ApplyPatch(parseOps(t, patch)); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"skjemaversjon":"v1","skjemainnhold":[{"altinnRowId":"r1","navn":null,"alder":null,"deltar":null,"belop":null,"adresse":null,"tidligere-adresse":null,"withListOfInt":null}],"eierAdresse":null,"skjemanummer":null}`
+	if got := d.String(); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if errs := d.CheckShape(); len(errs) != 0 {
+		t.Errorf("shape: %v", errs)
+	}
+	// a failed patch leaves the document as it was, completed
+	before := d.String()
+	if err := d.ApplyPatch(parseOps(t, `[{"op":"add","path":"/eierAdresse","value":{"gate":"g"}},{"op":"test","path":"/nope","value":null}]`)); err == nil {
+		t.Fatal("no error")
+	}
+	if d.String() != before {
+		t.Errorf("changed: %s", d)
 	}
 }
 

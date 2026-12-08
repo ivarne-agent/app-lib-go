@@ -106,6 +106,8 @@ export PlatformFrontendSettings__ArbeidsflateInboxUrl="$PLATFORM/"
 export PlatformFrontendSettings__LogoutUrl="$PLATFORM/authentication/api/v1/logout"
 # Not part of studioctl: the Go runtime reads the frontend bundle directory from APP_FRONTEND_DIST (org and app come from the metadata).
 export APP_FRONTEND_DIST=$FRONTEND_DIST
+# Local runs are strict: a form data path the data model does not have, or a typed read that does not fit the schema type, is an error.
+export APP_STRICT_FORMDATA=true
 
 # The app runs in the background with its working directory in App/, as a .NET app does (the config/ and ui/ folders are relative to it).
 # shellcheck disable=SC2086

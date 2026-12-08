@@ -45,7 +45,7 @@ func TestSetPathAndGetPath(t *testing.T) {
 	if err := d.SetPath(p, "51"); err != nil {
 		t.Fatal(err)
 	}
-	if n, ok := d.GetPath(p).Int(); !ok || n != 51 {
+	if n, ok := d.GetPath(p).AsInt(); !ok || n != 51 {
 		t.Errorf("GetPath = %d %v", n, ok)
 	}
 	// a path built with Child does not complete rows: it is final

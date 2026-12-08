@@ -13,7 +13,7 @@ decision**, **not done** (with the reason). A finding with two parts has two sta
 |---|---|---|
 | A1 | already fixed | hooks are wired into `api.Deps`; `Run` calls `CheckRegistrations` |
 | A2 | fixed in wave 1 | two option types, `OnChangeOf` for data type validators, `OnChangeOfData` for task validators |
-| A3 | layer 2 fixed in wave 1; layer 1 waiting for owner decision | declared paths are checked against the schema at `CheckRegistrations`; how the runtime learns that it runs locally (strict mode) is open |
+| A3 | layer 2 fixed in wave 1; layer 1 fixed (owner decision 2026-12-08) | declared paths are checked against the schema at `CheckRegistrations`; strict mode is `APP_STRICT_FORMDATA` (default off), applied to every document handed to hooks; not strict: an unknown path is logged once per path at warn level |
 | A4 | fixed in wave 1 | validators get a copy of `Previous` |
 | A5 | fixed in wave 1 | `previous.Binary` works for removed elements; created elements get their assigned id |
 | A6 | fixed in wave 1 | `ApplyPatch` parses the current `Value` |
@@ -21,12 +21,12 @@ decision**, **not done** (with the reason). A finding with two parts has two sta
 | A8 | rule fixed in wave 1; reader fixed in wave 2 | one rule, non-empty `classRef`, now `appfiles.DataType.IsFormData`; tasks come from the one BPMN reader |
 | A9 | fixed in wave 1 | nil documents in `ChangedPaths`, `Equal` and `DataWrite.Changed` |
 | A10 | fixed in wave 1 | `strconv.ErrRange` is the overflow test in `Set` and `CheckShape` |
-| A11 | waiting for owner decision | `Set(nil)` and where null filling lives (it stays in `internal/api`, `Server.shape`) |
+| A11 | fixed (owner decision 2026-12-08) | `formdata` owns the stored shape (`formdata/complete.go`); `Set(nil)` stores null; `Remove` of a property nulls it; `CheckShape` accepts null; `Server.shape` and the `CheckShape` filter are deleted |
 | A12 | fixed in wave 1 | aliases of the seam types, the exported `DataTypeInfo` and `DataElementID` are gone; wave 2 also removed `dataTypeInfo` |
 | A13 | already fixed; residual fixed in wave 1 | `Run` on a zero `App` returns an error |
-| A14 | waiting for owner decision | names of the typed readers of `Value` |
+| A14 | fixed (owner decision 2026-12-08) | readers are `AsString`, `AsBool`, `AsInt`, `AsFloat`, `AsNumber`, `AsDecimal`; `Value.String() string` prints the JSON |
 | A15 | fixed in wave 1 | `Path.Overlaps`; `app/task.go` no longer has its own index rule |
-| A16 | waiting for owner decision | schema on documents a hook creates, and the strict switch |
+| A16 | fixed (owner decision 2026-12-08) | `AddFormData` attaches the data type's schema (`Document.AttachSchema`), `DataMutator.NewFormData` makes a document with it; no `Model` type; strict switch as A3 |
 | A17 | not done | optional and low value: merging `fit` and `shape` risks the byte-exact behaviour the fuzz targets guard |
 | A18 | rule fixed in wave 1; resolve split not done | one `isPointerIndex`; splitting `resolve` was optional |
 | A19 | fixed in wave 1 | `callerSite` has no `skip`; `DataWrite` and `DataValidation` share `changed`; the embedding of a context was left out on purpose (it breaks composite literals) |

@@ -15,7 +15,7 @@ func TestRunValidators(t *testing.T) {
 		calls = append(calls, "age")
 		// validators get a copy: this Set does not reach the stored data
 		_ = v.Data.Set("soker.alder", 99)
-		if age, ok := v.Data.Get("soker.postnummer").String(); ok && age == "5003" {
+		if age, ok := v.Data.Get("soker.postnummer").AsString(); ok && age == "5003" {
 			return []validation.Issue{validation.Error("/soker/postnummer", "postnummer.ugyldig")}, nil
 		}
 		return nil, nil
@@ -72,7 +72,7 @@ func TestRunValidators(t *testing.T) {
 		if second.DataElementID != "e-sum" || second.Source != "task-Task_1-1" || second.Field != "" {
 			t.Errorf("second = %+v", second)
 		}
-		if n, _ := f.skjema.Get("soker.alder").Int(); n != 17 {
+		if n, _ := f.skjema.Get("soker.alder").AsInt(); n != 17 {
 			t.Error("validator changed stored data")
 		}
 	})

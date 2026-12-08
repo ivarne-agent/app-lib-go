@@ -40,12 +40,12 @@ func newDocument() *formdata.Document {
 func Example() {
 	doc := newDocument()
 
-	age, _ := doc.Get("applicant.age").Int()
-	same, _ := doc.Get("/applicant/age").Int()
+	age, _ := doc.Get("applicant.age").AsInt()
+	same, _ := doc.Get("/applicant/age").AsInt()
 	fmt.Println(age, same)
 
 	// A path with a list and no index is completed with the row of the context.
-	text, _ := doc.Get("expenses.text", 1).String()
+	text, _ := doc.Get("expenses.text", 1).AsString()
 	fmt.Println(text)
 
 	// Missing, null and present are different.
@@ -70,7 +70,7 @@ func ExampleDocument_Rows() {
 	total := formdata.Zero
 	rows, _ := doc.Rows("expenses")
 	for _, row := range rows {
-		if amount, ok := row.Get("amount").Decimal(); ok { // relative to the row
+		if amount, ok := row.Get("amount").AsDecimal(); ok { // relative to the row
 			total = total.Add(amount)
 		}
 	}

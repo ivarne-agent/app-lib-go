@@ -95,8 +95,11 @@ var ErrInvalidPatch, ErrPatchFailed, ErrPatchTestFailed error
    have (`path "applicant.agee" is not in the schema of "model": "applicant" has no property "agee", did you mean
    "age"?`; the suggestion is the closest sibling by edit distance, case-insensitive, within max(2, len/3)). Non-strict:
    the same reads give missing and `Remove` does nothing. **Typed readers return `(v, ok)` and cannot carry an error**,
-   so a schema type mismatch in strict mode (`.Int()` on a `string` property) returns `ok=false` and is passed to
-   `WithReport(func(error))`; `apptest` should set it to `t.Error`. Strict without a schema is a no-op.
+   so a schema type mismatch in strict mode (`.AsInt()` on a `string` property) returns `ok=false` and is passed to
+   `WithReport(func(error))`; `apptest` should set it to `t.Error`. Not strict: an unknown path reads as missing and is
+   passed to `WithReport` once per path and document (row indexes ignored); the runtime logs it at warn level once per
+   process. Strict is switched on by `APP_STRICT_FORMDATA` (foundation notes) through `Document.Configure`. Strict without
+   a schema is a no-op.
 8. **Open question 2 (Set on an unknown path): decided, `Set`/`AddRow` fail with `ErrNotInSchema` whenever a schema is
    loaded, strict or not.** .NET returns false for a property it does not have. Storing it would make the API layer's
    shape check reject every later write of that user's form because of an app typo. Without a schema nothing can be
@@ -110,9 +113,9 @@ var ErrInvalidPatch, ErrPatchFailed, ErrPatchTestFailed error
     properties inside an object value. .NET converts number->string and bool->string and 1/0->bool; research 03 7.4
     lists those for the calculation engine, and the task said conservative. If the calculation port needs the .NET
     rules, add a separate loose entry point; `fit` in `convert.go` is the one place with the rules.
-    `Set(path, nil)`: removes the property when the schema type is integer/number/boolean and not nullable (the .NET
-    "default value" behaviour, "absent stays absent"), otherwise stores `null`. `null` into a list of integers is an
-    error. Accepted Go inputs: nil, string, bool, all int/uint/float types, `json.Number`, `Decimal`,
+    `Set(path, nil)` (decided 2026-12-08, reverses the earlier "absent stays absent" rule): stores `null` on every
+    property, whatever the type, with or without a schema; it never removes the property. `null` into an item of a list of
+    integers/numbers/booleans is an error. Accepted Go inputs: nil, string, bool, all int/uint/float types, `json.Number`, `Decimal`,
     `json.RawMessage`, `Value`, `*Document`, `map[string]any` (keys sorted), `[]any`, and anything `encoding/json`
     can marshal. Invalid UTF-8 in a string is replaced with U+FFFD.
 11. **`Set` creates objects, never rows.** Missing or `null` objects on the path are created (.NET creates null
@@ -125,13 +128,14 @@ var ErrInvalidPatch, ErrPatchFailed, ErrPatchTestFailed error
     the `Path` of the new row.
 13. **`Remove`** follows `RemoveField`: with a trailing row index the option decides (`DeleteRow` splices, `SetToNull`
     stores null, `Ignore` leaves the row; out of range is a no-op, the .NET `SetToNull` would throw); otherwise the
-    property is deleted (so it reads as missing, where .NET sets null/default) regardless of the option, as the .NET
-    test does with `Ignore` on `skjemainnhold[0].navn` and on the whole list. Removing what is not there is a no-op;
+    property is set to `null` in place when the document has a schema (the stored shape, item 21) and deleted without
+    one, regardless of the option, as the .NET test does with `Ignore` on `skjemainnhold[0].navn` and on the whole list. Removing what is not there is a no-op;
     the root cannot be removed.
 14. **Empty path is the root** (`Get("")` is the whole document as a `Value`); .NET `Get("")` returns null.
 15. **Null in the data.** A `null` row or object on a path reads as missing below it. `null` is accepted by
-    `CheckShape` for every property except non-nullable integer/number/boolean (matches System.Text.Json: null into a
-    non-nullable value type fails, into a reference type does not).
+    `CheckShape` and by `Set` of an object for every property, whatever its type (the stored shape has null for every unset
+    property, and the .NET properties of optional scalars are nullable); it is refused only as an item of a list of
+    non-nullable integers/numbers/booleans.
 16. **Schema reading.** Understands `properties`, `items`, `type` (string or list, `null` makes nullable), local `$ref`
     (`#/$defs/..`, `#/definitions/..`, any local pointer, cycles OK), `allOf`/`anyOf`/`oneOf` wrappers (a single non-null
     alternative is merged, `{"type":"null"}` makes it nullable; several non-null alternatives give `KindAny`), a missing
@@ -156,7 +160,7 @@ var ErrInvalidPatch, ErrPatchFailed, ErrPatchTestFailed error
 19. **Decimal (open point 3): own small type, no dependency.** `big.Int` coefficient plus power-of-ten exponent, keeps
     the scale it was read with (`1.50`). Add, Sub, Mul, Neg, Cmp, Sign, Int64, Float64, String. No division or
     rounding: use float64 or add a library when needed. Exponents beyond +-1000 are not read as exact (the number is
-    still stored and round-trips, `Number()` returns its text). `Value.Int()` accepts any spelling of a whole number in
+    still stored and round-trips, `AsNumber()` returns its text). `Value.AsInt()` accepts any spelling of a whole number in
     the int64 range (`12`, `12.0`, `1.2e1`).
 20. **Number round trip.** Untouched numbers are byte-exact. Strings are re-escaped, so `é` in the source becomes
     `é`; output is compact and deterministic, member order preserved. Depth is limited to 256 and duplicate member
@@ -206,7 +210,7 @@ var ErrInvalidPatch, ErrPatchFailed, ErrPatchTestFailed error
 - Patch error mapping and duplicate-name rejection: see above.
 
 Deliberately not matched: number/bool to string and 0/1 to bool coercion (item 10); `null` returned for an empty path
-and for unresolvable paths (errors instead); `RemoveField` setting a property to null instead of deleting it; a row id
+and for unresolvable paths (errors instead); a row id
 only on generator-marked classes; `GetResolvedKeys` (use `Rows`); `PrepareModelForXmlStorage`, `BackingData`,
 `ReplaceBackingData` (no typed backing object, as the design says); move/copy rejection (see patch section).
 
@@ -259,7 +263,7 @@ a list of 40 rows with 7 fields, a nested list and a list of strings, ~7.6 kB), 
 | Set with coercion (`"12.5"` into a number) | 260 | 7 |
 | SetPath | 167 | 3 |
 | AddRow + Remove | 571 | 16 |
-| Loop over 40 rows, `Get("amount").Decimal()` and sum | 12 400 | 408 |
+| Loop over 40 rows, `Get("amount").AsDecimal()` and sum | 12 400 | 408 |
 | ApplyPatch, test + replace of one field | 17 700 | 832 |
 | ApplyPatch, add row | 33 400 | 1 659 |
 | CheckShape | 6 800 | 41 |
@@ -283,3 +287,23 @@ members so a hostile document cannot make it quadratic.
 5. Match rows by `altinnRowId` in `ChangedPaths` when all rows have one (the calculation merge does that).
 6. Date and `format` handling, `enum` and `required` are left to the validation milestone; `CheckShape` accepts any
    string for a `format: date-time` property.
+
+## Decisions of 2026-12-08 (owner), as built
+
+21. **`formdata` owns the stored shape** (`complete.go`). A document with a schema has every schema property, `null` when
+    unset, in every object and row. Chosen variant: the package applies it itself, so no caller can hold an incomplete
+    document: `ParseDocument`/`New`/`UnmarshalJSON` complete the content, `AttachSchema` completes what it accepts, `Set` and
+    `AddRow` complete the value they store and an object they create on the way (one level, by schema lookup), `ApplyPatch`
+    completes the result before it commits, `Remove` of a property sets it to null in place. No exported method; completion
+    is idempotent and appends missing properties in schema order without moving any. Unset object or list properties
+    stay `null` (not an object of nulls) until something is written below; a list never gets rows; a null row stays null.
+    Cost (benchmarks, 3 runs, same machine): `Get`/`Set`/`SetPath` unchanged (about 250 and 245 ns, 400 ns coerced);
+    `ParseDocument` unchanged within noise; `ApplyPatch` one field 23.5 to 33 microseconds (whole-document walk);
+    add row patch 50 to 66 microseconds; `AddRowAndDelete` 0.9 to 1.3 microseconds (a row gets 7 nulls); `CheckShape` unchanged.
+22. **Typed readers are `AsString`, `AsBool`, `AsInt`, `AsFloat`, `AsNumber`, `AsDecimal`**; `Value.String() string` is the JSON
+    text (`<missing>` for nothing, `<error: ...>` for a failed read), so `fmt` prints a Value; `Text()` stays the scalar text.
+23. **Attaching the schema.** `Document.AttachSchema(*Schema) error` (content is coerced as `Set` does, completed; a mismatch
+    returns a `*PathError` and leaves the document unchanged; another schema is an error; the same schema is a no-op) and
+    `Document.Configure(opts...)` (strict, report, allow-unknown; not the schema). `DataMutator.NewFormData(dataType)`
+    makes a complete document with the schema attached; `AddFormData` attaches it (`api.DocumentSource.Adopt`) and fails with
+    an error naming the data type and the first problem. `saveWork` adopts added documents again (idempotent).

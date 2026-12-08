@@ -58,7 +58,7 @@ func TestGetErrorsChain(t *testing.T) {
 			t.Errorf("Get(%q) = %#v, want a missing Value with an error", path, v)
 		}
 		// every reader works on it
-		if _, ok := v.Int(); ok {
+		if _, ok := v.AsInt(); ok {
 			t.Error("Int ok on an error Value")
 		}
 		if v.Text() != "" || !v.IsEmpty() || v.Len() != 0 || v.JSON() != nil {
@@ -70,7 +70,7 @@ func TestGetErrorsChain(t *testing.T) {
 func TestGetPathAndRelativeRows(t *testing.T) {
 	d := skjema(t, false)
 	p, _ := d.Resolve("skjemainnhold.tidligere-adresse.gate", 1, 1)
-	if s, _ := d.GetPath(p).String(); s != "gate2" {
+	if s, _ := d.GetPath(p).AsString(); s != "gate2" {
 		t.Errorf("GetPath = %q", s)
 	}
 	if got := jsonOf(t, d, "skjemainnhold.tidligere-adresse.tags", 1, 1); got != `["tag1","tag2"]` {
@@ -176,19 +176,19 @@ func TestSetTypeCoercion(t *testing.T) {
 		{"nil into an int row item", "skjemainnhold[1].withListOfInt[0]", nil, "", ErrType},
 		{"NaN", "skjemainnhold[0].belop", nan(), "", ErrType},
 		{"bad json.Number", "skjemainnhold[0].belop", json.Number("1e"), "", ErrType},
-		{"raw json", "eierAdresse", json.RawMessage(`{"gate":"g","postnummer":"12","poststed":null}`), `{"gate":"g","postnummer":12,"poststed":null}`, nil},
+		{"raw json", "eierAdresse", json.RawMessage(`{"gate":"g","postnummer":"12","poststed":null}`), `{"gate":"g","postnummer":12,"poststed":null,"tags":null}`, nil},
 		{"raw json, bad", "eierAdresse", json.RawMessage(`{"gate":`), "", ErrType},
 		{"unknown property in an object", "eierAdresse", map[string]any{"gate": "x", "gaate": "y"}, "", ErrNotInSchema},
 		{"wrong type deep in an object", "eierAdresse", map[string]any{"postnummer": "x"}, "", ErrType},
-		{"whole list", "skjemainnhold[1].tidligere-adresse", []any{map[string]any{"gate": "a"}}, `[{"gate":"a"}]`, nil},
+		{"whole list", "skjemainnhold[1].tidligere-adresse", []any{map[string]any{"gate": "a"}}, `[{"gate":"a","postnummer":null,"poststed":null,"tags":null}]`, nil},
 		{"whole list, bad row", "skjemainnhold[1].tidligere-adresse", []any{"x"}, "", ErrType},
 		{"list of int", "skjemainnhold[1].withListOfInt", []any{1, "2", 3}, `[1,2,3]`, nil},
 		{"list of int, bad item", "skjemainnhold[1].withListOfInt", []any{1, "x"}, "", ErrType},
 		{"list of int from a typed slice", "skjemainnhold[1].withListOfInt", []int{4, 5}, `[4,5]`, nil},
 		{"struct", "eierAdresse", struct {
 			Gate string `json:"gate"`
-		}{"s"}, `{"gate":"s"}`, nil},
-		{"row with a row id", "skjemainnhold[0]", map[string]any{"navn": "n", "altinnRowId": "id-1"}, `{"altinnRowId":"id-1","navn":"n"}`, nil},
+		}{"s"}, `{"gate":"s","postnummer":null,"poststed":null,"tags":null}`, nil},
+		{"row with a row id", "skjemainnhold[0]", map[string]any{"navn": "n", "altinnRowId": "id-1"}, `{"altinnRowId":"id-1","navn":"n","alder":null,"deltar":null,"belop":null,"adresse":null,"tidligere-adresse":null,"withListOfInt":null}`, nil},
 		{"row id on a non-row", "eierAdresse", map[string]any{"altinnRowId": "id-1"}, "", ErrNotInSchema},
 		{"unsupported value", "skjemanummer", make(chan int), "", ErrType},
 		{"unknown property", "skjemainnhold[0].finnes", "x", "", ErrNotInSchema},
@@ -219,28 +219,36 @@ func TestSetTypeCoercion(t *testing.T) {
 
 func nan() float64 { var z float64; return z / z }
 
-func TestSetNullOnNonNullableRemoves(t *testing.T) {
+func TestSetNullStoresNull(t *testing.T) {
 	d := skjema(t, false)
-	if err := d.Set("skjemainnhold[0].alder", nil); err != nil {
-		t.Fatal(err)
+	for _, path := range []string{"skjemainnhold[0].alder", "skjemainnhold[0].deltar", "skjemainnhold[0].navn", "eierAdresse"} {
+		if err := d.Set(path, nil); err != nil {
+			t.Fatal(err)
+		}
+		if v := d.Get(path); !v.IsNull() {
+			t.Errorf("%s is %s, want null: Set(nil) stores null and never removes the property", path, v)
+		}
 	}
-	if v := d.Get("skjemainnhold[0].alder"); v.Exists() {
-		t.Errorf("alder is %s, want removed", v.JSON())
-	}
-	if err := d.Set("skjemainnhold[0].deltar", nil); err != nil {
-		t.Fatal(err)
-	}
-	if v := d.Get("skjemainnhold[0].deltar"); v.Exists() {
-		t.Errorf("deltar still exists")
-	}
-	// null in an object value for a non-nullable property is refused
-	if err := d.Set("skjemainnhold[0]", map[string]any{"alder": nil}); !errors.Is(err, ErrType) {
+	// null in an object value is a property that is not set
+	if err := d.Set("skjemainnhold[0]", map[string]any{"alder": nil}); err != nil {
 		t.Errorf("null alder in an object: %v", err)
 	}
-	// but the whole path to it may be missing
+	if v := d.Get("skjemainnhold[0].alder"); !v.IsNull() {
+		t.Errorf("alder = %s", v)
+	}
+	// but not into an item of a list of numbers
+	if err := d.Set("skjemainnhold[1].withListOfInt[0]", nil); !errors.Is(err, ErrType) {
+		t.Errorf("null in a list of integers: %v", err)
+	}
+	// the whole path to it may be missing
 	d = mustDoc(t, `{}`, WithSchema(mustSchema(t, skjemaSchema)))
 	if err := d.Set("eierAdresse.postnummer", nil); err != nil {
 		t.Fatal(err)
+	}
+	// without a schema it stores null too
+	d = mustDoc(t, `{"a":1}`)
+	if err := d.Set("a", nil); err != nil || d.String() != `{"a":null}` {
+		t.Errorf("no schema: %v %s", err, d)
 	}
 }
 
@@ -249,8 +257,8 @@ func TestSetCreatesIntermediateObjects(t *testing.T) {
 	if err := d.Set("eierAdresse.gate", "g"); err != nil {
 		t.Fatal(err)
 	}
-	if got := d.String(); got != `{"eierAdresse":{"gate":"g"}}` {
-		t.Errorf("got %s", got)
+	if got := d.String(); got != `{"skjemanummer":null,"skjemaversjon":null,"skjemainnhold":null,"eierAdresse":{"gate":"g","postnummer":null,"poststed":null,"tags":null}}` {
+		t.Errorf("got %s", got) // the object that was created is complete, and so is the document
 	}
 	// a null on the way is replaced
 	d = mustDoc(t, `{"eierAdresse":null}`)
@@ -458,8 +466,8 @@ func TestRemove(t *testing.T) {
 	if err := d.Remove("skjemainnhold[0].navn", Ignore); err != nil { // Ignore only concerns rows
 		t.Fatal(err)
 	}
-	if d.Get("skjemainnhold[0].navn").Exists() {
-		t.Error("navn not removed")
+	if v := d.Get("skjemainnhold[0].navn"); !v.IsNull() {
+		t.Errorf("navn = %s, want null: a removed property of a document with a schema is null again", v)
 	}
 	if n, _ := d.RowCount("skjemainnhold"); n != 3 {
 		t.Fatalf("rows = %d", n)
@@ -476,7 +484,7 @@ func TestRemove(t *testing.T) {
 	if n, _ := d.RowCount("skjemainnhold"); n != 2 {
 		t.Fatalf("rows = %d", n)
 	}
-	if s, _ := d.Get("skjemainnhold[1].navn").String(); s != "Per" {
+	if s, _ := d.Get("skjemainnhold[1].navn").AsString(); s != "Per" {
 		t.Errorf("Per moved up? %s", d)
 	}
 	if err := d.Remove("skjemainnhold[1]", Ignore); err != nil || mustRowCount(t, d, "skjemainnhold") != 2 {
@@ -485,8 +493,8 @@ func TestRemove(t *testing.T) {
 	if err := d.Remove("skjemainnhold", Ignore); err != nil {
 		t.Fatal(err)
 	}
-	if d.Get("skjemainnhold").Exists() {
-		t.Error("the list was not removed")
+	if v := d.Get("skjemainnhold"); !v.IsNull() {
+		t.Errorf("the list = %s, want null", v)
 	}
 	// removing what is not there, and through what is not there
 	for _, p := range []string{"skjemainnhold[4]", "skjemainnhold[0].navn", "eierAdresse.poststed", "finnes.ikke", "eierAdresse.gate.x"} {
@@ -494,7 +502,7 @@ func TestRemove(t *testing.T) {
 			t.Errorf("Remove(%q): %v", p, err)
 		}
 	}
-	if err := d.Remove("eierAdresse.gate", DeleteRow); err != nil || d.Get("eierAdresse.gate").Exists() {
+	if err := d.Remove("eierAdresse.gate", DeleteRow); err != nil || !d.Get("eierAdresse.gate").IsNull() {
 		t.Errorf("Remove gate: %v", err)
 	}
 	if err := d.Remove("", DeleteRow); !errors.Is(err, ErrType) {
@@ -525,8 +533,8 @@ func TestRemoveWithContextRows(t *testing.T) {
 	if err := d.Remove("skjemainnhold.tidligere-adresse.gate", DeleteRow, 1, 0); err != nil {
 		t.Fatal(err)
 	}
-	if d.Get("skjemainnhold[1].tidligere-adresse[0].gate").Exists() {
-		t.Error("not removed")
+	if v := d.Get("skjemainnhold[1].tidligere-adresse[0].gate"); !v.IsNull() {
+		t.Errorf("gate = %s, want null", v)
 	}
 	// the last row of a pointer
 	if err := d.Remove("/skjemainnhold/1/tidligere-adresse/0", DeleteRow); err != nil {
@@ -550,10 +558,10 @@ func TestRowsAndRowCount(t *testing.T) {
 	if rows[1].Index != 1 || rows[1].Path.String() != "skjemainnhold[1]" {
 		t.Errorf("row 1 = %d %s", rows[1].Index, rows[1].Path)
 	}
-	if s, ok := rows[0].Get("navn").String(); !ok || s != "navn" {
+	if s, ok := rows[0].Get("navn").AsString(); !ok || s != "navn" {
 		t.Errorf("row 0 navn = %q", s)
 	}
-	if s, _ := rows[1].Get("/adresse/gate").String(); s != "gate" {
+	if s, _ := rows[1].Get("/adresse/gate").AsString(); s != "gate" {
 		t.Errorf("pointer relative to a row = %q", s)
 	}
 	if !rows[2].Get("navn").IsEmpty() || !rows[2].Value().IsNull() {
@@ -659,7 +667,7 @@ func TestStrictMode(t *testing.T) {
 		}
 	}
 	// a path the schema has, but the data does not, is fine
-	if v := d.Get("skjemainnhold[1].adresse.poststed"); v.Err() != nil || v.Exists() {
+	if v := d.Get("skjemainnhold[1].adresse.poststed"); v.Err() != nil || !v.IsEmpty() {
 		t.Errorf("valid but empty path: %#v", v)
 	}
 	if v := d.Get("skjemainnhold.navn", 0); v.Err() != nil {
@@ -686,6 +694,40 @@ func TestStrictMode(t *testing.T) {
 	}
 }
 
+// TestUnknownPathIsReportedOncePerPath is the non-strict half of strict mode: the path reads as missing, and the
+// function of WithReport hears about it once for each path.
+func TestUnknownPathIsReportedOncePerPath(t *testing.T) {
+	var reports []error
+	d := mustDoc(t, skjemaData, WithSchema(mustSchema(t, skjemaSchema)), WithReport(func(err error) { reports = append(reports, err) }))
+	for range 3 {
+		if v := d.Get("skjemainnhold[0].aldr"); v.Exists() || v.Err() != nil {
+			t.Fatalf("Get = %#v", v)
+		}
+	}
+	_ = d.Get("skjemainnhold[1].aldr") // the same path in another row
+	_ = d.Remove("eierAdresse.gaate", DeleteRow)
+	_, _ = d.Rows("nope")
+	_ = d.Get("skjemanummer") // a known path is not reported
+	if len(reports) != 3 {
+		t.Fatalf("reports = %v, want 3 (skjemainnhold.aldr, eierAdresse.gaate, nope)", reports)
+	}
+	if !errors.Is(reports[0], ErrNotInSchema) || !strings.Contains(reports[0].Error(), `did you mean "alder"`) {
+		t.Errorf("report = %v", reports[0])
+	}
+	// a clone starts again, so each request that makes a copy reports once
+	c := d.Clone()
+	_ = c.Get("skjemainnhold[0].aldr")
+	if len(reports) != 4 {
+		t.Errorf("after a clone: %d reports", len(reports))
+	}
+	// a strict document returns the error and does not report it
+	reports = nil
+	st := mustDoc(t, skjemaData, WithSchema(mustSchema(t, skjemaSchema)), WithStrict(true), WithReport(func(err error) { reports = append(reports, err) }))
+	if st.Get("skjemainnhold[0].aldr").Err() == nil || len(reports) != 0 {
+		t.Errorf("strict: reports = %v", reports)
+	}
+}
+
 func second[T any](_ T, err error) error { return err }
 
 func TestStrictTypedReaders(t *testing.T) {
@@ -694,16 +736,16 @@ func TestStrictTypedReaders(t *testing.T) {
 		WithReport(func(err error) { reports = append(reports, err) }))
 
 	// a reader that fits the schema type
-	if s, ok := d.Get("skjemanummer").String(); !ok || s != "1243" {
+	if s, ok := d.Get("skjemanummer").AsString(); !ok || s != "1243" {
 		t.Errorf("String = %q %v", s, ok)
 	}
-	if n, ok := d.Get("skjemainnhold[0].alder").Int(); !ok || n != 42 {
+	if n, ok := d.Get("skjemainnhold[0].alder").AsInt(); !ok || n != 42 {
 		t.Errorf("Int = %d %v", n, ok)
 	}
-	if b, ok := d.Get("skjemainnhold[0].deltar").Bool(); !ok || !b {
+	if b, ok := d.Get("skjemainnhold[0].deltar").AsBool(); !ok || !b {
 		t.Errorf("Bool = %v %v", b, ok)
 	}
-	if f, ok := d.Get("skjemainnhold[0].alder").Float(); !ok || f != 42 {
+	if f, ok := d.Get("skjemainnhold[0].alder").AsFloat(); !ok || f != 42 {
 		t.Errorf("Float on an integer property = %v %v", f, ok)
 	}
 	if len(reports) != 0 {
@@ -711,90 +753,88 @@ func TestStrictTypedReaders(t *testing.T) {
 	}
 
 	// readers that do not
-	if _, ok := d.Get("skjemanummer").Int(); ok {
+	if _, ok := d.Get("skjemanummer").AsInt(); ok {
 		t.Error("Int on a string property succeeded")
 	}
-	if _, ok := d.Get("skjemainnhold[0].alder").String(); ok {
+	if _, ok := d.Get("skjemainnhold[0].alder").AsString(); ok {
 		t.Error("String on an integer property succeeded")
 	}
-	if _, ok := d.Get("skjemainnhold[0].alder").Bool(); ok {
+	if _, ok := d.Get("skjemainnhold[0].alder").AsBool(); ok {
 		t.Error("Bool on an integer property succeeded")
 	}
-	if _, ok := d.Get("skjemanummer").Decimal(); ok {
+	if _, ok := d.Get("skjemanummer").AsDecimal(); ok {
 		t.Error("Decimal on a string property succeeded")
 	}
-	if _, ok := d.Get("skjemanummer").Number(); ok {
+	if _, ok := d.Get("skjemanummer").AsNumber(); ok {
 		t.Error("Number on a string property succeeded")
 	}
-	if _, ok := d.Get("skjemanummer").Float(); ok {
+	if _, ok := d.Get("skjemanummer").AsFloat(); ok {
 		t.Error("Float on a string property succeeded")
 	}
 	if len(reports) != 6 || !errors.Is(reports[0], ErrType) {
 		t.Fatalf("reports = %v", reports)
 	}
-	want := `path "skjemanummer" is not in the schema`
-	_ = want
-	if !strings.Contains(reports[0].Error(), "read with Int, but the schema type is string") {
+	if !strings.Contains(reports[0].Error(), "read with AsInt, but the schema type is string") {
 		t.Errorf("report = %v", reports[0])
 	}
 	// reported even when the value is missing
 	reports = nil
-	if _, ok := d.Get("skjemainnhold[1].navn").Int(); ok || len(reports) != 1 {
+	if _, ok := d.Get("skjemainnhold[1].navn").AsInt(); ok || len(reports) != 1 {
 		t.Errorf("missing value: reports = %v", reports)
 	}
 	// not strict: value decides, nothing is reported
 	lax := mustDoc(t, skjemaData, WithSchema(mustSchema(t, skjemaSchema)), WithReport(func(err error) { t.Error(err) }))
-	if _, ok := lax.Get("skjemanummer").Int(); ok {
+	if _, ok := lax.Get("skjemanummer").AsInt(); ok {
 		t.Error("Int on a string value succeeded")
 	}
 }
 
 func TestValueReaders(t *testing.T) {
 	d := mustDoc(t, `{"s":"x","i":12,"i2":1.2e1,"f":1.5,"big":123456789012345678901234567890,"neg":-3,"b":true,"n":null,"o":{"a":1,"b":2},"l":[1,2,3],"huge":1e999,"exp":1e1001}`)
-	if s, ok := d.Get("s").String(); !ok || s != "x" {
+	if s, ok := d.Get("s").AsString(); !ok || s != "x" {
 		t.Error("String")
 	}
 	for _, p := range []string{"i", "i2"} {
-		if n, ok := d.Get(p).Int(); !ok || n != 12 {
+		if n, ok := d.Get(p).AsInt(); !ok || n != 12 {
 			t.Errorf("Int(%s) = %d %v", p, n, ok)
 		}
 	}
-	if n, ok := d.Get("neg").Int(); !ok || n != -3 {
+	if n, ok := d.Get("neg").AsInt(); !ok || n != -3 {
 		t.Errorf("Int(neg) = %d", n)
 	}
-	if _, ok := d.Get("f").Int(); ok {
+	if _, ok := d.Get("f").AsInt(); ok {
 		t.Error("Int of 1.5")
 	}
-	if _, ok := d.Get("big").Int(); ok {
+	if _, ok := d.Get("big").AsInt(); ok {
 		t.Error("Int of a number beyond int64")
 	}
-	if txt, ok := d.Get("big").Number(); !ok || txt != "123456789012345678901234567890" {
+	if txt, ok := d.Get("big").AsNumber(); !ok || txt != "123456789012345678901234567890" {
 		t.Errorf("Number = %q", txt)
 	}
-	if dec, ok := d.Get("big").Decimal(); !ok || dec.String() != "123456789012345678901234567890" {
+	if dec, ok := d.Get("big").AsDecimal(); !ok || dec.String() != "123456789012345678901234567890" {
 		t.Errorf("Decimal of big = %v %v", dec, ok)
 	}
-	if f, ok := d.Get("f").Float(); !ok || f != 1.5 {
+	if f, ok := d.Get("f").AsFloat(); !ok || f != 1.5 {
 		t.Error("Float")
 	}
-	if _, ok := d.Get("huge").Float(); ok {
+	if _, ok := d.Get("huge").AsFloat(); ok {
 		t.Error("Float of 1e999")
 	}
-	if _, ok := d.Get("exp").Decimal(); ok {
+	if _, ok := d.Get("exp").AsDecimal(); ok {
 		t.Error("Decimal of an exponent beyond the limit")
 	}
-	if b, ok := d.Get("b").Bool(); !ok || !b {
+	if b, ok := d.Get("b").AsBool(); !ok || !b {
 		t.Error("Bool")
 	}
 	for _, p := range []string{"n", "missing", "s", "o"} {
-		if _, ok := d.Get(p).Bool(); ok {
+		if _, ok := d.Get(p).AsBool(); ok {
 			t.Errorf("Bool(%s)", p)
 		}
-		if _, ok := d.Get(p).Number(); ok && p != "" {
+		if _, ok := d.Get(p).AsNumber(); ok && p != "" {
 			t.Errorf("Number(%s)", p)
 		}
 	}
-	if _, ok := d.Get("i").String(); ok {
+	if _, ok := d.Get("i").AsString(); ok {
 		t.Error("String of a number")
 	}
 	if d.Get("o").Len() != 2 || d.Get("l").Len() != 3 || d.Get("s").Len() != 0 || d.Get("missing").Len() != 0 {
@@ -828,7 +868,7 @@ func TestDocumentBasics(t *testing.T) {
 	if err := c.Set("skjemanummer", "other"); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := d.Get("skjemanummer").String(); s != "1243" {
+	if s, _ := d.Get("skjemanummer").AsString(); s != "1243" {
 		t.Error("changing the clone changed the original")
 	}
 	if d.Equal(c) {

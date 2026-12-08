@@ -63,6 +63,19 @@ type DataWork struct {
 	Loader DataLoader
 	// Changed are the data elements this request changed, with their state before and after.
 	Changed []ChangedData
+	// Docs makes documents of a data type for hooks, with the schema attached. Nil leaves documents as they are.
+	Docs DocumentSource
+}
+
+// DocumentSource gives hooks form data documents of a data type with the schema of the data type attached, so that
+// coercion, completion, CheckShape and strict mode apply to them like to a document the runtime loaded.
+type DocumentSource interface {
+	// New returns an empty, complete document of the data type. It fails for a data type that is not form data.
+	New(dataType string) (*formdata.Document, error)
+	// Adopt attaches the schema of the data type to a document an app built and makes it strict as configured. It
+	// fails when the data type is not form data, when the document already has another schema, or when its
+	// content does not fit the schema.
+	Adopt(dataType string, doc *formdata.Document) error
 }
 
 // ChangedData is one form data element before and after the change of the request.

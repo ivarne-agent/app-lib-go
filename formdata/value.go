@@ -9,8 +9,8 @@ import (
 // Value is the result of a read. A path with nothing at it, a null and a present value are three different
 // states: Exists, IsNull and everything else. Value is small and is passed by value.
 //
-// The typed readers return (value, ok) and ok is false when the value is missing, null or of another kind. When
-// the document is strict they also fail on a schema type mismatch (Int on a string property); since they cannot
+// The typed readers AsString, AsBool, AsInt, AsFloat, AsNumber and AsDecimal return (value, ok) and ok is false when the value is missing, null or of another kind. When
+// the document is strict they also fail on a schema type mismatch (AsInt on a string property); since they cannot
 // carry the error, it goes to the function given with WithReport.
 type Value struct {
 	d    *Document
@@ -85,33 +85,33 @@ func (v Value) fits(reader string, want ...Kind) bool {
 	return false
 }
 
-// String returns the value of a string.
-func (v Value) String() (string, bool) {
-	if !v.fits("String", KindString) || v.n == nil || v.n.kind != kString {
+// AsString returns the value of a string.
+func (v Value) AsString() (string, bool) {
+	if !v.fits("AsString", KindString) || v.n == nil || v.n.kind != kString {
 		return "", false
 	}
 	return v.n.s, true
 }
 
-// Bool returns the value of a boolean.
-func (v Value) Bool() (bool, bool) {
-	if !v.fits("Bool", KindBoolean) || v.n == nil || v.n.kind != kBool {
+// AsBool returns the value of a boolean.
+func (v Value) AsBool() (bool, bool) {
+	if !v.fits("AsBool", KindBoolean) || v.n == nil || v.n.kind != kBool {
 		return false, false
 	}
 	return v.n.b, true
 }
 
-// Number returns the source text of a number, exactly as it is stored, such as "1.50".
-func (v Value) Number() (string, bool) {
-	if !v.fits("Number", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
+// AsNumber returns the source text of a number, exactly as it is stored, such as "1.50".
+func (v Value) AsNumber() (string, bool) {
+	if !v.fits("AsNumber", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
 		return "", false
 	}
 	return v.n.s, true
 }
 
-// Int returns a number that is a whole number in the range of int64; 12, 12.0 and 1.2e1 all read as 12.
-func (v Value) Int() (int64, bool) {
-	if !v.fits("Int", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
+// AsInt returns a number that is a whole number in the range of int64; 12, 12.0 and 1.2e1 all read as 12.
+func (v Value) AsInt() (int64, bool) {
+	if !v.fits("AsInt", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
 		return 0, false
 	}
 	n, ok := scanNumber(v.n.s)
@@ -121,18 +121,18 @@ func (v Value) Int() (int64, bool) {
 	return n.integer()
 }
 
-// Float returns the nearest float64 of a number. It is false when the number is out of range.
-func (v Value) Float() (float64, bool) {
-	if !v.fits("Float", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
+// AsFloat returns the nearest float64 of a number. It is false when the number is out of range.
+func (v Value) AsFloat() (float64, bool) {
+	if !v.fits("AsFloat", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
 		return 0, false
 	}
 	f, err := strconv.ParseFloat(v.n.s, 64)
 	return f, err == nil
 }
 
-// Decimal returns a number exactly. It is false for a number with an exponent beyond +-1000.
-func (v Value) Decimal() (Decimal, bool) {
-	if !v.fits("Decimal", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
+// AsDecimal returns a number exactly. It is false for a number with an exponent beyond +-1000.
+func (v Value) AsDecimal() (Decimal, bool) {
+	if !v.fits("AsDecimal", KindInteger, KindNumber) || v.n == nil || v.n.kind != kNumber {
 		return Decimal{}, false
 	}
 	return ParseDecimal(v.n.s)
@@ -152,6 +152,20 @@ func (v Value) Text() string {
 		return strconv.FormatBool(v.n.b)
 	}
 	return ""
+}
+
+// String is the JSON text of the value, so that fmt prints a Value sensibly (%v, %s, Println): "Ola" with its
+// quotes for a string, 42, true, null, {...} and [...] for the rest, and <missing> for a path with nothing at it.
+// A read that failed prints as <error: message>. Use AsString to get the text of a string without quotes, and
+// Text for the text of any scalar.
+func (v Value) String() string {
+	switch {
+	case v.err != nil:
+		return "<error: " + v.err.Error() + ">"
+	case v.n == nil:
+		return "<missing>"
+	}
+	return string(v.JSON())
 }
 
 // GoString helps when a Value is printed in a failing test.

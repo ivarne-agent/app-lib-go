@@ -1,7 +1,9 @@
 package formdata
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 )
 
 // RowRemoval says what Remove does when the path ends in a row index, as RowRemovalOption does in .NET.
@@ -20,18 +22,25 @@ const (
 type Option func(*Document)
 
 // WithSchema gives the document the type tree of its data type. The schema is used for list detection on paths
-// that have no data yet, for coercion of written values, for strict mode and for CheckShape.
+// that have no data yet, for coercion of written values, for strict mode and for CheckShape, and it makes the
+// document complete: every property of the schema is there, null when not set (see complete.go). With ParseDocument
+// and New the content is completed when the document is made; the content is not checked, CheckShape does that.
+// To give an existing document a schema, use AttachSchema.
 func WithSchema(s *Schema) Option { return func(d *Document) { d.schema = s } }
 
 // WithStrict turns strict mode on or off. In strict mode Get, Set, AddRow, Remove, Rows and RowCount fail with an
 // error for a path the schema does not have, naming the path, the data type and the closest property, and the
-// typed readers of Value report a read that does not fit the schema type. Outside strict mode an unknown path
-// reads as missing and Remove does nothing; Set and AddRow still fail, since they cannot store the value.
+// typed readers of Value (AsInt, AsString ...) report a read that does not fit the schema type to the function of
+// WithReport. Outside strict mode an unknown path reads as missing, is reported once to WithReport and Remove does
+// nothing; Set and AddRow still fail, since they cannot store the value.
 // Strict mode has no effect without a schema.
 func WithStrict(on bool) Option { return func(d *Document) { d.strict = on } }
 
-// WithReport sets a function that receives the errors strict mode finds in the typed readers of Value, which
-// return only (value, ok) and so cannot carry them. Tests set it to fail the test.
+// WithReport sets a function that receives the problems that cannot be returned as an error: in a strict document
+// the mismatches the typed readers of Value (AsInt on a string property) find, since they return only (value, ok);
+// in a document that is not strict, a read, Remove or Rows of a path the schema does not have, which reads as
+// missing, once for each such path (the first one, and the same path with other row indexes is the same path).
+// Tests set it to fail the test; the runtime logs it.
 func WithReport(fn func(error)) Option { return func(d *Document) { d.report = fn } }
 
 // WithAllowUnknownProperties makes CheckShape and the coercion of written objects accept properties the schema
@@ -48,6 +57,7 @@ type Document struct {
 	strict       bool
 	report       func(error)
 	allowUnknown bool
+	warned       map[string]struct{} // unknown paths already reported in a document that is not strict
 }
 
 // New returns an empty document, the JSON object {}.
@@ -56,6 +66,7 @@ func New(opts ...Option) *Document {
 	for _, o := range opts {
 		o(d)
 	}
+	d.completeAll()
 	return d
 }
 
@@ -70,6 +81,7 @@ func ParseDocument(data []byte, opts ...Option) (*Document, error) {
 	for _, o := range opts {
 		o(d)
 	}
+	d.completeAll()
 	return d, nil
 }
 
@@ -77,6 +89,7 @@ func ParseDocument(data []byte, opts ...Option) (*Document, error) {
 func (d *Document) Clone() *Document {
 	c := *d
 	c.root = d.root.clone()
+	c.warned = nil
 	return &c
 }
 
@@ -96,6 +109,7 @@ func (d *Document) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	d.root = root
+	d.completeAll()
 	return nil
 }
 
@@ -300,6 +314,7 @@ func (d *Document) get(p Path, rows []int) Value {
 	r, err := d.resolve(p, rows)
 	if err != nil {
 		if !d.strictOn() && softKind(err) {
+			d.warn(err)
 			err = nil
 		}
 		return Value{d: d, path: p, err: err}
@@ -315,8 +330,10 @@ func (d *Document) get(p Path, rows []int) Value {
 // coerced to the type of the target: a string "12" is stored as the number 12 in an integer or number property
 // and "true" or "false" as a boolean, and a whole number as float64 or Decimal into an integer property; every
 // other mismatch, such as an int into a string property, is an error (ErrType), and so is an unknown property
-// in an object value. Setting nil on an integer, number or boolean property that cannot be null removes it, as
-// .NET gives the type's default; on any other property it stores null.
+// in an object value. Setting nil stores null, on every property, whatever its type, and never removes the
+// property; into an item of a list of integers, numbers or booleans that cannot be null it is an error. An
+// object or row that is stored, or created on the way, is completed with null for every property of its type
+// (see the stored shape in complete.go) when the document has a schema.
 //
 // A failed Set leaves the document unchanged.
 func (d *Document) Set(path string, value any, rows ...int) error {
@@ -340,15 +357,16 @@ func (d *Document) set(p Path, value any, rows []int) error {
 		return err
 	}
 	last := len(r.path.segs) - 1
-	n, err := d.toNode(value, r.typ, r.path, last >= 0 && r.path.segs[last].kind == segIdx)
+	pl := placeProp
+	if last >= 0 && r.path.segs[last].kind == segIdx {
+		pl = placeOfItem(r.typ)
+	}
+	n, err := d.toNode(value, r.typ, r.path, pl)
 	if err != nil {
 		return err
 	}
-	if n.kind == kNull && r.typ.known() && r.typ.nonNullableScalar() {
-		if last < 0 || r.path.segs[last].kind != segKey {
-			return d.pathErr(ErrType, r.path, "null cannot be stored in a %s that is not nullable", r.typ.kind)
-		}
-		return remove(d.root, r.path.segs, Ignore)
+	if n.kind == kNull && pl == placeItem && r.typ.known() && r.typ.nonNullableScalar() {
+		return d.pathErr(ErrType, r.path, "null cannot be stored in an item of a list of %s", r.typ.kind)
 	}
 	if len(r.path.segs) == 0 && n.kind != kObject {
 		return d.pathErr(ErrType, r.path, "the form data root must be an object")
@@ -376,6 +394,7 @@ func (d *Document) put(cur *node, whole Path, segs []segment, v *node) (*node, e
 	case segKey:
 		if cur == nil {
 			cur = &node{kind: kObject, obj: []member{}}
+			d.completeObject(cur, Path{whole.segs[:len(whole.segs)-len(segs)]})
 		} else if cur.kind != kObject {
 			return nil, d.pathErr(ErrNotContainer, at, "%q is under a %s", seg.key, cur.kind)
 		}
@@ -451,7 +470,7 @@ func (d *Document) addRow(list Path, value any, r *resolution, orig Path) (Path,
 	if r.typ.known() && r.typ.kind != KindArray || r.node != nil && r.node.kind != kArray && r.node.kind != kNull {
 		return Path{}, d.pathErr(ErrNotList, orig, "AddRow needs a list")
 	}
-	n, err := d.toNode(value, elemType(r.typ), list.Row(0), true)
+	n, err := d.toNode(value, elemType(r.typ), list.Row(0), placeOfItem(elemType(r.typ)))
 	if err != nil {
 		return Path{}, err
 	}
@@ -494,8 +513,10 @@ func (d *Document) nodeAt(p Path) *node {
 }
 
 // Remove removes the value at a path. When the path ends in a row index, opt says whether the row is deleted,
-// set to null or left alone; for any other path the property is removed (it then reads as missing) and opt is
-// not used. Removing what is not there does nothing. rows complete the path like they do in Get.
+// set to null or left alone. For any other path opt is not used: in a document with a schema the property is set
+// to null, in place, since the stored shape has every property of the schema (the .NET model does the same: a
+// removed value is null again); without a schema the property is deleted and reads as missing. Removing what is
+// not there does nothing. rows complete the path like they do in Get.
 func (d *Document) Remove(path string, opt RowRemoval, rows ...int) error {
 	p, err := Parse(path)
 	if err != nil {
@@ -504,6 +525,7 @@ func (d *Document) Remove(path string, opt RowRemoval, rows ...int) error {
 	r, err := d.resolve(p, rows)
 	if err != nil {
 		if !d.strictOn() && softKind(err) {
+			d.warn(err)
 			return nil
 		}
 		return err
@@ -514,10 +536,12 @@ func (d *Document) Remove(path string, opt RowRemoval, rows ...int) error {
 	if r.path.segs[len(r.path.segs)-1].kind == segAppend {
 		return syntaxErr(p.Pointer(), "'-' is not an existing position")
 	}
-	return remove(d.root, r.path.segs, opt)
+	return remove(d.root, r.path.segs, opt, r.typ != nil)
 }
 
-func remove(cur *node, segs []segment, opt RowRemoval) error {
+// remove removes the node at segs from cur. With nullify a property is set to null in place instead of being
+// deleted, which is what keeps a document with a schema complete.
+func remove(cur *node, segs []segment, opt RowRemoval, nullify bool) error {
 	if cur == nil || cur.kind == kNull {
 		return nil
 	}
@@ -528,10 +552,14 @@ func remove(cur *node, segs []segment, opt RowRemoval) error {
 			return nil
 		}
 		if last {
-			cur.del(seg.key)
+			if i := cur.index(seg.key); i >= 0 && nullify {
+				cur.obj[i].val = newNull()
+			} else {
+				cur.del(seg.key)
+			}
 			return nil
 		}
-		return remove(cur.get(seg.key), segs[1:], opt)
+		return remove(cur.get(seg.key), segs[1:], opt, nullify)
 	case segIdx:
 		if cur.kind != kArray {
 			return fmt.Errorf("%w: row index [%d] on a %s", ErrNotList, seg.index, cur.kind)
@@ -540,7 +568,7 @@ func remove(cur *node, segs []segment, opt RowRemoval) error {
 			return nil
 		}
 		if !last {
-			return remove(cur.arr[seg.index], segs[1:], opt)
+			return remove(cur.arr[seg.index], segs[1:], opt, nullify)
 		}
 		switch opt {
 		case DeleteRow:
@@ -606,6 +634,7 @@ func (d *Document) listAt(p Path, rows []int) (resolution, []*node, error) {
 	r, err := d.resolve(p, rows)
 	if err != nil {
 		if !d.strictOn() && softKind(err) {
+			d.warn(err)
 			err = nil
 		}
 		return r, nil, err
@@ -659,4 +688,42 @@ func (d *Document) violation(err error) {
 	if d.report != nil {
 		d.report(err)
 	}
+}
+
+// warn reports a path the schema does not have, when the document is not strict and the read goes on with a missing
+// value, once for each path (row indexes ignored).
+func (d *Document) warn(err error) {
+	var pe *PathError
+	if d.report == nil || !errors.As(err, &pe) || !errors.Is(pe.Kind, ErrNotInSchema) {
+		return
+	}
+	key := withoutIndexes(pe.Path)
+	if _, seen := d.warned[key]; seen {
+		return
+	}
+	if d.warned == nil {
+		d.warned = map[string]struct{}{}
+	}
+	d.warned[key] = struct{}{}
+	d.report(err)
+}
+
+// withoutIndexes drops the [n] of a dotted path, so that a path is one path whatever the row.
+func withoutIndexes(p string) string {
+	if !strings.Contains(p, "[") {
+		return p
+	}
+	var b strings.Builder
+	for i := 0; i < len(p); i++ {
+		if p[i] == '[' {
+			j := strings.IndexByte(p[i:], ']')
+			if j < 0 {
+				break
+			}
+			i += j
+			continue
+		}
+		b.WriteByte(p[i])
+	}
+	return b.String()
 }

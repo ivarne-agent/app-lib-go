@@ -22,16 +22,37 @@ func toValidUTF8(s string) string {
 	return strings.ToValidUTF8(s, "�")
 }
 
-// toNode turns a Go value into a fresh tree, coerced to type t when it is known.
-func (d *Document) toNode(v any, t *Type, at Path, isRow bool) (*node, error) {
+// place is where a value goes, which decides whether null is accepted and whether altinnRowId is a property.
+type place uint8
+
+const (
+	placeProp place = iota // a property of an object, the root included: null is always accepted
+	placeItem              // an item of a list of scalars: null is not accepted when the type cannot be null
+	placeRow               // an item of a list of objects: a row
+)
+
+// placeOfItem is the place of an item of a list whose item type is t.
+func placeOfItem(t *Type) place {
+	if t.known() && t.kind == KindObject {
+		return placeRow
+	}
+	return placeItem
+}
+
+// toNode turns a Go value into a fresh tree, coerced to type t when it is known, and completed (see complete.go).
+func (d *Document) toNode(v any, t *Type, at Path, pl place) (*node, error) {
 	n, err := fromGo(v)
 	if err != nil {
 		return nil, d.pathErr(ErrType, at, "%v", err)
 	}
 	if n.kind == kNull {
-		return n, nil // whether null is allowed here depends on the operation: Set removes, AddRow refuses
+		return n, nil // whether null is allowed here depends on the place: a property takes it, an item may not
 	}
-	return d.fit(n, t, at, isRow)
+	n, err = d.fit(n, t, at, pl)
+	if err == nil && d.schema != nil {
+		complete(n, t)
+	}
+	return n, err
 }
 
 // fromGo builds a tree from a Go value. The result never shares nodes with v.
@@ -134,20 +155,21 @@ func (d *Document) typeErr(at Path, n *node, t *Type) error {
 
 // fit coerces n, in place, to the schema type t. It is the single place with the coercion rules of Set:
 //
-//   - null is accepted everywhere except for an integer, number or boolean that is not nullable
+//   - null is accepted everywhere except for an item of a list of integers, numbers or booleans that cannot be
+//     null (a property can always be null, as in the .NET model, whose optional properties are nullable)
 //   - a string stays a string; a string holding a JSON number is accepted for integer and number, and "true" and
 //     "false" for boolean (the frontend and prefill produce such values)
 //   - an integer property takes only whole numbers
 //   - nothing else is converted: no number or boolean into a string, no 0 or 1 into a boolean
 //   - an object must not have properties the schema lacks (unless WithAllowUnknownProperties), except the row id
 //     of a row
-func (d *Document) fit(n *node, t *Type, at Path, isRow bool) (*node, error) {
+func (d *Document) fit(n *node, t *Type, at Path, pl place) (*node, error) {
 	if !t.known() {
 		return n, nil
 	}
 	if n.kind == kNull {
-		if t.nonNullableScalar() {
-			return nil, d.pathErr(ErrType, at, "null is not allowed for a %s property", t.kind)
+		if pl == placeItem && t.nonNullableScalar() {
+			return nil, d.pathErr(ErrType, at, "null is not allowed for an item of a list of %s", t.kind)
 		}
 		return n, nil
 	}
@@ -199,7 +221,7 @@ func (d *Document) fit(n *node, t *Type, at Path, isRow bool) (*node, error) {
 		for i, m := range n.obj {
 			c, ok := t.props[m.key]
 			if !ok {
-				if isRow && m.key == rowIDKey && m.val.kind == kString {
+				if pl == placeRow && m.key == rowIDKey && m.val.kind == kString {
 					continue
 				}
 				if d.allowUnknown {
@@ -207,7 +229,7 @@ func (d *Document) fit(n *node, t *Type, at Path, isRow bool) (*node, error) {
 				}
 				return nil, d.schema.notInSchema(at.Child(m.key), t, segment{kind: segKey, key: m.key})
 			}
-			f, err := d.fit(m.val, c, at.Child(m.key), false)
+			f, err := d.fit(m.val, c, at.Child(m.key), placeProp)
 			if err != nil {
 				return nil, err
 			}
@@ -217,9 +239,9 @@ func (d *Document) fit(n *node, t *Type, at Path, isRow bool) (*node, error) {
 		if n.kind != kArray {
 			return nil, d.typeErr(at, n, t)
 		}
-		row := t.elem.known() && t.elem.kind == KindObject
+		item := placeOfItem(t.elem)
 		for i, e := range n.arr {
-			f, err := d.fit(e, t.elem, at.Row(i), row)
+			f, err := d.fit(e, t.elem, at.Row(i), item)
 			if err != nil {
 				return nil, err
 			}

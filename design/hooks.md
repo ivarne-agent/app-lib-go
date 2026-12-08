@@ -10,6 +10,11 @@ Status: direction chosen by the decision maker on 2026-12-08. The API below is a
      the Go counterpart to `IInstanceDataAccessor` and `IInstanceDataMutator` in .NET.
 2. Task hooks are registered per task.
 3. Form data is the dynamic document of [`form-data-document.md`](form-data-document.md) in both shapes.
+4. (2026-12-08) A form data document that a hook adds gets the schema of its data type: `DataMutator.AddFormData` attaches
+   it (and fails with the data type and the first problem when the content does not fit), and `DataMutator.NewFormData(dataType)`
+   returns a new empty document that has it, so the common case has no phase without a schema. Strict mode (a path the schema
+   does not have fails, typed readers fail on a type mismatch) is switched on by `APP_STRICT_FORMDATA`, and applies to every
+   document the runtime hands to hooks.
 
 ## Registration
 
@@ -19,12 +24,12 @@ a.OnDataWrite("skjema", func(ctx context.Context, w *app.DataWrite) error {
 	if !w.Changed("soker.postnummer") {
 		return nil
 	}
-	code, _ := w.Data.Get("soker.postnummer").String()
+	code, _ := w.Data.Get("soker.postnummer").AsString()
 	return w.Data.Set("soker.poststed", lookupCity(ctx, code))
 })
 
 a.Validate("skjema", func(ctx context.Context, v *app.DataValidation) ([]validation.Issue, error) {
-	if age, ok := v.Data.Get("soker.alder").Int(); ok && age < 18 && v.Data.Get("verge.fnr").IsEmpty() {
+	if age, ok := v.Data.Get("soker.alder").AsInt(); ok && age < 18 && v.Data.Get("verge.fnr").IsEmpty() {
 		return []validation.Issue{validation.Error("verge.fnr", "verge.mangler")}, nil
 	}
 	return nil, nil
@@ -102,7 +107,8 @@ type DataAccessor interface {
 // DataMutator is the write side. Data write processors and instantiation hooks get it.
 type DataMutator interface {
 	DataAccessor
-	AddFormData(dataType string, doc *formdata.Document) (DataElementID, error)
+	NewFormData(dataType string) (*formdata.Document, error) // empty, complete, schema attached
+	AddFormData(dataType string, doc *formdata.Document) (DataElementID, error) // attaches the schema of dataType
 	AddBinary(dataType, contentType, filename string, content []byte) (DataElementID, error)
 	UpdateBinary(id DataElementID, contentType string, content []byte) error
 	Remove(id DataElementID) error
@@ -111,7 +117,7 @@ type DataMutator interface {
 
 It is one unit of work per request: data elements are loaded on first use and cached, hooks change documents in
 place, and the runtime saves once after the last hook by comparing each document with its previous state. A
-validator's accessor returns documents that fail on `Set`.
+validator's accessor returns private copies of the documents, so a `Set` in a validator changes the copy and never the stored data.
 
 Differences from .NET, on purpose:
 

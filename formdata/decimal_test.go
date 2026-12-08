@@ -81,7 +81,7 @@ func TestDecimalRoundTripThroughDocument(t *testing.T) {
 	}
 	total := Zero
 	for _, r := range rows {
-		if a, ok := r.Get("amount").Decimal(); ok {
+		if a, ok := r.Get("amount").AsDecimal(); ok {
 			total = total.Add(a)
 		}
 	}

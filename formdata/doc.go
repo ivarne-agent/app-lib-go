@@ -11,6 +11,10 @@
 // turns a misspelled path into an error with a suggestion, and CheckShape, the hard type check that a patch
 // must pass before it is saved. It is a type tree, not a validator: pattern, range and required are not checked here.
 //
+// A document with a schema is always complete: every property of the schema is there, null when unset, in every
+// object and row, the shape the .NET model serializes and the frontend's patches depend on (see complete.go).
+// AttachSchema gives a document built without a schema the schema of its data type.
+//
 // JSON Patch (RFC 6902) is applied with Document.ApplyPatch, atomically, with errors that tell the API layer
 // whether to answer 409 (a failed test), 422 (an operation that cannot be applied) or 400 (a malformed patch).
 //

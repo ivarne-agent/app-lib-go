@@ -42,7 +42,7 @@ func OnChangeOfData(dataType string, paths ...string) ValidateOption // task val
 type DataElementID = string
 type DataAccessor interface { Instance(); TaskID(); Language(); DataElements(); FormData(ctx, id); FormDataOfType(ctx, dataType);
 	Binary(ctx, id); Previous() DataAccessor }                        // as design/hooks.md
-type DataMutator interface { DataAccessor; AddFormData; AddBinary; UpdateBinary; Remove }  // as design/hooks.md
+type DataMutator interface { DataAccessor; NewFormData; AddFormData; AddBinary; UpdateBinary; Remove }  // as design/hooks.md
 var ErrDataElementNotFound, ErrMultipleDataElements error
 type HookError struct { Kind, Site string; Err error }               // errors.As; Unwrap
 
@@ -79,11 +79,11 @@ a.OnDataWrite("skjema", func(ctx context.Context, w *app.DataWrite) error {
 	if !w.Changed("soker.postnummer") {
 		return nil
 	}
-	code, _ := w.Data.Get("soker.postnummer").String()
+	code, _ := w.Data.Get("soker.postnummer").AsString()
 	return w.Data.Set("soker.poststed", lookupCity(ctx, code))
 })
 a.Validate("skjema", func(ctx context.Context, v *app.DataValidation) ([]validation.Issue, error) {
-	if age, ok := v.Data.Get("soker.alder").Int(); ok && age < 18 && v.Data.Get("verge.fnr").IsEmpty() {
+	if age, ok := v.Data.Get("soker.alder").AsInt(); ok && age < 18 && v.Data.Get("verge.fnr").IsEmpty() {
 		return []validation.Issue{validation.Error("verge.fnr", "verge.mangler")}, nil
 	}
 	return nil, nil
