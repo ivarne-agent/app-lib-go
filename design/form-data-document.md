@@ -105,8 +105,51 @@ func (v Value) Path() Path
 ```
 
 A path string that cannot be parsed is a programming error in the app. `Get` returns a missing `Value` that carries
-the error (`Value.Err()`), so reads can still be chained, and `Set`, `AddRow` and `Remove` return it. In tests a
-strict mode makes `Get` on a path that the schema does not have fail, which catches typos.
+the error (`Value.Err()`), so reads can still be chained, and `Set`, `AddRow` and `Remove` return it.
+
+## Checking path strings against the JSON Schema in development
+
+Wanted by the decision maker: a path string that does not exist in the data type's `*.schema.json` should be caught
+while developing, since the compiler cannot see it. A path that is valid in the schema but has no value yet is not
+an error, so the check is against the schema, never against the data.
+
+Three layers, cheapest first. They build on the same schema model the runtime already loads for coercion and list
+detection, so only the third is extra machinery.
+
+| Layer | When it reports | What it catches | What it misses |
+| --- | --- | --- | --- |
+| 1. Strict mode at run time | When the line runs, in development and in tests | Every path, also those built at run time | Code that is not exercised |
+| 2. Declared paths checked at startup | When the app starts | Paths declared on registration, in every environment | Paths used inside the hook body |
+| 3. Static analysis | In the editor and in CI, without running | Constant strings passed to `Document` methods | Paths built at run time, and calls where the data type cannot be determined |
+
+**1. Strict mode.** The document has a mode where `Get`, `Set`, `AddRow`, `Remove` and `Rows` fail on a path the
+schema does not have. The error names the path, the data type and the nearest existing property, for example
+`path "applicant.agee" is not in the schema of "model": "applicant" has no property "agee", did you mean "age"?`.
+The typed readers are checked too: `.Int()` on a property the schema types as `string` fails. Strict mode is on when
+the app runs locally through studioctl and in the `apptest` package, and off in deployed environments, where an
+unknown path is logged once per path as a warning and reads as missing. Whether `Set` should fail in production as
+well is open question 2.
+
+**2. Declared paths.** Registrations that name paths are checked when the app starts, in the way the .NET library
+validates service task registrations at startup. That covers the incremental validation option and anything similar:
+
+```go
+a.Validate("model", fn, app.OnChangeOf("applicant.age", "guardian.nationalId")) // both checked in a.Run
+```
+
+A wrong path here stops the app from starting in every environment, since it can never be right.
+
+**3. Static analysis.** An analyzer built on `golang.org/x/tools/go/analysis` that finds calls to `Document` methods
+with a constant string, works out the data type from the enclosing registration (`a.Validate("model", …)`), loads
+that schema from `App/models`, and reports unknown paths and reader type mismatches with file and line. It runs
+through `go vet -vettool`, as a golangci-lint plugin, or as a studioctl command. The same command can check the
+language-neutral files against the schema, which .NET does not do today: layout bindings, `validation.json`,
+`calculation.json`, prefill and `dataFields`. Not verified: how the analyzer can be shown in editors, since gopls
+does not load third-party analyzers as far as I know.
+
+Layer 1 belongs in the first version, since it is a flag on code that exists anyway. Layer 2 comes with the
+registrations that take paths. Layer 3 is a separate tool and can come later. Generated path constants (research 03,
+section 7.5) are an alternative to layer 3 that needs a generator instead of an analyzer.
 
 ## App code
 
@@ -149,5 +192,6 @@ frontend matches against its bindings.
 ## Open
 
 1. Whether unknown properties in a patch are rejected or kept (research 03, section 7.4).
-2. Whether `Set` on a path the schema does not have is an error in production, or only in the strict test mode.
+2. Whether `Set` on a path the schema does not have is an error in production, or only in strict mode. A write to an
+   unknown property would otherwise be stored, or rejected later, depending on question 1.
 3. The decimal type: own minimal type over the number text, or a dependency.
