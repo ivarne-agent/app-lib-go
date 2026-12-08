@@ -81,6 +81,8 @@ instance has no data element of that data type yet.
 - The rule is idempotent: entering a task again, for example after a return from a later task, creates nothing and
   keeps the data that is there.
 - A data type bound to several tasks is created at the first of them the instance enters.
+- Only `taskIds` binds a data type to tasks. The runtime does not read the older single `taskId`, and its data
+  type model has no such field.
 
 ## Accessor and mutator
 
