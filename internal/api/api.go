@@ -128,6 +128,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+p+"/api/authentication/keepAlive", s.handleKeepAlive)
 	mux.HandleFunc("PUT "+p+"/api/authentication/invalidatecookie", s.handleInvalidateCookie)
 
+	// Instances, data and parties (M1).
+	s.instanceRoutes(mux, p)
+
 	for _, st := range stubs {
 		method, path, _ := cutSpace(st.pattern)
 		mux.HandleFunc(method+" "+p+path, s.handleStub(st))
