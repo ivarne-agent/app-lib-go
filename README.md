@@ -20,6 +20,7 @@ Set by the decision maker during the research:
 | Date | Decision | Design |
 | --- | --- | --- |
 | 2026-12-08 | Form data is a dynamic document addressed by path strings, as `IFormDataWrapper` in .NET. Both the dotted path and JSON Pointer are accepted | [`design/form-data-document.md`](design/form-data-document.md) |
+| 2026-12-08 | Two shapes of hook: per data type for simple work on one document, and per task with an accessor or mutator for all data of the instance. Processors are registered per task | [`design/hooks.md`](design/hooks.md) |
 
 ## Reports
 
