@@ -5,8 +5,9 @@
 // of the data model field, and the optional properties are left out when empty.
 //
 // The constructors take a data model path in either syntax, dotted ("soker.adresse[2].gate") or JSON Pointer
-// ("/soker/adresse/2/gate"), and always store the dotted spelling, which is what the frontend matches against its
-// component bindings:
+// ("/soker/adresse/2/gate"), and keep it as written. The frontend matches the dotted spelling against its
+// component bindings, so an issue is sent with the dotted path whichever syntax the app used. A pointer token that
+// looks like a number cannot be converted without the document, see [Issue.NeedsResolve]:
 //
 //	validation.Error("verge.fnr", "verge.mangler")
 //	validation.Warning("soker.alder", "alder.hoy").WithParams(map[string]string{"max": "120"})
@@ -14,8 +15,7 @@ package validation
 
 import (
 	"encoding/json"
-	"fmt"
-	"strconv"
+	"errors"
 	"strings"
 
 	"altinn.studio/app-lib-go/formdata"
@@ -61,7 +61,8 @@ type Issue struct {
 	Severity Severity
 	// DataElementID is the data element the issue belongs to, empty for an issue about the task as a whole.
 	DataElementID string
-	// Field is the dotted path of the data model field, empty when the issue is not about one field.
+	// Field is the path of the data model field as the validator wrote it, dotted or JSON Pointer, empty when the
+	// issue is not about one field. It is sent to the frontend in the dotted spelling.
 	Field string
 	// ComponentID is the layout component the issue should show on, when it cannot be found from Field.
 	ComponentID string
@@ -93,47 +94,42 @@ func Warning(path, textKey string) Issue { return newIssue(SeverityWarning, path
 func Info(path, textKey string) Issue { return newIssue(SeverityInformational, path, textKey) }
 
 func newIssue(s Severity, path, textKey string) Issue {
-	return Issue{Severity: s, Field: Dotted(path), Code: textKey, CustomTextKey: textKey}
+	return Issue{Severity: s, Field: path, Code: textKey, CustomTextKey: textKey}
 }
 
-// Dotted returns path in the dotted spelling. A numeric JSON Pointer token after a property name is read as a row
-// index, as an app writing a field of a repeating group would mean it. A path that does not parse is returned as
-// it was written, so a typo shows up in the response instead of disappearing.
-func Dotted(path string) string {
-	if path == "" {
-		return ""
+// NeedsResolve reports whether Field is a JSON Pointer with a token that looks like a number ("/years/2020/sum"),
+// which is a row index or a property name depending on the data and the schema. The issue keeps the path as the
+// app wrote it until the runtime has resolved it against the document: set Field to the dotted spelling of
+// formdata.Document.Resolve(i.Field) when this is true. Until then the issue marshals with the raw pointer, never
+// with a guess.
+func (i Issue) NeedsResolve() bool {
+	if !strings.HasPrefix(i.Field, "/") {
+		return false
 	}
-	if path[0] == '/' {
-		return dottedFromPointer(path)
-	}
-	p, err := formdata.ParseDotted(path)
+	p, err := formdata.ParsePointer(i.Field)
 	if err != nil {
-		return path
+		return false
+	}
+	_, err = p.Dotted()
+	return errors.Is(err, formdata.ErrAmbiguous)
+}
+
+// wireField is the field as the frontend gets it: the dotted spelling. A dotted path is sent as written. A
+// JSON Pointer without a number-like token is converted. A path that cannot be converted (an ambiguous token that
+// is not resolved yet, an invalid escape, a typo) is sent as written, so it shows up in the response.
+func (i Issue) wireField() string {
+	if !strings.HasPrefix(i.Field, "/") {
+		return i.Field
+	}
+	p, err := formdata.ParsePointer(i.Field)
+	if err != nil {
+		return i.Field
 	}
 	d, err := p.Dotted()
 	if err != nil {
-		return path
+		return i.Field
 	}
 	return d
-}
-
-func dottedFromPointer(path string) string {
-	var b strings.Builder
-	for i, tok := range strings.Split(path[1:], "/") {
-		tok = strings.NewReplacer("~1", "/", "~0", "~").Replace(tok)
-		if n, err := strconv.Atoi(tok); err == nil && n >= 0 && strconv.Itoa(n) == tok && i > 0 {
-			fmt.Fprintf(&b, "[%d]", n)
-			continue
-		}
-		if tok == "" || strings.ContainsAny(tok, ".[]") || tok == "-" {
-			return path
-		}
-		if i > 0 {
-			b.WriteByte('.')
-		}
-		b.WriteString(tok)
-	}
-	return b.String()
 }
 
 // WithDescription returns a copy of i with a ready made description.
@@ -155,8 +151,8 @@ func (i Issue) WithRows(indexes ...int) Issue { i.RowIndexes = indexes; return i
 // is about; a data type validator does not need it.
 func (i Issue) OnElement(dataElementID string) Issue { i.DataElementID = dataElementID; return i }
 
-// wire is the JSON form: dataElementId, field, code, description and source are always present, null when empty,
-// as in .NET; the rest is left out when empty.
+// wire is the JSON form: dataElementId, field, code and description are always present, null when empty, as in
+// .NET; source is always present too, as an empty string when unset; the rest is left out when empty.
 type wire struct {
 	Severity             Severity          `json:"severity"`
 	DataElementID        *string           `json:"dataElementId"`
@@ -180,7 +176,7 @@ func ptr(s string) *string {
 
 // MarshalJSON implements json.Marshaler.
 func (i Issue) MarshalJSON() ([]byte, error) {
-	return json.Marshal(wire{i.Severity, ptr(i.DataElementID), ptr(i.Field), i.ComponentID, i.RowIndexes, ptr(i.Code),
+	return json.Marshal(wire{i.Severity, ptr(i.DataElementID), ptr(i.wireField()), i.ComponentID, i.RowIndexes, ptr(i.Code),
 		ptr(i.Description), i.Source, i.NoIncrementalUpdates, i.CustomTextKey, i.CustomTextParameters})
 }
 

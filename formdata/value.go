@@ -127,7 +127,7 @@ func (v Value) Float() (float64, bool) {
 		return 0, false
 	}
 	f, err := strconv.ParseFloat(v.n.s, 64)
-	return f, err == nil && !(f > 1.7976931348623157e308 || f < -1.7976931348623157e308)
+	return f, err == nil
 }
 
 // Decimal returns a number exactly. It is false for a number with an exponent beyond +-1000.

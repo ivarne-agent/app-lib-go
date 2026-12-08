@@ -1,6 +1,10 @@
 package formdata
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"strconv"
+)
 
 // ShapeError is one place where the document does not have the shape its schema describes.
 type ShapeError struct {
@@ -60,6 +64,8 @@ func (d *Document) shape(n *node, t *Type, at []segment, isRow bool, errs *[]Sha
 			bad("expected number, found %s", n.kind)
 		} else if _, ok := scanNumber(n.s); !ok {
 			bad("%q is not a number this runtime can read", n.s)
+		} else if outOfRange(n.s) {
+			bad("%s is out of range", n.s)
 		}
 	case KindInteger:
 		if n.kind != kNumber {
@@ -112,4 +118,10 @@ func addShapeError(errs *[]ShapeError, at []segment, unknown bool, key string, f
 		p = append(p, segment{kind: segKey, key: key})
 	}
 	*errs = append(*errs, ShapeError{Path: Path{p}, Unknown: unknown, Message: fmt.Sprintf(format, args...)})
+}
+
+// outOfRange reports whether a number does not fit a float64 (overflow; underflow to zero is accepted).
+func outOfRange(s string) bool {
+	_, err := strconv.ParseFloat(s, 64)
+	return errors.Is(err, strconv.ErrRange)
 }

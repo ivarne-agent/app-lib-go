@@ -14,6 +14,7 @@ import (
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/storage"
 )
 
@@ -392,7 +393,7 @@ func (s *Server) elementOr(w http.ResponseWriter, ref instanceRef, m *appModel, 
 // dataReadError answers for a failed read of a data element: a Storage status as itself, anything else (stored
 // content that is not valid form data, a broken schema) as 500.
 func (s *Server) dataReadError(w http.ResponseWriter, r *http.Request, err error, elementID string) {
-	if httpStatus(err) != 0 {
+	if httpx.StatusOf(err) != 0 {
 		s.storageError(w, r, err, "data element "+elementID)
 		return
 	}
@@ -558,7 +559,7 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 	saved, err := s.saveWork(r.Context(), m, in, work.Changed, outcome)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "saving form data failed", "instance", in.ID, "error", err)
-		if httpStatus(err) != 0 {
+		if httpx.StatusOf(err) != 0 {
 			s.storageError(w, r, err, "saving form data")
 		} else {
 			writeProblem(w, http.StatusInternalServerError, "", nil)

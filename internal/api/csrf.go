@@ -7,7 +7,8 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"net/http"
-	"strings"
+
+	"altinn.studio/app-lib-go/internal/auth"
 )
 
 // Cookie and header names the frontend knows (src/common/ts/http-client/src/xsrfToken.ts) and the .NET app sets
@@ -74,15 +75,24 @@ func validCookieToken(s string) bool {
 	return err == nil && len(b) == csrfCookieTokenBytes
 }
 
-// csrfExempt lists the mutating endpoints the .NET controllers leave without the antiforgery filter
-// (research/01 section 3.2, verified against AuthenticationController and PartiesController).
-func csrfExempt(method, path string) bool {
-	p := strings.ToLower(path)
-	switch method {
-	case http.MethodPut:
-		return strings.HasSuffix(p, "/api/authentication/invalidatecookie") || strings.Contains(p, "/api/v1/parties/")
-	case http.MethodPost:
-		return strings.HasSuffix(p, "/api/v1/parties/validateinstantiation")
+// csrfExemptPatterns are the mutating routes the .NET controllers leave without the antiforgery filter (research/01
+// section 3.2, verified against AuthenticationController and PartiesController), as ServeMux patterns. Matching the
+// pattern, not the request path, means no path text (a %2F-encoded segment, say) can make another route exempt.
+var csrfExemptPatterns = map[string]bool{
+	"PUT /{org}/{app}/api/authentication/invalidatecookie":   true,
+	"PUT /{org}/{app}/api/v1/parties/{partyId}":              true,
+	"POST /{org}/{app}/api/v1/parties/validateInstantiation": true,
+}
+
+// cookieAuthenticated reports whether the request carries either token cookie. .NET looks only at AltinnStudioRuntime
+// (ValidateAntiforgeryTokenIfAuthCookieAuthorizationFilter), although its authentication handler also accepts
+// .ALTINNTOKEN. That leaves a cross-site request with the legacy cookie unchecked, so this runtime deliberately
+// checks both, and also a request that has a bearer header next to a cookie, as .NET does.
+func cookieAuthenticated(r *http.Request, runtimeCookieName string) bool {
+	for _, name := range []string{runtimeCookieName, auth.AltinnTokenCookie} {
+		if c, err := r.Cookie(name); err == nil && c.Value != "" {
+			return true
+		}
 	}
 	return false
 }

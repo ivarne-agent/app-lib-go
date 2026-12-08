@@ -8,9 +8,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/register"
 )
 
@@ -155,3 +158,111 @@ func TestFake(t *testing.T) {
 		t.Error("Err must be returned")
 	}
 }
+
+// gated is a Client whose answers wait for release, so tests can overlap calls.
+type gated struct {
+	calls   atomic.Int32
+	release chan struct{}
+}
+
+func (g *gated) GetUserProfile(_ context.Context, _ string, id int) (*UserProfile, error) {
+	g.calls.Add(1)
+	<-g.release
+	name := "name"
+	return &UserProfile{UserID: id, UserName: &name, Party: &register.Party{PartyID: id, Name: "party"}}, nil
+}
+
+func TestCachedConcurrentMissesMakeOneUpstreamCall(t *testing.T) {
+	g := &gated{release: make(chan struct{})}
+	c := NewCached(g, time.Minute)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := c.GetUserProfile(context.Background(), "t", 1); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	time.Sleep(100 * time.Millisecond) // let every caller reach the cache
+	close(g.release)
+	wg.Wait()
+	if got := g.calls.Load(); got != 1 {
+		t.Fatalf("%d upstream calls for 20 concurrent misses, want 1", got)
+	}
+}
+
+func TestCachedValueCannotBeChangedByCaller(t *testing.T) {
+	f := NewFake(&UserProfile{UserID: 1, UserName: ptr("orig"), Party: &register.Party{PartyID: 1, Name: "orig"}})
+	c := NewCached(f, time.Minute)
+	ctx := context.Background()
+	for range 2 { // first answer is the one stored, second a hit
+		p, err := c.GetUserProfile(ctx, "t", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		*p.UserName = "mutated"
+		p.Party.Name = "mutated"
+		p.PartyID = 99
+	}
+	p, _ := c.GetUserProfile(ctx, "t", 1)
+	if *p.UserName != "orig" || p.Party.Name != "orig" || p.PartyID != 0 {
+		t.Fatalf("cache served a caller's mutation: %+v", p)
+	}
+}
+
+func TestCachedHasASizeBoundAndDropsExpiredEntries(t *testing.T) {
+	f := NewFake()
+	for i := 1; i <= 10; i++ {
+		f.Profiles[i] = &UserProfile{UserID: i}
+	}
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	c := NewCached(f, time.Minute)
+	c.now = func() time.Time { return now }
+	c.maxEntries = 4
+	ctx := context.Background()
+	for i := 1; i <= 10; i++ {
+		if _, err := c.GetUserProfile(ctx, "t", i); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(c.entries); n > 4 {
+			t.Fatalf("%d entries, bound is 4", n)
+		}
+	}
+	now = now.Add(2 * time.Minute)
+	if _, err := c.GetUserProfile(ctx, "t", 1); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(c.entries); n != 1 {
+		t.Fatalf("%d entries after expiry, want only the fresh one", n)
+	}
+}
+
+func TestFakeReturnsCopiesSoCallerMutationDoesNotLeak(t *testing.T) {
+	f := NewFake(&UserProfile{UserID: 1, UserName: ptr("orig"), Party: &register.Party{PartyID: 1, Name: "orig"}})
+	for range 2 {
+		p, err := f.GetUserProfile(context.Background(), "t", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if *p.UserName != "orig" || p.Party.Name != "orig" {
+			t.Fatalf("saw an earlier caller's change: %+v", p)
+		}
+		*p.UserName = "mutated"
+		p.Party.Name = "mutated"
+	}
+}
+
+func TestStatusErrorUnwrapsToHTTPXError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "x", 403) }))
+	defer srv.Close()
+	c, _ := New(Config{BaseURL: srv.URL})
+	_, err := c.GetUserProfile(context.Background(), "t", 1)
+	var he *httpx.Error
+	if !errors.As(err, &he) || he.Status != 403 {
+		t.Fatalf("err = %v, want it to unwrap to *httpx.Error", err)
+	}
+}
+
+func ptr(s string) *string { return &s }

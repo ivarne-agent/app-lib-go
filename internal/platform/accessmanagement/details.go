@@ -4,14 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"sync"
 
 	"altinn.studio/app-lib-go/internal/platform/profile"
 	"altinn.studio/app-lib-go/internal/platform/register"
 )
-
-func atoi(s string) (int, error) { return strconv.Atoi(s) }
 
 // Details is Authenticated.User.Details: everything the app knows about a logged-in user's parties.
 type Details struct {

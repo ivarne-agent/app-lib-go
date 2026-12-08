@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"altinn.studio/app-lib-go/internal/api"
 )
 
 type fakeRefresher struct {
@@ -202,5 +205,81 @@ func TestCSRFCanBeDisabled(t *testing.T) {
 		cookies: []*http.Cookie{{Name: "AltinnStudioRuntime", Value: e.token(nil)}}})
 	if w.Code != http.StatusNotImplemented {
 		t.Fatalf("status = %d, want 501", w.Code)
+	}
+}
+
+// Every mutating route, derived from the route table, rejects a cookie-authenticated request without a valid XSRF
+// header, whichever cookie carried the token, except the three routes the .NET controllers leave without the
+// antiforgery filter. Bearer requests are never checked.
+func TestCSRFAppliesToEveryMutatingRouteAndCookie(t *testing.T) {
+	exempt := map[string]bool{
+		"PUT /{org}/{app}/api/authentication/invalidatecookie":   true,
+		"PUT /{org}/{app}/api/v1/parties/{partyId}":              true,
+		"POST /{org}/{app}/api/v1/parties/validateInstantiation": true,
+	}
+	e := newEnv(t, envOpts{})
+	tok := e.token(nil)
+	runtime := &http.Cookie{Name: "AltinnStudioRuntime", Value: tok}
+	legacy := &http.Cookie{Name: ".ALTINNTOKEN", Value: tok}
+
+	var asToken *http.Cookie
+	var header string
+	for _, c := range e.do(request{path: "/ttd/testapp", cookies: []*http.Cookie{runtime}}).Result().Cookies() {
+		switch c.Name {
+		case "AS-XSRF-TOKEN":
+			asToken = c
+		case "XSRF-TOKEN":
+			header = c.Value
+		}
+	}
+	if asToken == nil || header == "" {
+		t.Fatal("index page did not issue the cookie pair")
+	}
+
+	repl := strings.NewReplacer("{org}", "ttd", "{app}", "testapp", "{partyId}", "50002",
+		"{instanceGuid}", "00000000-0000-0000-0000-000000000001")
+	rejected := func(w *httptest.ResponseRecorder) bool {
+		return w.Code == http.StatusBadRequest && strings.Contains(w.Body.String(), "antiforgery")
+	}
+	mutating := 0
+	for _, pattern := range api.RoutePatterns() {
+		method, path, _ := strings.Cut(pattern, " ")
+		if method == http.MethodGet {
+			continue
+		}
+		mutating++
+		path = repl.Replace(path)
+		for name, cookie := range map[string]*http.Cookie{"runtime cookie": runtime, ".ALTINNTOKEN": legacy} {
+			t.Run(pattern+" "+name, func(t *testing.T) {
+				without := e.do(request{method: method, path: path, cookies: []*http.Cookie{cookie, asToken}})
+				if got := rejected(without); got == exempt[pattern] {
+					t.Errorf("without the XSRF header: rejected = %v, want %v (status %d)", got, !exempt[pattern], without.Code)
+				}
+				with := e.do(request{method: method, path: path, cookies: []*http.Cookie{cookie, asToken}, headers: map[string]string{"X-XSRF-TOKEN": header}})
+				if rejected(with) {
+					t.Errorf("with a valid XSRF pair: rejected, status %d", with.Code)
+				}
+			})
+		}
+		t.Run(pattern+" bearer", func(t *testing.T) {
+			if w := e.do(request{method: method, path: path, headers: map[string]string{"Authorization": "Bearer " + tok}}); rejected(w) {
+				t.Errorf("bearer request was checked for XSRF: status %d", w.Code)
+			}
+		})
+	}
+	if mutating < 5 {
+		t.Fatalf("only %d mutating routes found; the route table is not being read", mutating)
+	}
+}
+
+// A %2F in a path segment must not make a route look like one of the exempt party routes.
+func TestCSRFNotSkippedByEncodedSlashInPath(t *testing.T) {
+	e := newEnv(t, envOpts{})
+	for _, cookie := range []string{"AltinnStudioRuntime", ".ALTINNTOKEN"} {
+		w := e.do(request{method: http.MethodPut, path: "/ttd/testapp/instances/50002/x%2Fapi%2Fv1%2Fparties%2Fy/process/next",
+			cookies: []*http.Cookie{{Name: cookie, Value: e.token(nil)}}})
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400 from the antiforgery check", cookie, w.Code)
+		}
 	}
 }

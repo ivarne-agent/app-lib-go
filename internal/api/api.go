@@ -95,7 +95,12 @@ func New(d Deps) (http.Handler, error) {
 	return h, nil
 }
 
-func (s *Server) routes(mux *http.ServeMux) {
+// router is what the route tables register on; *http.ServeMux is one, and tests use another to list the patterns.
+type router interface {
+	HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request))
+}
+
+func (s *Server) routes(mux router) {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { writeText(w, http.StatusOK, "Healthy") })
 
 	const p = "/{org}/{app}"
@@ -175,11 +180,8 @@ func securityHeaders(next http.Handler) http.Handler {
 func (s *Server) csrfCheck(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The antiforgery check is an MVC filter, so it only runs for a request that found a route.
-		if _, pattern := s.mux.Handler(r); pattern == "" || s.cfg.DisableCSRFCheck || safeMethod(r.Method) || csrfExempt(r.Method, r.URL.Path) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		if c, err := r.Cookie(s.cfg.RuntimeCookieName); err != nil || c.Value == "" {
+		_, pattern := s.mux.Handler(r)
+		if pattern == "" || s.cfg.DisableCSRFCheck || safeMethod(r.Method) || csrfExemptPatterns[pattern] || !cookieAuthenticated(r, s.cfg.RuntimeCookieName) {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
 	"altinn.studio/app-lib-go/internal/api"
 )
-
-// DataElementID is the id of a data element of the instance. A data element that a hook adds gets a temporary id
-// from [DataMutator.AddFormData] and [DataMutator.AddBinary] that is valid for the rest of the request only.
-type DataElementID = string
 
 // Errors returned by [DataAccessor] and [DataMutator]; test them with errors.Is.
 var (
@@ -39,12 +36,12 @@ type DataAccessor interface {
 	// are included, removed ones are not.
 	DataElements() []instance.DataElement
 	// FormData returns the document of a form data element.
-	FormData(ctx context.Context, id DataElementID) (*formdata.Document, error)
+	FormData(ctx context.Context, id string) (*formdata.Document, error)
 	// FormDataOfType returns the document of the one data element of a data type. It fails with
 	// [ErrDataElementNotFound] or [ErrMultipleDataElements] when there is not exactly one.
 	FormDataOfType(ctx context.Context, dataType string) (*formdata.Document, error)
 	// Binary returns the content of a data element, such as an attachment.
-	Binary(ctx context.Context, id DataElementID) ([]byte, error)
+	Binary(ctx context.Context, id string) ([]byte, error)
 	// Previous is the state before the changes of this request. Its documents are copies, and a data
 	// element that this request created or added is not found there.
 	Previous() DataAccessor
@@ -57,22 +54,14 @@ type DataMutator interface {
 	DataAccessor
 	// AddFormData adds a form data element of the data type. The document is saved as it is after the last
 	// hook, so it can be changed after adding.
-	AddFormData(dataType string, doc *formdata.Document) (DataElementID, error)
+	AddFormData(dataType string, doc *formdata.Document) (string, error)
 	// AddBinary adds a data element with binary content, such as an attachment or a generated file.
-	AddBinary(dataType, contentType, filename string, content []byte) (DataElementID, error)
+	AddBinary(dataType, contentType, filename string, content []byte) (string, error)
 	// UpdateBinary replaces the content of a binary data element.
-	UpdateBinary(id DataElementID, contentType string, content []byte) error
+	UpdateBinary(id string, contentType string, content []byte) error
 	// Remove deletes a data element.
-	Remove(id DataElementID) error
+	Remove(id string) error
 }
-
-// DataOutcome is what the hooks of a request did to the instance besides changing the documents of the request in
-// place, and what the handler carries out when it saves. It is the type of the seam, see api.DataOutcome.
-type (
-	DataOutcome   = api.DataOutcome
-	AddedData     = api.AddedData
-	UpdatedBinary = api.UpdatedBinary
-)
 
 // state is what the unit of work knows about one data element.
 type state struct {
@@ -101,14 +90,17 @@ type unit struct {
 	staged int
 }
 
+// newUnit makes the unit of work of w. The unit keeps its own copy of w.Changed, in which a created element has the
+// id the unit assigned, so the caller's list is not written to.
 func newUnit(w api.DataWork, ro bool) *unit {
+	w.Changed = slices.Clone(w.Changed)
 	u := &unit{w: w, ro: ro, byID: map[string]*state{}}
 	if w.Instance != nil {
 		for _, el := range w.Instance.Data {
 			u.put(&state{el: el})
 		}
 	}
-	for _, c := range w.Changed {
+	for i, c := range w.Changed {
 		st := u.byID[c.DataElement.ID]
 		if st == nil || c.DataElement.ID == "" {
 			el := c.DataElement
@@ -122,6 +114,7 @@ func newUnit(w api.DataWork, ro bool) *unit {
 			st.el.DataType = c.DataType
 		}
 		st.doc, st.prev, st.loaded, st.inWork, st.created = c.Current, c.Previous, true, true, c.Previous == nil
+		w.Changed[i].DataElement = st.el
 	}
 	return u
 }
@@ -179,7 +172,7 @@ func (u *unit) load(ctx context.Context, st *state) error {
 	return nil
 }
 
-func (u *unit) FormData(ctx context.Context, id DataElementID) (*formdata.Document, error) {
+func (u *unit) FormData(ctx context.Context, id string) (*formdata.Document, error) {
 	st, err := u.find(id)
 	if err != nil {
 		return nil, err
@@ -213,11 +206,17 @@ func (u *unit) FormDataOfType(ctx context.Context, dataType string) (*formdata.D
 	return u.FormData(ctx, found.el.ID)
 }
 
-func (u *unit) Binary(ctx context.Context, id DataElementID) ([]byte, error) {
+func (u *unit) Binary(ctx context.Context, id string) ([]byte, error) {
 	st, err := u.find(id)
 	if err != nil {
 		return nil, err
 	}
+	return u.binary(ctx, st)
+}
+
+// binary returns the content of st, loading it on first use; st may be a removed element.
+func (u *unit) binary(ctx context.Context, st *state) ([]byte, error) {
+	id := st.el.ID
 	if !st.binLoad && !st.binSet {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -259,7 +258,7 @@ func (p previous) DataElements() []instance.DataElement {
 	return out
 }
 
-func (p previous) FormData(ctx context.Context, id DataElementID) (*formdata.Document, error) {
+func (p previous) FormData(ctx context.Context, id string) (*formdata.Document, error) {
 	st := p.u.byID[id]
 	if st == nil || !p.existed(st) {
 		return nil, fmt.Errorf("%w in the previous state: %q", ErrDataElementNotFound, id)
@@ -290,7 +289,7 @@ func (p previous) FormDataOfType(ctx context.Context, dataType string) (*formdat
 	return p.FormData(ctx, found.el.ID)
 }
 
-func (p previous) Binary(ctx context.Context, id DataElementID) ([]byte, error) {
+func (p previous) Binary(ctx context.Context, id string) ([]byte, error) {
 	st := p.u.byID[id]
 	if st == nil || !p.existed(st) {
 		return nil, fmt.Errorf("%w in the previous state: %q", ErrDataElementNotFound, id)
@@ -298,13 +297,13 @@ func (p previous) Binary(ctx context.Context, id DataElementID) ([]byte, error) 
 	if st.binSet { // replaced by a hook: the original is not kept
 		return nil, fmt.Errorf("previous content of %q is not available after UpdateBinary", id)
 	}
-	return p.u.Binary(ctx, id)
+	return p.u.binary(ctx, st)
 }
 
 // mutator adds the write side to a unit.
 type mutator struct{ *unit }
 
-func (m mutator) AddFormData(dataType string, doc *formdata.Document) (DataElementID, error) {
+func (m mutator) AddFormData(dataType string, doc *formdata.Document) (string, error) {
 	if dataType == "" || doc == nil {
 		return "", errors.New("AddFormData: data type and document are required")
 	}
@@ -314,7 +313,7 @@ func (m mutator) AddFormData(dataType string, doc *formdata.Document) (DataEleme
 	return st.el.ID, nil
 }
 
-func (m mutator) AddBinary(dataType, contentType, filename string, content []byte) (DataElementID, error) {
+func (m mutator) AddBinary(dataType, contentType, filename string, content []byte) (string, error) {
 	if dataType == "" {
 		return "", errors.New("AddBinary: data type is required")
 	}
@@ -324,7 +323,7 @@ func (m mutator) AddBinary(dataType, contentType, filename string, content []byt
 	return st.el.ID, nil
 }
 
-func (m mutator) UpdateBinary(id DataElementID, contentType string, content []byte) error {
+func (m mutator) UpdateBinary(id string, contentType string, content []byte) error {
 	st, err := m.find(id)
 	if err != nil {
 		return err
@@ -333,7 +332,7 @@ func (m mutator) UpdateBinary(id DataElementID, contentType string, content []by
 	return nil
 }
 
-func (m mutator) Remove(id DataElementID) error {
+func (m mutator) Remove(id string) error {
 	st, err := m.find(id)
 	if err != nil {
 		return err
@@ -343,14 +342,14 @@ func (m mutator) Remove(id DataElementID) error {
 }
 
 // outcome collects what the hooks did, in the order the data elements were first seen.
-func (u *unit) outcome() DataOutcome {
-	var o DataOutcome
+func (u *unit) outcome() api.DataOutcome {
+	var o api.DataOutcome
 	for _, st := range u.order {
 		switch {
 		case st.added && st.removed:
 			// added and removed again: nothing to do
 		case st.added:
-			a := AddedData{TempID: st.el.ID, DataType: st.el.DataType, ContentType: st.el.ContentType, Filename: st.el.Filename}
+			a := api.AddedData{TempID: st.el.ID, DataType: st.el.DataType, ContentType: st.el.ContentType, Filename: st.el.Filename}
 			if st.doc != nil {
 				a.Document = st.doc
 			} else {
@@ -361,7 +360,7 @@ func (u *unit) outcome() DataOutcome {
 			o.Removed = append(o.Removed, st.el.ID)
 		default:
 			if st.binSet {
-				o.Updated = append(o.Updated, UpdatedBinary{ID: st.el.ID, ContentType: st.el.ContentType, Content: st.binary})
+				o.Updated = append(o.Updated, api.UpdatedBinary{ID: st.el.ID, ContentType: st.el.ContentType, Content: st.binary})
 			}
 			if st.loaded && !st.inWork && !st.doc.Equal(st.prev) {
 				o.Changed = append(o.Changed, api.ChangedData{DataElement: st.el, DataType: st.el.DataType, Previous: st.prev, Current: st.doc})

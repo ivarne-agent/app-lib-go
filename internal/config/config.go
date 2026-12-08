@@ -216,6 +216,9 @@ func FromEnv(environ []string) (Config, error) {
 // IsDevelopment reports whether the runner marked this as a local development run.
 func (c Config) IsDevelopment() bool { return strings.EqualFold(c.Environment, "Development") }
 
+// IsProduction is IHostEnvironment.IsProduction: the environment is "Production", whatever the case.
+func (c Config) IsProduction() bool { return strings.EqualFold(c.Environment, "Production") }
+
 // AllowsFrontendVersionOverride reports whether ?frontendVersion= may point the page at another bundle. .NET allows it
 // in Development and Staging only (FrontendVersionOverride.GetAssetBaseUrl).
 func (c Config) AllowsFrontendVersionOverride() bool {

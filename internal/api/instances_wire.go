@@ -193,18 +193,14 @@ func plainProcess(p *instance.ProcessState) *wireProcess {
 		CurrentTask: taskInfo(p.CurrentTask), Ended: p.Ended, EndEvent: optString(p.EndEvent)}
 }
 
-// appBaseLink is SelfLinkHelper.SetInstanceAppSelfLinks: https and the request's host, the path up to /instances, then
+// appInstanceLink is SelfLinkHelper.SetInstanceAppSelfLinks: https and the request's host, the path up to /instances, then
 // the instance id. The scheme is always https, as in .NET, whatever the front door used.
 func appInstanceLink(r *http.Request, in *instance.Instance) string {
 	link := "https://" + r.Host + r.URL.Path
 	if i := strings.Index(strings.ToLower(link), "/instances"); i > 0 {
 		link = link[:i] + "/instances"
 	}
-	link += "/" + in.ID
-	if !strings.HasSuffix(strings.ToLower(link), strings.ToLower(in.ID)) {
-		link += in.ID
-	}
-	return link
+	return link + "/" + in.ID
 }
 
 // instanceResponse converts a Storage instance. process is the already converted process state (plain or enriched).

@@ -76,15 +76,23 @@ func checkAuthenticationLevel(r Result, claims []Claim) (required string, ok boo
 	if min == nil {
 		return "", true
 	}
-	level := toInt(claimLevel(claims))
 	required = min.Value
-	if level >= toInt(min.Value) {
+	minLevel, valid := parseLevel(min.Value)
+	if !valid {
+		return required, false
+	}
+	level := toInt(claimLevel(claims))
+	if level >= minLevel {
 		return "", true
 	}
 
 	if _, isOrg := ClaimValue(claims, claimOrg); isOrg {
 		if orgObl := findObligation(obligationMinLevelOrg, r.Obligations); orgObl != nil {
-			if level >= toInt(orgObl.Value) {
+			orgLevel, valid := parseLevel(orgObl.Value)
+			if !valid {
+				return orgObl.Value, false
+			}
+			if level >= orgLevel {
 				return "", true
 			}
 			required = orgObl.Value
@@ -93,7 +101,11 @@ func checkAuthenticationLevel(r Result, claims []Claim) (required string, ok boo
 
 	if IsSystemUser(claims) {
 		if sysObl := findObligation(obligationMinLevelSys, r.Obligations); sysObl != nil {
-			if toInt(sysObl.Value) <= systemUserLevel || toInt(min.Value) <= systemUserLevel {
+			sysLevel, valid := parseLevel(sysObl.Value)
+			if !valid {
+				return sysObl.Value, false
+			}
+			if sysLevel <= systemUserLevel || minLevel <= systemUserLevel {
 				return "", true
 			}
 			required = sysObl.Value
@@ -102,12 +114,26 @@ func checkAuthenticationLevel(r Result, claims []Claim) (required string, ok boo
 	return required, false
 }
 
+// parseLevel reads an obligation value, which must be a plain non-negative integer.
+//
+// Deliberate difference from .NET: Convert.ToInt32 throws on text such as "abc", "" or "3.0", so the .NET caller
+// fails the request with an exception, while it accepts "-1" and "+3". Here every such value denies the request
+// (the obligation value is reported as the required level), so a malformed policy can never permit a caller.
+func parseLevel(s string) (int, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" || strings.Trim(s, "0123456789") != "" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s)
+	return n, err == nil
+}
+
 func claimLevel(claims []Claim) string {
 	v, _ := ClaimValue(claims, claimAuthLevel)
 	return v
 }
 
-// toInt is Convert.ToInt32 for the values the PDP and tokens carry; unparsable text counts as 0.
+// toInt reads the caller's level claim; unparsable text counts as 0, the restrictive side.
 func toInt(s string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil {

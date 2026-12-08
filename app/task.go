@@ -1,10 +1,6 @@
 package app
 
 import (
-	"strconv"
-	"strings"
-	"unicode"
-
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
 )
@@ -26,9 +22,10 @@ type taskWriteReg struct {
 }
 
 type taskValidateReg struct {
-	fn   TaskValidateFunc
-	opts validatorOpts
-	site site
+	fn       TaskValidateFunc
+	site     site
+	filtered bool                // OnChangeOfData was given
+	relevant map[string][]string // OnChangeOfData: the paths of each data type a change must touch
 }
 
 // ID returns the task id.
@@ -39,7 +36,7 @@ func (t *Task) ID() string { return t.id }
 // changes of the request. Documents are changed in place, and what the hook adds or removes is saved after the last hook.
 // Hooks of a task run in registration order. A returned error aborts the request.
 func (t *Task) OnDataWrite(fn TaskDataWriteFunc) {
-	s := callerSite(1)
+	s := callerSite()
 	t.h.register(s, "Task("+t.id+").OnDataWrite", func() {
 		if fn == nil {
 			t.h.fail(s, "Task(%q).OnDataWrite: fn is nil", t.id)
@@ -53,14 +50,18 @@ func (t *Task) OnDataWrite(fn TaskDataWriteFunc) {
 // for all data of the instance, so it can return issues that span data elements, attachments included. Return the
 // data element an issue is about with validation.Issue.OnElement. Use [OnChangeOfData] to skip the validator
 // in incremental validation when the data it reads did not change.
-func (t *Task) Validate(fn TaskValidateFunc, opts ...ValidateOption) {
-	s := callerSite(1)
+func (t *Task) Validate(fn TaskValidateFunc, opts ...TaskValidateOption) {
+	s := callerSite()
 	t.h.register(s, "Task("+t.id+").Validate", func() {
 		if fn == nil {
 			t.h.fail(s, "Task(%q).Validate: fn is nil", t.id)
 			return
 		}
-		t.validate = append(t.validate, taskValidateReg{fn, buildOpts(opts), s})
+		r := taskValidateReg{fn: fn, site: s}
+		for _, o := range opts {
+			o(&r)
+		}
+		t.validate = append(t.validate, r)
 	})
 }
 
@@ -114,43 +115,10 @@ func touches(changed []formdata.Path, path string) bool {
 	if err != nil {
 		return false
 	}
-	qt := tokens(q)
 	for _, c := range changed {
-		if related(qt, tokens(c)) {
+		if q.Overlaps(c) {
 			return true
 		}
 	}
 	return false
-}
-
-func tokens(p formdata.Path) []string {
-	if p.IsRoot() {
-		return nil
-	}
-	return strings.Split(p.Pointer()[1:], "/")
-}
-
-func isIndex(tok string) bool {
-	if tok == "" {
-		return false
-	}
-	_, err := strconv.Atoi(tok)
-	return err == nil && !strings.ContainsFunc(tok, func(r rune) bool { return !unicode.IsDigit(r) })
-}
-
-// related walks both token lists; a query without a row index matches a changed path with one.
-func related(q, c []string) bool {
-	i, j := 0, 0
-	for i < len(q) && j < len(c) {
-		switch {
-		case q[i] == c[j]:
-			i++
-			j++
-		case isIndex(c[j]) && !isIndex(q[i]):
-			j++
-		default:
-			return false
-		}
-	}
-	return true
 }

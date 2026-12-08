@@ -27,6 +27,7 @@ const (
 	defaultBackoff     = 100 * time.Millisecond
 	maxBackoff         = 2 * time.Second
 	defaultMaxBodySize = 64 << 20
+	maxRedirects       = 10
 )
 
 // RequestHook is called for every attempt, after the request is built and before it is sent. It adds headers
@@ -43,6 +44,7 @@ type Client struct {
 	backoff     time.Duration
 	maxBodySize int64
 	retries     int
+	timeout     *time.Duration // set by WithTimeout, applied after all options
 }
 
 // Option configures a Client.
@@ -53,13 +55,8 @@ func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.hc = hc
 
 // WithTimeout sets the timeout of one attempt, response body included. Zero means no timeout.
 // The default is 30 seconds. It overrides the timeout of a client given with WithHTTPClient.
-func WithTimeout(d time.Duration) Option {
-	return func(c *Client) {
-		hc := *c.hc
-		hc.Timeout = d
-		c.hc = &hc
-	}
-}
+// The option order does not matter.
+func WithTimeout(d time.Duration) Option { return func(c *Client) { c.timeout = &d } }
 
 // WithRetries sets how many times an idempotent request is repeated after a transient failure. Zero disables
 // retries. The default is 2.
@@ -91,7 +88,7 @@ func New(baseURL string, opts ...Option) (*Client, error) {
 	}
 	c := &Client{
 		base:        u,
-		hc:          &http.Client{Timeout: defaultTimeout},
+		hc:          NewHTTPClient(),
 		log:         slog.New(slog.DiscardHandler),
 		retries:     defaultRetries,
 		backoff:     defaultBackoff,
@@ -101,7 +98,43 @@ func New(baseURL string, opts ...Option) (*Client, error) {
 	for _, o := range opts {
 		o(c)
 	}
+	if c.hc == nil {
+		c.hc = NewHTTPClient()
+	}
+	if c.timeout != nil {
+		hc := *c.hc
+		hc.Timeout = *c.timeout
+		c.hc = &hc
+	}
 	return c, nil
+}
+
+// NewHTTPClient returns the default http.Client for platform clients: a 30 second timeout per attempt and a
+// redirect policy that follows redirects to the same host only. A redirect to another host is an error, so
+// headers such as PlatformAccessToken and the subscription key never reach a host the client was not
+// configured for. (Go drops Authorization on its own, but not custom headers.)
+func NewHTTPClient() *http.Client {
+	return &http.Client{Timeout: defaultTimeout, CheckRedirect: sameHostRedirects}
+}
+
+func sameHostRedirects(req *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return fmt.Errorf("stopped after %d redirects", maxRedirects)
+	}
+	if req.URL.Host != via[0].URL.Host {
+		return fmt.Errorf("refusing redirect to another host (%s)", req.URL.Hostname())
+	}
+	return nil
+}
+
+// checkPath rejects a request path that would be resolved or mangled when joined onto the base URL.
+func checkPath(p string) error {
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "" || seg == "." || seg == ".." || strings.ContainsAny(seg, `%\`) {
+			return fmt.Errorf("unsafe request path %q: segments must be non-empty, not . or .., and without %% or \\", p)
+		}
+	}
+	return nil
 }
 
 // Request describes one call.
@@ -134,6 +167,9 @@ type Response struct {
 
 // Do sends the request and returns the response if the status is 2xx. Any other status is an *Error.
 func (c *Client) Do(ctx context.Context, r Request) (*Response, error) {
+	if err := checkPath(r.Path); err != nil {
+		return nil, err
+	}
 	target := c.base.JoinPath(r.Path)
 	if len(r.Query) > 0 {
 		target.RawQuery = r.Query.Encode()

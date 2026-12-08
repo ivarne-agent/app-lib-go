@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"altinn.studio/app-lib-go/instance"
 	"altinn.studio/app-lib-go/internal/auth"
@@ -76,18 +77,31 @@ func (s *Server) storageError(w http.ResponseWriter, r *http.Request, err error,
 	}
 }
 
-// instanceRef is the instance a request names, after the Storage read.
+// instanceRef is the instance a request names, after the Storage read and the check that it is the one the path names.
+// Its id is the fetched instance's, never the path's.
 type instanceRef struct {
-	PartyID int
+	PartyID int // the owner party of the fetched instance
 	GUID    string
 	Inst    *instance.Instance
 }
 
-func (ir instanceRef) id() string { return strconv.Itoa(ir.PartyID) + "/" + ir.GUID }
+func (ir instanceRef) id() string { return ir.Inst.ID }
+
+// writeInstanceNotFound is the answer for an instance Storage does not return, and also for one that exists but is
+// not the one the path names. The two must be indistinguishable. what is built from the path.
+func writeInstanceNotFound(w http.ResponseWriter, what string) {
+	writeTitled(w, http.StatusNotFound, "", "Not Found", what+" was not found", nil)
+}
 
 // loadInstance is the first step of every instance endpoint: parse the route values, read the instance from Storage
 // with the user's token and map its 401/403/404. A route value that does not parse is a 404, as the .NET route
-// constraints {:int} and {:guid} make it. The instance must belong to this app.
+// constraints {:int} and {:guid} make it.
+//
+// Storage finds an instance by its guid and ignores the party in the path, and this runtime never calls the PDP, so
+// the path is checked here against what Storage returned: the party must be the instance owner and the instance must
+// belong to this app. A mismatch is a 404, the answer for an instance that does not exist. .NET returns the same 404
+// when Storage does not know the guid; answering 403 instead would tell a caller that a guid exists under another
+// party or app, which nothing needs. Everything after this call uses the fetched instance's id.
 func (s *Server) loadInstance(w http.ResponseWriter, r *http.Request) (instanceRef, bool) {
 	partyID, err := strconv.Atoi(r.PathValue("partyId"))
 	guid := r.PathValue("instanceGuid")
@@ -95,19 +109,19 @@ func (s *Server) loadInstance(w http.ResponseWriter, r *http.Request) (instanceR
 		writeProblem(w, http.StatusNotFound, "", nil)
 		return instanceRef{}, false
 	}
-	ref := instanceRef{PartyID: partyID, GUID: guid}
-	in, err := s.storage.GetInstance(r.Context(), ref.id())
+	pathID := strconv.Itoa(partyID) + "/" + guid
+	in, err := s.storage.GetInstance(r.Context(), pathID)
 	if err != nil {
-		s.storageError(w, r, fmt.Errorf("reading instance %s: %w", ref.id(), err), "instance "+ref.id())
-		return ref, false
+		s.storageError(w, r, fmt.Errorf("reading instance %s: %w", pathID, err), "instance "+pathID)
+		return instanceRef{}, false
 	}
-	if in.AppID != s.files.Org()+"/"+s.files.App() {
-		writeTitled(w, http.StatusNotFound, "", "Instance Not Found", "Did not find instance "+ref.id(), nil)
-		return ref, false
+	idParty, idGUID, idErr := instance.SplitID(in.ID)
+	ownerParty, ownerErr := strconv.Atoi(in.InstanceOwner.PartyID)
+	if idErr != nil || ownerErr != nil || ownerParty != partyID || idParty != partyID || !strings.EqualFold(idGUID, guid) ||
+		in.AppID != s.files.Org()+"/"+s.files.App() {
+		s.log.InfoContext(r.Context(), "instance does not belong to the path", "path", pathID, "instance", in.ID)
+		writeInstanceNotFound(w, "instance "+pathID)
+		return instanceRef{}, false
 	}
-	ref.Inst = in
-	return ref, true
+	return instanceRef{PartyID: ownerParty, GUID: idGUID, Inst: in}, true
 }
-
-// httpStatus is the HTTP status of a Storage error in err, or 0.
-func httpStatus(err error) int { return httpx.StatusOf(err) }

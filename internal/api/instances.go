@@ -23,7 +23,7 @@ import (
 
 // instanceRoutes registers the M1 routes: instances, form data, bootstrap and parties. The routes not registered
 // here are the stubs in stubs.go.
-func (s *Server) instanceRoutes(mux *http.ServeMux, p string) {
+func (s *Server) instanceRoutes(mux router, p string) {
 	mux.HandleFunc("POST "+p+"/instances", s.handleInstantiate)
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/active", s.handleActiveInstances)
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/enriched", s.handleEnriched)
@@ -68,7 +68,7 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	org, app := s.files.Org(), s.files.App()
-	if s.cfg.Environment == "Production" && m.disallowUser && p.Org == "" {
+	if s.cfg.IsProduction() && m.disallowUser && p.Org == "" {
 		writeText(w, http.StatusForbidden, "User instantiation is disabled for this application "+org+"/"+app)
 		return
 	}
@@ -111,12 +111,7 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 
 	party, err := s.lookupOwner(r, p, queryParty, tmpl.InstanceOwner)
 	if err != nil {
-		var se *register.StatusError
-		if errors.As(err, &se) && se.Status == http.StatusUnauthorized {
-			writeProblem(w, http.StatusForbidden, "", nil)
-			return
-		}
-		writeText(w, http.StatusNotFound, "Cannot lookup party: "+err.Error())
+		s.partyLookupFailed(w, r, err)
 		return
 	}
 	if !accessmanagement.IsPartyAllowedToInstantiate(party, m.partyTypes) {
@@ -172,6 +167,33 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, resp)
 }
 
+// errInvalidOwner is a template whose owner cannot be looked up: no usable party id, person number or organisation number.
+var errInvalidOwner = errors.New("invalid instance owner")
+
+// partyLookupFailed answers for an owner that could not be looked up. The client gets a fixed text: what Register said
+// (its body, its URL) goes to the log only.
+//
+// A party that is not found, or a lookup Register refuses with a client error, is 404 as in .NET ("Cannot lookup
+// party"; 401 from the lookup is 403). Register being down is 502, not .NET's 404: the frontend reads a 404 as an
+// unknown party, which would be wrong during an outage. That deviation awaits the owner's confirmation.
+func (s *Server) partyLookupFailed(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	var se *register.StatusError
+	switch {
+	case errors.As(err, &se) && se.Status == http.StatusUnauthorized:
+		writeProblem(w, http.StatusForbidden, "", nil)
+	case errors.Is(err, register.ErrPartyNotFound), errors.Is(err, errInvalidOwner), errors.As(err, &se) && se.Status < http.StatusInternalServerError:
+		s.log.InfoContext(r.Context(), "owner party not found")
+		s.log.DebugContext(r.Context(), "owner party lookup refused", "error", err)
+		writeText(w, http.StatusNotFound, "Cannot lookup party.")
+	default:
+		s.log.WarnContext(r.Context(), "owner party lookup failed", "error", err)
+		writeProblem(w, http.StatusBadGateway, "The instance owner could not be looked up.", nil)
+	}
+}
+
 // hookError marks an error from an app hook, which is a 500 and not a Storage status.
 type hookError struct{ err error }
 
@@ -190,7 +212,7 @@ func (s *Server) lookupOwner(r *http.Request, p *auth.Principal, queryParty *int
 	case tmpl != nil && tmpl.PartyID != nil:
 		id, err := strconv.Atoi(*tmpl.PartyID)
 		if err != nil {
-			return nil, fmt.Errorf("partyId %q is not a number", *tmpl.PartyID)
+			return nil, fmt.Errorf("%w: partyId %q is not a number", errInvalidOwner, *tmpl.PartyID)
 		}
 		return s.register.GetParty(r.Context(), p.Token, id)
 	case tmpl != nil && tmpl.PersonNumber != nil && *tmpl.PersonNumber != "":
@@ -198,7 +220,7 @@ func (s *Server) lookupOwner(r *http.Request, p *auth.Principal, queryParty *int
 	case tmpl != nil && tmpl.OrganisationNumber != nil && *tmpl.OrganisationNumber != "":
 		return s.register.LookupParty(r.Context(), p.Token, register.Lookup{OrgNo: *tmpl.OrganisationNumber})
 	}
-	return nil, errors.New("the instance owner has no party id, person number or organisation number")
+	return nil, fmt.Errorf("%w: no party id, person number or organisation number", errInvalidOwner)
 }
 
 // createInitialData is the end of instantiation: auto creation for the first task, the Instantiated hooks, and the
@@ -305,11 +327,7 @@ func (s *Server) handleEnriched(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusBadGateway, "The instance owner could not be looked up.", nil)
 		return
 	}
-	perms, err := s.taskPermissions(r.Context(), in)
-	if err != nil {
-		s.storageError(w, r, err, "task permissions")
-		return
-	}
+	perms := s.taskPermissions(in)
 	ep := wireEnrichedProcess{Status: "", ProcessTasks: []wireProcessTask{}}
 	if in.Process != nil {
 		ep.Status, ep.Started, ep.StartEvent, ep.Ended, ep.EndEvent = string(in.Process.Status), in.Process.Started, in.Process.StartEvent, in.Process.Ended, optString(in.Process.EndEvent)

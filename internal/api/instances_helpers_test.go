@@ -6,7 +6,9 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -23,6 +26,7 @@ import (
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
 	"altinn.studio/app-lib-go/internal/config"
+	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
 	"altinn.studio/app-lib-go/internal/platform/profile"
 	"altinn.studio/app-lib-go/internal/platform/register"
@@ -47,6 +51,42 @@ type m1Opts struct {
 	noStorage, noRegister, noProfile, noParties bool
 	hooks                                       api.DataHooks
 	environ                                     []string
+	// metadata changes the application metadata of the fixture before the app is loaded.
+	metadata func(map[string]any)
+}
+
+// metadataOverlay serves the fixture app with a changed applicationmetadata.json.
+type metadataOverlay struct {
+	fs.FS
+	data []byte
+}
+
+const metadataPath = "App/config/applicationmetadata.json"
+
+func (o metadataOverlay) Open(name string) (fs.File, error) {
+	if name == metadataPath {
+		return fstest.MapFS{name: {Data: o.data}}.Open(name)
+	}
+	return o.FS.Open(name)
+}
+
+func fixtureFS(t *testing.T, patch func(map[string]any)) fs.FS {
+	t.Helper()
+	base := os.DirFS("testdata/m1")
+	if patch == nil {
+		return base
+	}
+	raw, err := fs.ReadFile(base, metadataPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta map[string]any
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		t.Fatal(err)
+	}
+	patch(meta)
+	raw, _ = json.Marshal(meta)
+	return metadataOverlay{FS: base, data: raw}
 }
 
 // recordingHooks records the work it is given and runs optional functions on it.
@@ -107,7 +147,7 @@ func newM1Env(t *testing.T, o m1Opts) *m1Env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := appfiles.Load(os.DirFS("testdata/m1"), "App")
+	files, err := appfiles.Load(fixtureFS(t, o.metadata), "App")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +247,35 @@ func (e *m1Env) do(c call) *httptest.ResponseRecorder {
 	}
 	w := httptest.NewRecorder()
 	e.handler.ServeHTTP(w, r)
+	noUpstreamText(e.t, method+" "+base+c.path, w)
 	return w
+}
+
+// upstreamMarker is in the text of every error the fake platform clients return in the leak tests. No response may
+// contain it: what a platform service said belongs in the log, not in the answer to the browser.
+const upstreamMarker = "UPSTREAM-TEXT-MUST-NOT-LEAK"
+
+// upstreamStatus is a platform answer with a status and a body that carries the marker.
+func upstreamStatus(status int) error {
+	return &httpx.Error{Method: "GET", URL: "http://internal-" + upstreamMarker + "/x", Status: status, BodyExcerpt: upstreamMarker}
+}
+
+// upstreamDown is a connection failure whose text carries the marker.
+func upstreamDown() error {
+	return &httpx.TransportError{Method: "GET", URL: "http://internal/x", Err: errors.New("dial " + upstreamMarker)}
+}
+
+// noUpstreamText fails the test when a response, any status, contains the marker. m1Env.do calls it for every request,
+// so a handler test that makes a fake fail with upstreamStatus or upstreamDown also checks the answer.
+func noUpstreamText(t *testing.T, what string, w *httptest.ResponseRecorder) {
+	t.Helper()
+	all := w.Body.String()
+	for k, v := range w.Header() {
+		all += k + ": " + strings.Join(v, ",") + "\n"
+	}
+	if strings.Contains(all, upstreamMarker) {
+		t.Errorf("%s: the response contains upstream text:\n%s", what, all)
+	}
 }
 
 // xsrf loads the index page as the browser does and returns the cookies it set and the header value.

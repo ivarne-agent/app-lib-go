@@ -317,3 +317,89 @@ func TestContentTypeIsJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestWithTimeoutAppliesWhateverTheOptionOrder(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+	}))
+	defer srv.Close()
+	for name, opts := range map[string][]httpx.Option{
+		"timeout then client": {httpx.WithTimeout(50 * time.Millisecond), httpx.WithHTTPClient(&http.Client{})},
+		"client then timeout": {httpx.WithHTTPClient(&http.Client{}), httpx.WithTimeout(50 * time.Millisecond)},
+		"nil client":          {httpx.WithHTTPClient(nil), httpx.WithTimeout(50 * time.Millisecond)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			start := time.Now()
+			_, err := newClient(t, srv.URL, append(opts, httpx.WithRetries(0))...).Do(t.Context(), httpx.Request{Method: "GET", Path: "p"})
+			if err == nil || time.Since(start) > 250*time.Millisecond {
+				t.Fatalf("want a timeout after about 50ms, got err=%v after %v", err, time.Since(start))
+			}
+		})
+	}
+}
+
+func TestDefaultClientRefusesCrossHostRedirectButFollowsSameHost(t *testing.T) {
+	var otherHeaders http.Header
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		otherHeaders = r.Header.Clone()
+	}))
+	defer other.Close()
+	// Same server, other host name: 127.0.0.1 versus localhost.
+	otherURL := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
+
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/cross":
+			http.Redirect(w, r, otherURL+"/landed", http.StatusFound)
+		case "/same":
+			http.Redirect(w, r, "/final", http.StatusFound)
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer origin.Close()
+
+	hook := httpx.WithRequestHook(func(_ context.Context, req *http.Request) error {
+		req.Header.Set("PlatformAccessToken", "PAT")
+		req.Header.Set("Ocp-Apim-Subscription-Key", "KEY")
+		return nil
+	})
+	c := newClient(t, origin.URL, hook)
+
+	if _, err := c.Do(t.Context(), httpx.Request{Method: "GET", Path: "cross"}); err == nil {
+		t.Error("cross-host redirect: want an error")
+	}
+	if otherHeaders != nil {
+		t.Errorf("second host was contacted with headers %v", otherHeaders)
+	}
+	if resp, err := c.Do(t.Context(), httpx.Request{Method: "GET", Path: "same"}); err != nil || resp.Status != http.StatusNoContent {
+		t.Errorf("same-host redirect: %v %v", resp, err)
+	}
+}
+
+func TestNewHTTPClientRefusesCrossHostRedirect(t *testing.T) {
+	hc := httpx.NewHTTPClient()
+	if hc.Timeout <= 0 || hc.CheckRedirect == nil {
+		t.Fatalf("default client not configured: %+v", hc)
+	}
+}
+
+func TestDoRejectsUnsafePathSegments(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
+	defer srv.Close()
+	c := newClient(t, srv.URL+"/storage/api/v1/")
+	for _, p := range []string{"", "a/../b", "..", "a/./b", ".", "a//b", "/a", "a/", "a%2Fb", "a%2e%2e/b", `a\b`, "instances/1/../../../../register"} {
+		t.Run(p, func(t *testing.T) {
+			if _, err := c.Do(t.Context(), httpx.Request{Method: "GET", Path: p}); err == nil {
+				t.Errorf("path %q accepted", p)
+			}
+		})
+	}
+	if hits.Load() != 0 {
+		t.Errorf("server was reached %d times", hits.Load())
+	}
+	if _, err := c.Do(t.Context(), httpx.Request{Method: "GET", Path: "instances/1/abc-def"}); err != nil {
+		t.Errorf("valid path: %v", err)
+	}
+}

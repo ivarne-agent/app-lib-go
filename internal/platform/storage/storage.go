@@ -36,7 +36,8 @@ type API interface {
 	// GetInstance returns an instance with its data element list and process state.
 	GetInstance(ctx context.Context, instanceID string) (*instance.Instance, error)
 	// QueryInstances returns all instances that match the Storage query parameters (appId,
-	// instanceOwner.partyId, status.isArchived, ...), following the next links to the end.
+	// instanceOwner.partyId, status.isArchived, ...), following the next links to the end. It fails with *PageLimitError beyond the page limit and with
+	// ErrNextLinkRepeated if Storage repeats a next link.
 	QueryInstances(ctx context.Context, query url.Values) ([]instance.Instance, error)
 	// ActiveInstances returns the party's instances of org/app that are neither archived nor soft deleted:
 	// what GET {org}/{app}/instances/{partyId}/active needs.
@@ -95,6 +96,31 @@ func WithUserToken(ctx context.Context, token string) context.Context {
 	return context.WithValue(ctx, tokenKey{}, token)
 }
 
+// DefaultMaxPages is how many pages QueryInstances follows when Options.MaxPages is not set.
+const DefaultMaxPages = 100
+
+// PageLimitError is returned by QueryInstances when the result has more pages than the limit. Nothing is
+// returned in that case: a truncated list would look complete.
+type PageLimitError struct {
+	// Limit is the number of pages that was allowed.
+	Limit int
+}
+
+func (e *PageLimitError) Error() string {
+	return fmt.Sprintf("storage query instances: more than %d pages of instances; narrow the query or raise Options.MaxPages", e.Limit)
+}
+
+// ErrNextLinkRepeated is returned by QueryInstances when Storage answers with a next link whose query was
+// already used, which would loop forever.
+var ErrNextLinkRepeated = errors.New("storage query instances: next link repeats an earlier query")
+
+// ContextToken returns the token set with WithUserToken, if any. It does not consult
+// Options.TokenFromContext.
+func ContextToken(ctx context.Context) (string, bool) {
+	t, ok := ctx.Value(tokenKey{}).(string)
+	return t, ok && t != ""
+}
+
 // Options configure a Client. Only BaseURL is required.
 type Options struct {
 	// PlatformAccessToken, when set, is called for each attempt and its value sent as PlatformAccessToken.
@@ -108,6 +134,9 @@ type Options struct {
 	BaseURL string
 	// SubscriptionKey is PlatformSettings:SubscriptionKey, sent as Ocp-Apim-Subscription-Key when not empty.
 	SubscriptionKey string
+	// MaxPages is how many pages QueryInstances follows before it fails with *PageLimitError. Zero means
+	// DefaultMaxPages.
+	MaxPages int
 	// HTTP are options for the underlying httpx.Client (timeout, retries, logger).
 	HTTP []httpx.Option
 }
@@ -117,6 +146,7 @@ type Client struct {
 	http             *httpx.Client
 	tokenFromContext func(context.Context) (string, bool)
 	subscriptionKey  string
+	maxPages         int
 }
 
 var _ API = (*Client)(nil)
@@ -145,7 +175,11 @@ func New(o Options) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("storage client: %w", err)
 	}
-	return &Client{http: hc, tokenFromContext: o.TokenFromContext, subscriptionKey: o.SubscriptionKey}, nil
+	maxPages := o.MaxPages
+	if maxPages <= 0 {
+		maxPages = DefaultMaxPages
+	}
+	return &Client{http: hc, tokenFromContext: o.TokenFromContext, subscriptionKey: o.SubscriptionKey, maxPages: maxPages}, nil
 }
 
 func (c *Client) token(ctx context.Context) (string, error) {
@@ -218,7 +252,9 @@ func (c *Client) QueryInstances(ctx context.Context, query url.Values) ([]instan
 		return nil, err
 	}
 	var all []instance.Instance
-	for {
+	seen := map[string]bool{}
+	for pages := 1; ; pages++ {
+		seen[query.Encode()] = true
 		var page instance.QueryResponse
 		if _, err := c.http.DoJSON(ctx, httpx.Request{Method: http.MethodGet, Path: "instances", Query: query, Header: h}, nil, &page); err != nil {
 			return nil, fmt.Errorf("storage query instances: %w", err)
@@ -232,6 +268,12 @@ func (c *Client) QueryInstances(ctx context.Context, query url.Values) ([]instan
 			return nil, fmt.Errorf("storage query instances: bad next link: %w", err)
 		}
 		query = next.Query()
+		if seen[query.Encode()] {
+			return nil, ErrNextLinkRepeated
+		}
+		if pages >= c.maxPages {
+			return nil, &PageLimitError{Limit: c.maxPages}
+		}
 	}
 }
 

@@ -10,18 +10,28 @@ package formdata
 // compared by value, and property order is ignored. The paths are concrete, in document order of prev followed
 // by what only next has, and can be spelled with Dotted or Pointer.
 //
+// A nil document counts as having no content: with only one of them nil the result is the root path (everything
+// is new, or everything is gone), and with both nil it is nil.
+//
 // This is what a data-write hook needs for Changed(path), and for returning what a patch changed.
 func ChangedPaths(prev, next *Document) []Path {
+	switch {
+	case prev == nil && next == nil:
+		return nil
+	case prev == nil || next == nil:
+		return []Path{{}}
+	}
 	var out []Path
 	diffNodes(prev.root, next.root, make([]segment, 0, 16), &out)
 	return out
 }
 
-// diffNodes walks both trees; at is the stack of segments down to a and b, copied only when a path is reported.
+// emit reports the path at plus extra; at is copied because the caller keeps reusing its stack.
 func emit(out *[]Path, at []segment, extra ...segment) {
 	*out = append(*out, Path{append(append([]segment(nil), at...), extra...)})
 }
 
+// diffNodes walks both trees; at is the stack of segments down to a and b, copied only when a path is reported.
 func diffNodes(a, b *node, at []segment, out *[]Path) {
 	switch {
 	case a == nil && b == nil:

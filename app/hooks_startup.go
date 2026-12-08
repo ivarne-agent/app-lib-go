@@ -7,22 +7,35 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"altinn.studio/app-lib-go/formdata"
 )
 
 // checkHooksFromFiles is the startup check on the raw app files: dataTypes is the JSON array "dataTypes" of
 // applicationmetadata.json and process the content of process.bpmn.
-func (a *App) checkHooksFromFiles(dataTypes, process []byte) error {
+// schemaOf returns the JSON schema file of a data type, or nil.
+func (a *App) checkHooksFromFiles(dataTypes, process []byte, schemaOf func(dataType string) []byte) error {
 	var raw []struct {
-		ID       string          `json:"id"`
-		AppLogic json.RawMessage `json:"appLogic"`
+		ID       string `json:"id"`
+		AppLogic *struct {
+			ClassRef string `json:"classRef"`
+		} `json:"appLogic"`
 	}
 	if err := json.Unmarshal(dataTypes, &raw); err != nil {
 		return fmt.Errorf("reading dataTypes of applicationmetadata.json: %w", err)
 	}
-	types := make([]DataTypeInfo, len(raw))
+	types := make([]dataTypeInfo, len(raw))
 	for i, d := range raw {
-		al := bytes.TrimSpace(d.AppLogic)
-		types[i] = DataTypeInfo{ID: d.ID, HasAppLogic: len(al) > 0 && string(al) != "null"}
+		// A data type holds form data when appLogic has a classRef: this is the rule of the handlers, so a hook
+		// registered on any other data type would never run.
+		types[i] = dataTypeInfo{ID: d.ID, HasAppLogic: d.AppLogic != nil && d.AppLogic.ClassRef != ""}
+		if schemaOf != nil {
+			if b := schemaOf(d.ID); len(b) > 0 {
+				if schema, err := formdata.ParseSchema(d.ID, b); err == nil {
+					types[i].Schema = schema
+				}
+			}
+		}
 	}
 	tasks, err := taskIDs(process)
 	if err != nil {

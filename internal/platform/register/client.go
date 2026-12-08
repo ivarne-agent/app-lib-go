@@ -6,32 +6,50 @@
 package register
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"strconv"
-	"strings"
-	"time"
+
+	"altinn.studio/app-lib-go/internal/httpx"
 )
+
+// maxBodySize is the largest Register response the client reads; a larger one is an error.
+const maxBodySize = 8 << 20
 
 // ErrPartyNotFound means the Register has no such party for this caller. GetParty returns it for the answers .NET
 // maps to null: 401 (a user token deliberately gets 401 for "not yours" too), 404 and 400.
 var ErrPartyNotFound = errors.New("register: party not found")
 
 // StatusError is an unexpected answer from the Register (.NET: PlatformHttpException). The instantiate flow maps
-// Status 401 of LookupParty to a 403 response.
+// Status 401 of LookupParty to a 403 response. It unwraps to the *httpx.Error of the answer, when there is one.
 type StatusError struct {
 	Status int
 	Body   string
+	cause  *httpx.Error
 }
 
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("register: unexpected status %d: %s", e.Status, e.Body)
+}
+
+// Unwrap returns the *httpx.Error the answer came as, or nil.
+func (e *StatusError) Unwrap() error {
+	if e.cause == nil {
+		return nil
+	}
+	return e.cause
+}
+
+// statusError converts the error of an httpx call: an *httpx.Error becomes a *StatusError, anything else is
+// returned with the package name.
+func statusError(err error) error {
+	var he *httpx.Error
+	if errors.As(err, &he) {
+		return &StatusError{Status: he.Status, Body: he.BodyExcerpt, cause: he}
+	}
+	return fmt.Errorf("register: %w", err)
 }
 
 // Client is what handlers code against.
@@ -56,12 +74,9 @@ type Config struct {
 }
 
 // HTTPClient implements Client against the Register API. Safe for concurrent use.
-//
-// Not shared with internal/httpx on purpose: this package was written while that helper was being built.
 type HTTPClient struct {
-	base string
-	cfg  Config
-	http *http.Client
+	http   *httpx.Client
+	subKey string
 }
 
 var _ Client = (*HTTPClient)(nil)
@@ -71,100 +86,62 @@ func New(cfg Config) (*HTTPClient, error) {
 	if cfg.BaseURL == "" {
 		return nil, errors.New("register: BaseURL is required")
 	}
-	hc := cfg.HTTPClient
-	if hc == nil {
-		hc = &http.Client{Timeout: 30 * time.Second}
+	opts := []httpx.Option{httpx.WithMaxBodySize(maxBodySize)}
+	if cfg.HTTPClient != nil {
+		opts = append(opts, httpx.WithHTTPClient(cfg.HTTPClient))
 	}
-	return &HTTPClient{base: strings.TrimRight(cfg.BaseURL, "/") + "/", cfg: cfg, http: hc}, nil
+	if cfg.PlatformAccessToken != nil {
+		opts = append(opts, httpx.WithRequestHook(func(ctx context.Context, req *http.Request) error {
+			pat, err := cfg.PlatformAccessToken(ctx)
+			if err != nil {
+				return fmt.Errorf("platform access token: %w", err)
+			}
+			if pat != "" {
+				req.Header.Set("PlatformAccessToken", pat)
+			}
+			return nil
+		}))
+	}
+	c, err := httpx.New(cfg.BaseURL, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("register: %w", err)
+	}
+	return &HTTPClient{http: c, subKey: cfg.SubscriptionKey}, nil
 }
 
 // GetParty implements Client.
 func (c *HTTPClient) GetParty(ctx context.Context, token string, partyID int) (*Party, error) {
-	status, body, err := c.do(ctx, http.MethodGet, "parties/"+strconv.Itoa(partyID), token, nil)
-	if err != nil {
-		return nil, err
-	}
-	switch status {
-	case http.StatusOK:
-		return decodeParty(body)
-	case http.StatusUnauthorized, http.StatusNotFound, http.StatusBadRequest:
-		return nil, fmt.Errorf("%w: party %d, status %d", ErrPartyNotFound, partyID, status)
-	default:
-		return nil, &StatusError{Status: status, Body: truncate(body)}
-	}
-}
-
-// LookupParty implements Client.
-func (c *HTTPClient) LookupParty(ctx context.Context, token string, lookup Lookup) (*Party, error) {
-	payload, err := json.Marshal(lookup)
-	if err != nil {
-		return nil, err
-	}
-	status, body, err := c.do(ctx, http.MethodPost, "parties/lookup", token, payload)
-	if err != nil {
-		return nil, err
-	}
-	if status != http.StatusOK {
-		return nil, &StatusError{Status: status, Body: truncate(body)}
-	}
-	return decodeParty(body)
-}
-
-func decodeParty(body []byte) (*Party, error) {
 	var p Party
-	if err := json.Unmarshal(body, &p); err != nil {
-		return nil, fmt.Errorf("register: decode party: %w", err)
+	_, err := c.http.DoJSON(ctx, c.request(http.MethodGet, "parties/"+strconv.Itoa(partyID), token), nil, &p)
+	if err != nil {
+		switch status := httpx.StatusOf(err); status {
+		case http.StatusUnauthorized, http.StatusNotFound, http.StatusBadRequest:
+			return nil, fmt.Errorf("%w: party %d, status %d", ErrPartyNotFound, partyID, status)
+		}
+		return nil, statusError(err)
 	}
 	return &p, nil
 }
 
-func (c *HTTPClient) do(ctx context.Context, method, path, token string, body []byte) (int, []byte, error) {
-	u, err := url.JoinPath(c.base, path)
+// LookupParty implements Client.
+func (c *HTTPClient) LookupParty(ctx context.Context, token string, lookup Lookup) (*Party, error) {
+	var p Party
+	_, err := c.http.DoJSON(ctx, c.request(http.MethodPost, "parties/lookup", token), lookup, &p)
 	if err != nil {
-		return 0, nil, fmt.Errorf("register: build url: %w", err)
+		return nil, statusError(err)
 	}
-	var rdr io.Reader
-	if body != nil {
-		rdr = bytes.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, u, rdr)
-	if err != nil {
-		return 0, nil, fmt.Errorf("register: build request: %w", err)
-	}
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	if c.cfg.SubscriptionKey != "" {
-		req.Header.Set("Ocp-Apim-Subscription-Key", c.cfg.SubscriptionKey)
-	}
-	if c.cfg.PlatformAccessToken != nil {
-		pat, err := c.cfg.PlatformAccessToken(ctx)
-		if err != nil {
-			return 0, nil, fmt.Errorf("register: platform access token: %w", err)
-		}
-		if pat != "" {
-			req.Header.Set("PlatformAccessToken", pat)
-		}
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return 0, nil, fmt.Errorf("register: %s %s: %w", method, path, err)
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if err != nil {
-		return 0, nil, fmt.Errorf("register: read %s %s: %w", method, path, err)
-	}
-	return resp.StatusCode, data, nil
+	return &p, nil
 }
 
-func truncate(b []byte) string {
-	if len(b) > 300 {
-		return string(b[:300]) + "..."
+// request builds the request with the headers every Register call carries; the platform access token is added by
+// a hook.
+func (c *HTTPClient) request(method, path, token string) httpx.Request {
+	h := http.Header{}
+	if token != "" {
+		h.Set("Authorization", "Bearer "+token)
 	}
-	return string(b)
+	if c.subKey != "" {
+		h.Set("Ocp-Apim-Subscription-Key", c.subKey)
+	}
+	return httpx.Request{Method: method, Path: path, Header: h}
 }

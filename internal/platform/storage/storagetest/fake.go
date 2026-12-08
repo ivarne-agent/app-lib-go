@@ -8,6 +8,7 @@
 package storagetest
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,9 +33,40 @@ type Fake struct {
 	blobs     map[string]*blob              // by instance id + "/" + data id
 	// Fail, when set, is asked before every call with the operation name ("CreateInstance", "GetData", ...)
 	// and its error is returned instead of performing the call. Use httpx.Error values to mimic Storage.
-	Fail  func(op string) error
+	Fail func(op string) error
+	// TokenFromContext finds the user token when storage.WithUserToken was not used, like
+	// storage.Options.TokenFromContext of the real client.
+	TokenFromContext func(ctx context.Context) (string, bool)
+	// Calls lists the operation names in call order. Record has the same calls with their tokens.
 	Calls []string
-	mu    sync.Mutex
+	// RequireToken makes every call fail with 401 unless the context carries a user token, as the real
+	// Storage does and the real client enforces. Off by default.
+	RequireToken bool
+	// PageSize, when above zero, makes QueryInstances behave as if Storage returned PageSize instances per
+	// page: one recorded call per page, and the MaxPages limit applies. Zero returns everything at once.
+	PageSize int
+	// MaxPages is the page limit with PageSize; zero means storage.DefaultMaxPages.
+	MaxPages int
+	record   []Call
+	mu       sync.Mutex
+}
+
+// Call is one recorded Storage call.
+type Call struct {
+	// Op is the operation name, such as "GetInstance".
+	Op string
+	// Token is the user token the call carried, empty if none.
+	Token string
+	// InstanceID is the instance id argument as given, empty for operations without one.
+	InstanceID string
+}
+
+// Record returns the calls made so far, with the token each carried, so a test can assert that every Storage call
+// carried the token of the request that caused it.
+func (f *Fake) Record() []Call {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.record)
 }
 
 type blob struct {
@@ -49,8 +82,20 @@ func New() *Fake {
 	return &Fake{now: time.Now, instances: map[string]*instance.Instance{}, blobs: map[string]*blob{}}
 }
 
-func (f *Fake) enter(op string) error {
+// enter records the call and applies the token rule and Fail. The caller holds f.mu.
+func (f *Fake) enter(ctx context.Context, op, instanceID string) error {
+	tok, ok := storage.ContextToken(ctx)
+	if !ok && f.TokenFromContext != nil {
+		tok, ok = f.TokenFromContext(ctx)
+	}
+	if !ok {
+		tok = ""
+	}
 	f.Calls = append(f.Calls, op)
+	f.record = append(f.record, Call{Op: op, Token: tok, InstanceID: instanceID})
+	if f.RequireToken && tok == "" {
+		return &httpx.Error{Method: "GET", URL: "instances", Status: http.StatusUnauthorized}
+	}
 	if f.Fail != nil {
 		return f.Fail(op)
 	}
@@ -77,10 +122,10 @@ func newGUID() string {
 }
 
 // CreateInstance implements storage.API.
-func (f *Fake) CreateInstance(_ context.Context, org, app string, tmpl instance.Instance) (*instance.Instance, error) {
+func (f *Fake) CreateInstance(ctx context.Context, org, app string, tmpl instance.Instance) (*instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("CreateInstance"); err != nil {
+	if err := f.enter(ctx, "CreateInstance", ""); err != nil {
 		return nil, err
 	}
 	if tmpl.InstanceOwner.PartyID == "" {
@@ -104,13 +149,48 @@ func (f *Fake) CreateInstance(_ context.Context, org, app string, tmpl instance.
 		in.Status.ReadStatus = instance.ReadStatusUnread
 	}
 	in.SelfLinks = &instance.ResourceLinks{Platform: "http://fake/storage/api/v1/instances/" + in.ID}
-	f.instances[in.ID] = &in
+	f.instances[strings.ToLower(in.GUID())] = &in
 	out := clone(in)
 	return &out, nil
 }
 
+// key checks that id is "{partyId}/{guid}", as the real client does before it sends anything, and returns the
+// key of the instance. Like Storage, the fake finds an instance by its guid only: the party in the id is not
+// compared with the instance owner.
+func key(id string) (string, error) {
+	_, guid, err := instance.SplitID(id)
+	if err != nil {
+		return "", fmt.Errorf("storage: %w", err)
+	}
+	if !isGUID(guid) {
+		return "", fmt.Errorf("storage: instance id %q does not end in a guid", id)
+	}
+	return strings.ToLower(guid), nil
+}
+
+func isGUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case i == 8 || i == 13 || i == 18 || i == 23:
+			if r != '-' {
+				return false
+			}
+		case !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F'):
+			return false
+		}
+	}
+	return true
+}
+
 func (f *Fake) get(id string) (*instance.Instance, error) {
-	in, ok := f.instances[id]
+	k, err := key(id)
+	if err != nil {
+		return nil, err
+	}
+	in, ok := f.instances[k]
 	if !ok {
 		return nil, notFound("instances/" + id)
 	}
@@ -118,10 +198,10 @@ func (f *Fake) get(id string) (*instance.Instance, error) {
 }
 
 // GetInstance implements storage.API.
-func (f *Fake) GetInstance(_ context.Context, id string) (*instance.Instance, error) {
+func (f *Fake) GetInstance(ctx context.Context, id string) (*instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("GetInstance"); err != nil {
+	if err := f.enter(ctx, "GetInstance", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -146,10 +226,10 @@ func visibleData(data []instance.DataElement) []instance.DataElement {
 
 // QueryInstances implements storage.API. It understands appId, org, instanceOwner.partyId, status.isArchived
 // and status.isSoftDeleted, which is what the handlers use.
-func (f *Fake) QueryInstances(_ context.Context, q url.Values) ([]instance.Instance, error) {
+func (f *Fake) QueryInstances(ctx context.Context, q url.Values) ([]instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("QueryInstances"); err != nil {
+	if err := f.enter(ctx, "QueryInstances", ""); err != nil {
 		return nil, err
 	}
 	var out []instance.Instance
@@ -161,6 +241,17 @@ func (f *Fake) QueryInstances(_ context.Context, q url.Values) ([]instance.Insta
 		}
 	}
 	slices.SortFunc(out, func(a, b instance.Instance) int { return a.Created.Compare(*b.Created) })
+	if f.PageSize > 0 {
+		pages := max(1, (len(out)+f.PageSize-1)/f.PageSize)
+		limit := cmp.Or(f.MaxPages, storage.DefaultMaxPages)
+		for p := 1; p < min(pages, limit); p++ {
+			f.Calls = append(f.Calls, "QueryInstances")
+			f.record = append(f.record, f.record[len(f.record)-1])
+		}
+		if pages > limit {
+			return nil, &storage.PageLimitError{Limit: limit}
+		}
+	}
 	return out, nil
 }
 
@@ -198,10 +289,10 @@ func (f *Fake) ActiveInstances(ctx context.Context, org, app string, partyID int
 }
 
 // DeleteInstance implements storage.API.
-func (f *Fake) DeleteInstance(_ context.Context, id string, hard bool) (*instance.Instance, error) {
+func (f *Fake) DeleteInstance(ctx context.Context, id string, hard bool) (*instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("DeleteInstance"); err != nil {
+	if err := f.enter(ctx, "DeleteInstance", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -212,7 +303,7 @@ func (f *Fake) DeleteInstance(_ context.Context, id string, hard bool) (*instanc
 	in.Status.IsSoftDeleted, in.Status.SoftDeleted = true, &now
 	if hard {
 		in.Status.IsHardDeleted, in.Status.HardDeleted = true, &now
-		delete(f.instances, id)
+		delete(f.instances, strings.ToLower(in.GUID()))
 	}
 	out := clone(*in)
 	return &out, nil
@@ -224,10 +315,10 @@ func (f *Fake) touch(in *instance.Instance) {
 }
 
 // UpdateProcess implements storage.API.
-func (f *Fake) UpdateProcess(_ context.Context, id string, state instance.ProcessState) (*instance.Instance, error) {
+func (f *Fake) UpdateProcess(ctx context.Context, id string, state instance.ProcessState) (*instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("UpdateProcess"); err != nil {
+	if err := f.enter(ctx, "UpdateProcess", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -242,13 +333,13 @@ func (f *Fake) UpdateProcess(_ context.Context, id string, state instance.Proces
 }
 
 // UpdateProcessAndEvents implements storage.API. The events are not kept.
-func (f *Fake) UpdateProcessAndEvents(_ context.Context, id string, u instance.ProcessStateUpdate) (*instance.Instance, error) {
+func (f *Fake) UpdateProcessAndEvents(ctx context.Context, id string, u instance.ProcessStateUpdate) (*instance.Instance, error) {
 	if u.State == nil {
 		return nil, &httpx.Error{Method: "PUT", URL: id, Status: http.StatusBadRequest, BodyExcerpt: "Invalid instance state"}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("UpdateProcessAndEvents"); err != nil {
+	if err := f.enter(ctx, "UpdateProcessAndEvents", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -280,10 +371,10 @@ func merge(dst map[string]string, src map[string]string) map[string]string {
 }
 
 // UpdateDataValues implements storage.API.
-func (f *Fake) UpdateDataValues(_ context.Context, id string, values map[string]string) (*instance.Instance, error) {
+func (f *Fake) UpdateDataValues(ctx context.Context, id string, values map[string]string) (*instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("UpdateDataValues"); err != nil {
+	if err := f.enter(ctx, "UpdateDataValues", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -297,10 +388,10 @@ func (f *Fake) UpdateDataValues(_ context.Context, id string, values map[string]
 }
 
 // UpdatePresentationTexts implements storage.API.
-func (f *Fake) UpdatePresentationTexts(_ context.Context, id string, texts map[string]string) (*instance.Instance, error) {
+func (f *Fake) UpdatePresentationTexts(ctx context.Context, id string, texts map[string]string) (*instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("UpdatePresentationTexts"); err != nil {
+	if err := f.enter(ctx, "UpdatePresentationTexts", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -314,21 +405,28 @@ func (f *Fake) UpdatePresentationTexts(_ context.Context, id string, texts map[s
 }
 
 func (f *Fake) element(in *instance.Instance, dataID string) (int, error) {
+	if !isGUID(dataID) {
+		return 0, fmt.Errorf("storage: data id %q is not a guid", dataID)
+	}
 	for i, d := range in.Data {
-		if d.ID == dataID && (d.DeleteStatus == nil || !d.DeleteStatus.IsHardDeleted) {
+		if strings.EqualFold(d.ID, dataID) && (d.DeleteStatus == nil || !d.DeleteStatus.IsHardDeleted) {
 			return i, nil
 		}
 	}
 	return 0, notFound("data/" + dataID)
 }
 
-func blobKey(instanceID, dataID string) string { return instanceID + "/" + dataID }
+// blobKey is by instance guid, like the instances.
+func blobKey(instanceID, dataID string) string {
+	k, _ := key(instanceID)
+	return k + "/" + strings.ToLower(dataID)
+}
 
 // CreateData implements storage.API.
-func (f *Fake) CreateData(_ context.Context, id, dataType, contentType string, body []byte, opts storage.DataOptions) (*instance.DataElement, error) {
+func (f *Fake) CreateData(ctx context.Context, id, dataType, contentType string, body []byte, opts storage.DataOptions) (*instance.DataElement, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("CreateData"); err != nil {
+	if err := f.enter(ctx, "CreateData", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -353,10 +451,10 @@ func (f *Fake) CreateData(_ context.Context, id, dataType, contentType string, b
 }
 
 // GetData implements storage.API.
-func (f *Fake) GetData(_ context.Context, id, dataID string) (*storage.DataContent, error) {
+func (f *Fake) GetData(ctx context.Context, id, dataID string) (*storage.DataContent, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("GetData"); err != nil {
+	if err := f.enter(ctx, "GetData", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -372,10 +470,10 @@ func (f *Fake) GetData(_ context.Context, id, dataID string) (*storage.DataConte
 }
 
 // ReplaceData implements storage.API.
-func (f *Fake) ReplaceData(_ context.Context, id, dataID, contentType string, body []byte, opts storage.DataOptions) (*instance.DataElement, error) {
+func (f *Fake) ReplaceData(ctx context.Context, id, dataID, contentType string, body []byte, opts storage.DataOptions) (*instance.DataElement, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("ReplaceData"); err != nil {
+	if err := f.enter(ctx, "ReplaceData", id); err != nil {
 		return nil, err
 	}
 	in, err := f.get(id)
@@ -402,10 +500,10 @@ func (f *Fake) ReplaceData(_ context.Context, id, dataID, contentType string, bo
 }
 
 // DeleteData implements storage.API. The element is marked hard deleted and no longer listed or readable.
-func (f *Fake) DeleteData(_ context.Context, id, dataID string, _ bool) error {
+func (f *Fake) DeleteData(ctx context.Context, id, dataID string, _ bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := f.enter("DeleteData"); err != nil {
+	if err := f.enter(ctx, "DeleteData", id); err != nil {
 		return err
 	}
 	in, err := f.get(id)

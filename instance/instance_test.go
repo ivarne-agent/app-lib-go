@@ -256,3 +256,41 @@ func TestNullAndEmptyObjects(t *testing.T) {
 		t.Error("array must not decode into Instance")
 	}
 }
+
+// Known properties are written in the order of the model, whatever the order of the input, and unknown
+// properties are kept after them.
+func TestUnknownPropertiesAreKeptAfterKnownOnesInModelOrder(t *testing.T) {
+	in := `{"zzNew":{"k":[1,2]},"id":"1/a","aaNew":true,"appId":"o/a","org":"o","instanceOwner":{"partyId":"1","ownerNew":1},"data":[{"id":"d","size":1,"locked":false,"isRead":false,"dataNew":"x"}]}`
+	var i instance.Instance
+	if err := json.Unmarshal([]byte(in), &i); err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(i)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"id":"1/a","appId":"o/a","org":"o","instanceOwner":{"partyId":"1","ownerNew":1},"data":[{"id":"d","size":1,"locked":false,"isRead":false,"dataNew":"x"}],"aaNew":true,"zzNew":{"k":[1,2]}}`
+	if string(got) != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestSplitAppID(t *testing.T) {
+	for _, tc := range []struct {
+		in       string
+		org, app string
+		ok       bool
+	}{
+		{"ttd/go-form-app", "ttd", "go-form-app", true},
+		{"", "", "", false},
+		{"ttd", "", "", false},
+		{"/app", "", "", false},
+		{"ttd/", "", "", false},
+		{"ttd/a/b", "", "", false},
+	} {
+		org, app, ok := instance.SplitAppID(tc.in)
+		if org != tc.org || app != tc.app || ok != tc.ok {
+			t.Errorf("SplitAppID(%q) = %q, %q, %v", tc.in, org, app, ok)
+		}
+	}
+}

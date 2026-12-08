@@ -294,3 +294,132 @@ func TestActiveInstances(t *testing.T) {
 		}
 	})
 }
+
+// Storage finds an instance by its guid and ignores the party in the path, and the runtime has no PDP, so the runtime
+// must compare the path party with the instance owner itself. A mismatch answers exactly as an unknown instance does
+// (404 with the same body), so it neither serves the instance nor tells that it exists. Every route that names an
+// instance is checked, the list derived from the route table. The stubs answer 501 without reading Storage, so they
+// serve nothing yet; a stub that gets a real handler leaves that exception.
+func TestInstanceRoutesDoNotServeAnInstanceUnderAnotherParty(t *testing.T) {
+	e := newM1Env(t, m1Opts{})
+	guid, resp := e.instantiate()
+	el := dataElementID(t, resp)
+	repl := strings.NewReplacer("{instanceGuid}", guid, "{dataGuid}", el, "{uiFolder}", "Task_1", "{dataType}", "skjema")
+	missing := e.do(call{path: "/instances/530001/" + "00000000-0000-0000-0000-00000000dead" + "/enriched"})
+	if missing.Code != http.StatusNotFound {
+		t.Fatalf("unknown instance: %d", missing.Code)
+	}
+
+	n := 0
+	for _, pattern := range api.RoutePatterns() {
+		method, path, _ := strings.Cut(pattern, " ")
+		if !strings.Contains(path, "/instances/{partyId}/{instanceGuid}") { // not the SPA shell routes under /instance/
+			continue
+		}
+		n++
+		path = strings.TrimPrefix(repl.Replace(path), "/{org}/{app}")
+		t.Run(pattern, func(t *testing.T) {
+			right := e.do(call{method: method, path: strings.Replace(path, "{partyId}", "530001", 1), body: `{"patches":[]}`})
+			wrong := e.do(call{method: method, path: strings.Replace(path, "{partyId}", "530002", 1), body: `{"patches":[]}`})
+			if right.Code == http.StatusNotFound {
+				t.Fatalf("the right party got 404: %s", right.Body)
+			}
+			if wrong.Code == http.StatusNotImplemented {
+				return // a stub: no Storage read, nothing served
+			}
+			if wrong.Code != http.StatusNotFound {
+				t.Fatalf("another party: status %d, want 404: %s", wrong.Code, wrong.Body)
+			}
+			if strings.Contains(wrong.Body.String(), "530001") || strings.Contains(wrong.Body.String(), "Gunnar") {
+				t.Errorf("the 404 names the owner: %s", wrong.Body)
+			}
+		})
+	}
+	if n < 5 {
+		t.Fatalf("only %d instance routes found", n)
+	}
+	// Same answer as for an instance that does not exist (the guid differs, so compare the shape).
+	wrong := e.do(call{path: "/instances/530002/" + guid + "/enriched"})
+	if want := strings.ReplaceAll(missing.Body.String(), "530001/00000000-0000-0000-0000-00000000dead", "530002/"+guid); wrong.Body.String() != want {
+		t.Errorf("wrong party body %s, unknown instance body %s", wrong.Body, missing.Body)
+	}
+}
+
+// .NET's IsProduction() ignores case, so disallowUserInstantiation must hold for "production" as for "Production".
+func TestInstantiateByUserIsRefusedInProductionWhateverTheCase(t *testing.T) {
+	for _, env := range []string{"Production", "production", "PRODUCTION"} {
+		t.Run(env, func(t *testing.T) {
+			e := newM1Env(t, m1Opts{environ: []string{"ASPNETCORE_ENVIRONMENT=" + env},
+				metadata: func(m map[string]any) { m["disallowUserInstantiation"] = true }})
+			if w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}); w.Code != http.StatusForbidden {
+				t.Fatalf("status %d, want 403: %s", w.Code, w.Body)
+			}
+		})
+	}
+	e := newM1Env(t, m1Opts{metadata: func(m map[string]any) { m["disallowUserInstantiation"] = true }})
+	if w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"}); w.Code != http.StatusCreated {
+		t.Fatalf("Development: status %d, want 201", w.Code)
+	}
+}
+
+func TestInstantiatePartyLookupFailures(t *testing.T) {
+	tests := []struct {
+		name   string
+		fail   error
+		status int
+	}{
+		{"register has no such party", register.ErrPartyNotFound, http.StatusNotFound},
+		{"register refuses the lookup", &register.StatusError{Status: 400, Body: upstreamMarker}, http.StatusNotFound},
+		{"register fails", &register.StatusError{Status: 503, Body: upstreamMarker}, http.StatusBadGateway},
+		{"register is unreachable", upstreamDown(), http.StatusBadGateway},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newM1Env(t, m1Opts{})
+			e.reg.Err = tc.fail
+			w := e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"})
+			if w.Code != tc.status {
+				t.Fatalf("status %d, want %d: %s", w.Code, tc.status, w.Body)
+			}
+		})
+	}
+}
+
+// Whichever platform service fails, with a body or without a connection, no route repeats what it said. The check is
+// in m1Env.do, so this test only has to make every service fail and send every route.
+func TestNoRouteAnswersWithUpstreamText(t *testing.T) {
+	failures := map[string]func(*m1Env, error){
+		"register":          func(e *m1Env, err error) { e.reg.Err = err },
+		"profile":           func(e *m1Env, err error) { e.prof.Err = err },
+		"access management": func(e *m1Env, err error) { e.parties.Err = err },
+		"storage":           func(e *m1Env, err error) { e.store.Fail = func(string) error { return err } },
+	}
+	causes := map[string]error{"500 with a body": upstreamStatus(500), "409 with a body": upstreamStatus(409),
+		"400 with a body": upstreamStatus(400), "no connection": upstreamDown(), "a bare error": errors.New(upstreamMarker)}
+	for svc, fail := range failures {
+		for name, cause := range causes {
+			t.Run(svc+" "+name, func(t *testing.T) {
+				e := newM1Env(t, m1Opts{})
+				guid, resp := e.instantiate()
+				fail(e, cause)
+				repl := strings.NewReplacer("{instanceGuid}", guid, "{dataGuid}", dataElementID(t, resp), "{uiFolder}", "Task_1",
+					"{dataType}", "skjema", "{partyId}", "530001", "{org}", "ttd", "{app}", "go-form-app", "{language}", "nb",
+					"{pageName}", "x", "{errorCode}", "x", "{id}", "skjema", "{dataTypeId}", "skjema")
+				for _, pattern := range api.RoutePatterns() {
+					method, path, _ := strings.Cut(pattern, " ")
+					if strings.Contains(path, "...") {
+						continue
+					}
+					body := ""
+					if method == http.MethodPatch {
+						body = `{"patches":[]}`
+					}
+					e.do(call{method: method, path: strings.TrimPrefix(repl.Replace(path), base), body: body})
+					e.do(call{method: method, path: strings.TrimPrefix(repl.Replace(path), base), body: body, bearer: true})
+				}
+				e.do(call{method: "POST", path: "/instances?instanceOwnerPartyId=530001"})
+				e.do(call{method: "POST", path: "/instances", body: `{"instanceOwner":{"personNumber":"01019050188"}}`})
+			})
+		}
+	}
+}

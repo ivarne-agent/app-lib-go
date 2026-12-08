@@ -2,7 +2,6 @@ package formdata
 
 import (
 	"fmt"
-	"sort"
 )
 
 // RowRemoval says what Remove does when the path ends in a row index, as RowRemovalOption does in .NET.
@@ -63,12 +62,9 @@ func New(opts ...Option) *Document {
 // ParseDocument reads a JSON document. The root must be an object. Duplicate property names, invalid UTF-8 and nesting
 // deeper than 256 levels are errors (ErrSyntax).
 func ParseDocument(data []byte, opts ...Option) (*Document, error) {
-	root, err := parseNode(data)
+	root, err := parseRoot(data)
 	if err != nil {
 		return nil, err
-	}
-	if root.kind != kObject {
-		return nil, fmt.Errorf("%w: the form data root must be an object, not %s", ErrSyntax, root.kind)
 	}
 	d := &Document{root: root}
 	for _, o := range opts {
@@ -95,15 +91,24 @@ func (d *Document) MarshalJSON() ([]byte, error) { return d.Bytes(), nil }
 
 // UnmarshalJSON implements json.Unmarshaler. It replaces the content and keeps the options.
 func (d *Document) UnmarshalJSON(data []byte) error {
-	root, err := parseNode(data)
+	root, err := parseRoot(data)
 	if err != nil {
 		return err
 	}
-	if root.kind != kObject {
-		return fmt.Errorf("%w: the form data root must be an object, not %s", ErrSyntax, root.kind)
-	}
 	d.root = root
 	return nil
+}
+
+// parseRoot parses form data; the root must be an object.
+func parseRoot(data []byte) (*node, error) {
+	root, err := parseNode(data)
+	if err != nil {
+		return nil, err
+	}
+	if root.kind != kObject {
+		return nil, fmt.Errorf("%w: the form data root must be an object, not %s", ErrSyntax, root.kind)
+	}
+	return root, nil
 }
 
 // String is the document as JSON.
@@ -111,7 +116,14 @@ func (d *Document) String() string { return string(d.Bytes()) }
 
 // Equal reports whether both documents hold the same JSON value: property order is ignored and numbers are
 // compared by value.
-func (d *Document) Equal(o *Document) bool { return nodeEqual(d.root, o.root) }
+//
+// A nil document is equal only to another nil document.
+func (d *Document) Equal(o *Document) bool {
+	if d == nil || o == nil {
+		return d == o
+	}
+	return nodeEqual(d.root, o.root)
+}
 
 func (d *Document) strictOn() bool { return d.strict && d.schema != nil }
 
@@ -565,6 +577,11 @@ func (d *Document) Rows(path string, rows ...int) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
+	return d.rowsAt(p, rows)
+}
+
+// rowsAt returns the rows of the list at p, empty when the list is missing.
+func (d *Document) rowsAt(p Path, rows []int) ([]Row, error) {
 	r, list, err := d.listAt(p, rows)
 	if err != nil || len(list) == 0 {
 		return nil, err
@@ -635,30 +652,11 @@ func (r Row) Rows(rel string) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, list, err := r.doc.listAt(r.Path.join(p), nil)
-	if err != nil || len(list) == 0 {
-		return nil, err
-	}
-	base, _ := r.doc.resolve(r.Path.join(p), nil)
-	out := make([]Row, len(list))
-	for i := range list {
-		out[i] = Row{Index: i, Path: base.path.Row(i), doc: r.doc}
-	}
-	return out, nil
+	return r.doc.rowsAt(r.Path.join(p), nil)
 }
 
 func (d *Document) violation(err error) {
 	if d.report != nil {
 		d.report(err)
 	}
-}
-
-// sortedKeys is used to make map input deterministic.
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

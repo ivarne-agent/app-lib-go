@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -51,8 +52,12 @@ func (w *DataWrite) ChangedPaths() []formdata.Path { return formdata.ChangedPath
 
 // Changed reports whether path, or anything below or above it, differs from Previous. path is in either syntax;
 // a row index is optional: "varer.pris" asks about the field in any row, "varer[1].pris" about row 1. A path
-// that does not parse is never changed.
-func (w *DataWrite) Changed(path string) bool { return touches(w.ChangedPaths(), path) }
+// that does not parse is never changed. When there is no Previous, every path counts as changed.
+func (w *DataWrite) Changed(path string) bool { return changed(w.Previous, w.Data, path) }
+
+func changed(prev, cur *formdata.Document, path string) bool {
+	return prev == nil || touches(formdata.ChangedPaths(prev, cur), path)
+}
 
 // DataValidation is what a data type validator receives: one data element of the instance.
 type DataValidation struct {
@@ -70,7 +75,7 @@ type DataValidation struct {
 // Changed reports whether path differs from Previous, as [DataWrite.Changed]. When there is no Previous, every path
 // counts as changed.
 func (v *DataValidation) Changed(path string) bool {
-	return v.Previous == nil || touches(formdata.ChangedPaths(v.Previous, v.Data), path)
+	return changed(v.Previous, v.Data, path)
 }
 
 // Instantiation is what an instantiation hook receives.
@@ -89,39 +94,37 @@ type CreatedData struct {
 	Data        *formdata.Document
 }
 
-// ValidateOption narrows when a validator needs to run for a change.
-type ValidateOption func(*validatorOpts)
+// DataValidateOption narrows when a data type validator runs; see [App.Validate] and [OnChangeOf].
+type DataValidateOption func(*dataValidateReg)
 
-type validatorOpts struct {
-	// relevant, when set, are the data types and paths a change must touch for an incremental run.
-	relevant map[string][]string
-	set      bool
-}
+// TaskValidateOption narrows when a task validator runs; see [Task.Validate] and [OnChangeOfData].
+//
+// The two option types are different on purpose: an option is only meaningful for one kind of validator, so the
+// wrong one does not compile.
+//
+//	a.Validate("skjema", fn, app.OnChangeOf("alder"))                      // ok
+//	a.Task("Task_1").Validate(fn, app.OnChangeOfData("skjema", "alder"))   // ok
+//	a.Validate("skjema", fn, app.OnChangeOfData("skjema", "alder"))        // compile error
+//	a.Task("Task_1").Validate(fn, app.OnChangeOf("alder"))                 // compile error
+type TaskValidateOption func(*taskValidateReg)
 
 // OnChangeOf makes a data type validator run in an incremental validation only when one of paths changed in the
-// document. Without the option it runs every time.
-func OnChangeOf(paths ...string) ValidateOption {
-	return func(o *validatorOpts) { o.set, o.relevant = true, map[string][]string{"": paths} }
+// document. Without the option it runs every time. The paths are checked against the data model at startup.
+func OnChangeOf(paths ...string) DataValidateOption {
+	return func(r *dataValidateReg) { r.filtered, r.paths = true, paths }
 }
 
-// OnChangeOfData is [OnChangeOf] for a task validator: it runs in an incremental validation only when one of
-// paths changed in a data element of dataType. Use it more than once to name several data types.
-func OnChangeOfData(dataType string, paths ...string) ValidateOption {
-	return func(o *validatorOpts) {
-		if o.relevant == nil {
-			o.relevant = map[string][]string{}
+// OnChangeOfData makes a task validator run in an incremental validation only when one of paths changed in a data
+// element of dataType. Use it more than once to name several data types. The paths are checked against the data
+// model of dataType at startup.
+func OnChangeOfData(dataType string, paths ...string) TaskValidateOption {
+	return func(r *taskValidateReg) {
+		if r.relevant == nil {
+			r.relevant = map[string][]string{}
 		}
-		o.set = true
-		o.relevant[dataType] = append(o.relevant[dataType], paths...)
+		r.filtered = true
+		r.relevant[dataType] = append(r.relevant[dataType], paths...)
 	}
-}
-
-func buildOpts(opts []ValidateOption) validatorOpts {
-	var o validatorOpts
-	for _, f := range opts {
-		f(&o)
-	}
-	return o
 }
 
 // site is where a hook was registered.
@@ -132,9 +135,9 @@ type site struct {
 
 func (s site) String() string { return fmt.Sprintf("%s:%d", filepath.Base(s.file), s.line) }
 
-// callerSite returns the site that called an exported registration method; skip counts the frames above it.
-func callerSite(skip int) site {
-	_, file, line, _ := runtime.Caller(skip + 1)
+// callerSite returns the site that called the exported registration method that called it.
+func callerSite() site {
+	_, file, line, _ := runtime.Caller(2)
 	return site{file, line}
 }
 
@@ -144,9 +147,10 @@ type dataWriteReg struct {
 }
 
 type dataValidateReg struct {
-	fn   DataValidateFunc
-	opts validatorOpts
-	site site
+	fn       DataValidateFunc
+	site     site
+	filtered bool     // OnChangeOf was given
+	paths    []string // OnChangeOf: the paths a change must touch; none means any change
 }
 
 type instantiateReg struct {
@@ -214,7 +218,7 @@ func (h *hooks) fail(s site, format string, args ...any) {
 // A returned error aborts the request; it is logged and the user sees a server error, so return an error only for
 // failure, not for invalid input, which is a validator's job.
 func (a *App) OnDataWrite(dataType string, fn DataWriteFunc) {
-	h, s := a.registry(), callerSite(1)
+	h, s := a.registry(), callerSite()
 	h.register(s, "OnDataWrite("+dataType+")", func() {
 		if fn == nil {
 			h.fail(s, "OnDataWrite(%q): fn is nil", dataType)
@@ -232,8 +236,8 @@ func (a *App) OnDataWrite(dataType string, fn DataWriteFunc) {
 // [OnChangeOf] to skip the validator in incremental validation when the fields it reads did not change.
 //
 // The data type must exist in the application metadata and have appLogic; this is checked at startup.
-func (a *App) Validate(dataType string, fn DataValidateFunc, opts ...ValidateOption) {
-	h, s := a.registry(), callerSite(1)
+func (a *App) Validate(dataType string, fn DataValidateFunc, opts ...DataValidateOption) {
+	h, s := a.registry(), callerSite()
 	h.register(s, "Validate("+dataType+")", func() {
 		if fn == nil {
 			h.fail(s, "Validate(%q): fn is nil", dataType)
@@ -242,7 +246,11 @@ func (a *App) Validate(dataType string, fn DataValidateFunc, opts ...ValidateOpt
 		if h.dataValidate == nil {
 			h.dataValidate = map[string][]dataValidateReg{}
 		}
-		h.dataValidate[dataType] = append(h.dataValidate[dataType], dataValidateReg{fn, buildOpts(opts), s})
+		r := dataValidateReg{fn: fn, site: s}
+		for _, o := range opts {
+			o(&r)
+		}
+		h.dataValidate[dataType] = append(h.dataValidate[dataType], r)
 	})
 }
 
@@ -254,7 +262,7 @@ func (a *App) Validate(dataType string, fn DataValidateFunc, opts ...ValidateOpt
 // created when the process starts, and in .NET the same processor also runs when a later task creates its data.
 // Check in.Data.TaskID() when a hook is only for one task.
 func (a *App) OnInstantiate(fn InstantiateFunc) {
-	h, s := a.registry(), callerSite(1)
+	h, s := a.registry(), callerSite()
 	h.register(s, "OnInstantiate", func() {
 		if fn == nil {
 			h.fail(s, "OnInstantiate: fn is nil")
@@ -268,7 +276,7 @@ func (a *App) OnInstantiate(fn InstantiateFunc) {
 // returns the same *Task for the same id, so hooks can be registered from several places. Like every
 // registration it belongs before Run; see [App.Run].
 func (a *App) Task(taskID string) *Task {
-	h, s := a.registry(), callerSite(1)
+	h, s := a.registry(), callerSite()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	t := h.tasks[taskID]
@@ -285,19 +293,20 @@ func (a *App) Task(taskID string) *Task {
 	return t
 }
 
-// DataTypeInfo is what the startup check needs to know about a data type of the application metadata.
-type DataTypeInfo struct {
+// dataTypeInfo is what the startup check needs to know about a data type of the application metadata.
+type dataTypeInfo struct {
 	ID          string
 	HasAppLogic bool
+	Schema      *formdata.Schema // the JSON schema of the data model, nil when there is none
 }
 
 // check verifies the registrations against the application metadata and the tasks of process.bpmn. It reports
 // every problem at once, each with the place it was registered.
-func (h *hooks) check(dataTypes []DataTypeInfo, taskIDs []string) error {
+func (h *hooks) check(dataTypes []dataTypeInfo, taskIDs []string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	errs := slices.Clone(h.errs)
-	known := map[string]DataTypeInfo{}
+	known := map[string]dataTypeInfo{}
 	for _, d := range dataTypes {
 		known[d.ID] = d
 	}
@@ -309,6 +318,22 @@ func (h *hooks) check(dataTypes []DataTypeInfo, taskIDs []string) error {
 			errs = append(errs, fmt.Errorf("%s: %s(%q): the data type has no appLogic, so it holds no form data", s, kind, dataType))
 		}
 	}
+	// checkPaths reports the paths the data model of dataType does not have, or that are not valid paths.
+	checkPaths := func(what func(string) string, dataType string, paths []string, s site) {
+		schema := known[dataType].Schema
+		if schema == nil {
+			return
+		}
+		for _, p := range paths {
+			path, err := formdata.Parse(p)
+			if err == nil {
+				_, err = schema.Lookup(path)
+			}
+			if err != nil {
+				errs = append(errs, fmt.Errorf("%s: %s: %w", s, what(p), err))
+			}
+		}
+	}
 	for _, dt := range sortedKeys(h.dataWrite) {
 		for _, r := range h.dataWrite[dt] {
 			checkType("OnDataWrite", dt, r.site)
@@ -317,6 +342,7 @@ func (h *hooks) check(dataTypes []DataTypeInfo, taskIDs []string) error {
 	for _, dt := range sortedKeys(h.dataValidate) {
 		for _, r := range h.dataValidate[dt] {
 			checkType("Validate", dt, r.site)
+			checkPaths(func(p string) string { return fmt.Sprintf("Validate(%q) OnChangeOf(%q)", dt, p) }, dt, r.paths, r.site)
 		}
 	}
 	for _, id := range h.taskOrder {
@@ -325,28 +351,20 @@ func (h *hooks) check(dataTypes []DataTypeInfo, taskIDs []string) error {
 			errs = append(errs, fmt.Errorf("%s: Task(%q): no task with that id in process.bpmn (tasks: %v)", t.site, id, taskIDs))
 		}
 		for _, r := range t.validate {
-			for dt := range r.opts.relevant {
-				if dt != "" {
-					checkType("Task("+id+").Validate OnChangeOfData", dt, r.site)
-				}
+			for _, dt := range sortedKeys(r.relevant) {
+				checkType("Task("+id+").Validate OnChangeOfData", dt, r.site)
+				checkPaths(func(p string) string { return fmt.Sprintf("Task(%q).Validate OnChangeOfData(%q, %q)", id, dt, p) }, dt, r.relevant[dt], r.site)
 			}
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	return keys
-}
+func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
 // checkHooks verifies the registrations against the data types of applicationmetadata.json and the task ids of
 // process.bpmn.
-func (a *App) checkHooks(dataTypes []DataTypeInfo, taskIDs []string) error {
+func (a *App) checkHooks(dataTypes []dataTypeInfo, taskIDs []string) error {
 	return a.registry().check(dataTypes, taskIDs)
 }
 

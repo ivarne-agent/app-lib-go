@@ -65,7 +65,7 @@ func TestRunValidators(t *testing.T) {
 			t.Fatalf("issues = %+v", issues)
 		}
 		first, second := issues[0], issues[1]
-		if first.Field != "soker.postnummer" || first.DataElementID != "e-skjema" || first.Source != "data-skjema-1" {
+		if first.Field != "/soker/postnummer" || first.DataElementID != "e-skjema" || first.Source != "data-skjema-1" {
 			t.Errorf("first = %+v", first)
 		}
 		if second.DataElementID != "e-sum" || second.Source != "task-Task_1-1" || second.Field != "" {

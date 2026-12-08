@@ -117,5 +117,12 @@ req "unknown instance is 404" GET "/instances/$PARTY_ID/5ace6c3b-e76c-4ccf-a6da-
 req "select party" PUT "/api/v1/parties/$PARTY_ID" 200
 [[ $(cat "$tmp/body") == "Party successfully updated" ]] && pass "select party answers the literal text" || bad "select party text: $(head -c 100 "$tmp/body")"
 
+# 6. Negative checks: the runtime must not serve what Storage would (Storage ignores the party in the path), and the
+# legacy token cookie is cookie authentication too.
+req "instance under another party in the path is not served" GET "/instances/$((PARTY_ID + 1))/$GUID/enriched" 404
+req "form data under another party in the path is not served" GET "/instances/$((PARTY_ID + 1))/$GUID/data/$EL" 404
+got=$(curl -s -m 20 -o "$tmp/body" -w '%{http_code}' -X PATCH -H "Cookie: .ALTINNTOKEN=$TOKEN" -H 'Content-Type: application/json' --data '{"patches":[]}' "$BASE$INST/data")
+[[ $got == 400 ]] && grep -q antiforgery "$tmp/body" && pass "PATCH with only the .ALTINNTOKEN cookie and no XSRF header -> 400" || bad "PATCH with only the .ALTINNTOKEN cookie -> $got, want 400"
+
 if ((fail)); then echo "SMOKE M1: FAIL"; exit 1; fi
 echo "SMOKE M1: PASS"

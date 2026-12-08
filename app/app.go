@@ -71,6 +71,7 @@ type options struct {
 	frontend     fs.FS
 	frontendRoot string
 	log          *slog.Logger
+	platform     func(*platformClients) // tests: replaces the platform clients
 }
 
 // Option configures New.
@@ -135,6 +136,9 @@ func New(opts ...Option) (*App, error) {
 	a := &App{addr: cfg.ListenAddr, log: log, files: files}
 	a.hooks.log = log
 
+	if o.platform != nil {
+		o.platform(&pc)
+	}
 	h, err := api.New(api.Deps{
 		Config:    cfg,
 		Files:     files,
@@ -161,15 +165,32 @@ func New(opts ...Option) (*App, error) {
 // mistake at once, each with the file and line of the registration. [App.Run] calls it first; a test that uses
 // [App.Handler] without Run calls it itself after registering.
 func (a *App) CheckRegistrations() error {
+	if a.files == nil {
+		return errNotCreated
+	}
 	dataTypes, _ := a.files.ApplicationMetadata(nil, false).Get("dataTypes")
 	if len(dataTypes) == 0 {
 		dataTypes = []byte("[]")
 	}
-	return a.checkHooksFromFiles(dataTypes, a.files.Process())
+	return a.checkHooksFromFiles(dataTypes, a.files.Process(), func(dataType string) []byte {
+		if m := a.files.Model(dataType); m != nil {
+			return m.JSONSchema
+		}
+		return nil
+	})
 }
 
 // Handler returns the HTTP handler for the whole app, for tests and for embedding in another server.
-func (a *App) Handler() http.Handler { return a.handler }
+func (a *App) Handler() http.Handler {
+	if a.handler == nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, errNotCreated.Error(), http.StatusInternalServerError)
+		})
+	}
+	return a.handler
+}
+
+var errNotCreated = errors.New("app: the App was not created with app.New")
 
 // Run checks the hook registrations ([App.CheckRegistrations]) and returns their error before it listens, so a bad
 // registration stops the deploy. It then seals the registry and serves HTTP until ctx is cancelled or the process gets

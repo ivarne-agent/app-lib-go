@@ -119,7 +119,8 @@ func ParsePointer(s string) (Path, error) {
 		case tok == "-":
 			segs = append(segs, segment{kind: segAppend, key: tok})
 		default:
-			if n, ok := parseIndex(tok); ok && (tok == "0" || tok[0] != '0') {
+			if isPointerIndex(tok) {
+				n, _ := parseIndex(tok)
 				segs = append(segs, segment{kind: segTok, key: tok, index: n})
 			} else {
 				segs = append(segs, segment{kind: segKey, key: tok})
@@ -127,6 +128,13 @@ func ParsePointer(s string) (Path, error) {
 		}
 	}
 	return Path{segs}, nil
+}
+
+// isPointerIndex reports whether a JSON Pointer token has the form of an array index: one to nine decimal digits
+// and no leading zero (RFC 6901), except "0" itself.
+func isPointerIndex(s string) bool {
+	_, ok := parseIndex(s)
+	return ok && (s == "0" || s[0] != '0')
 }
 
 func parseIndex(s string) (int, bool) {
@@ -268,14 +276,7 @@ func (p Path) Equal(o Path) bool {
 		return false
 	}
 	for i := range p.segs {
-		a, b := p.segs[i], o.segs[i]
-		if a.kind == segName {
-			a.kind = segKey
-		}
-		if b.kind == segName {
-			b.kind = segKey
-		}
-		if a != b {
+		if !segmentsEqual(p.segs[i], o.segs[i]) {
 			return false
 		}
 	}
@@ -284,4 +285,41 @@ func (p Path) Equal(o Path) bool {
 
 func syntaxErr(path, format string, args ...any) error {
 	return &PathError{Kind: ErrPathSyntax, Path: path, Msg: fmt.Sprintf(format, args...)}
+}
+
+// Overlaps reports whether the two paths address the same place, or one addresses a place inside the other: they
+// are equal, or one is an ancestor of the other. The root overlaps every path. It is symmetric.
+//
+// Property names and row indexes are compared exactly, so a[1] and a[2] do not overlap. The one leniency is the
+// one dotted paths have: a row index in one path, where the other path has a property name instead, is skipped,
+// so "a.x" overlaps "a[2].x" (a dotted name without a row index covers every row). Only a decided row index
+// (a segment written as [n], or one found by ChangedPaths) is skipped; a pointer token such as the 2 in
+// "/a/2/x" may be an object key, so it is compared as a name and "a.x" does not overlap "/a/2/x".
+func (p Path) Overlaps(o Path) bool {
+	i, j := 0, 0
+	for i < len(p.segs) && j < len(o.segs) {
+		a, b := p.segs[i], o.segs[j]
+		switch {
+		case segmentsEqual(a, b):
+			i++
+			j++
+		case a.kind == segIdx && b.kind != segIdx:
+			i++
+		case b.kind == segIdx && a.kind != segIdx:
+			j++
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func segmentsEqual(a, b segment) bool {
+	if a.kind == segName {
+		a.kind = segKey
+	}
+	if b.kind == segName {
+		b.kind = segKey
+	}
+	return a == b
 }

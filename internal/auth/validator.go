@@ -23,6 +23,8 @@ const (
 	// A key set older than this is refetched even if every kid is known, to pick up revocations.
 	maxKeyAge = time.Hour
 	maxBody   = 1 << 20
+	// fetchTimeout bounds one refetch of discovery document and key set.
+	fetchTimeout = 10 * time.Second
 )
 
 // ErrInvalidToken is wrapped by every validation failure.
@@ -34,10 +36,13 @@ type Validator struct {
 	client       *http.Client
 	now          func() time.Time
 
-	mu        sync.Mutex
-	jwksURI   string
-	keys      jose.JSONWebKeySet
-	fetchedAt time.Time
+	mu          sync.Mutex // guards the fields below; never held during a network call
+	jwksURI     string
+	keys        jose.JSONWebKeySet
+	fetchedAt   time.Time // last successful fetch
+	lastAttempt time.Time // last started fetch, successful or not
+	lastErr     error     // outcome of the last fetch, nil on success
+	flight      *flight   // the fetch in progress, if any
 }
 
 // Option configures a Validator.
@@ -100,26 +105,80 @@ func (v *Validator) Validate(ctx context.Context, token string) (*Principal, err
 	return principalFromClaims(all, token)
 }
 
-// key finds the signing key, refetching the key set when the kid is unknown or the cache is old.
+// key finds the signing key. A key that is cached is used even if the key set is stale and the issuer is failing.
+// Refetches are single flight, never hold v.mu while on the network, and are started at most once per
+// minRefreshInterval, counted from the previous attempt whether it succeeded or not.
 func (v *Validator) key(ctx context.Context, kid string) (jose.JSONWebKey, error) {
 	v.mu.Lock()
-	defer v.mu.Unlock()
-
-	if k, ok := v.lookup(kid); ok && v.now().Sub(v.fetchedAt) < maxKeyAge {
+	k, known := v.lookup(kid)
+	if known && v.now().Sub(v.fetchedAt) < maxKeyAge {
+		v.mu.Unlock()
 		return k, nil
 	}
-	if v.fetchedAt.IsZero() || v.now().Sub(v.fetchedAt) >= minRefreshInterval {
-		if err := v.refresh(ctx); err != nil {
-			if k, ok := v.lookup(kid); ok {
-				return k, nil // identity provider unreachable: keep using what we have
-			}
-			return jose.JSONWebKey{}, err
-		}
+	f := v.flight
+	if f == nil && (v.lastAttempt.IsZero() || v.now().Sub(v.lastAttempt) >= minRefreshInterval) {
+		f = &flight{done: make(chan struct{})}
+		v.flight = f
+		v.lastAttempt = v.now()
+		go v.fetch(f)
 	}
+	lastErr := v.lastErr
+	v.mu.Unlock()
+
+	if known {
+		return k, nil // stale, but the issuer may be unreachable: keep using what we have
+	}
+	if f == nil { // rate limited
+		if lastErr != nil {
+			return jose.JSONWebKey{}, lastErr
+		}
+		return jose.JSONWebKey{}, fmt.Errorf("%w: unknown signing key %q", ErrInvalidToken, kid)
+	}
+	select {
+	case <-f.done:
+	case <-ctx.Done():
+		return jose.JSONWebKey{}, ctx.Err()
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	if k, ok := v.lookup(kid); ok {
 		return k, nil
 	}
+	if f.err != nil {
+		return jose.JSONWebKey{}, f.err
+	}
 	return jose.JSONWebKey{}, fmt.Errorf("%w: unknown signing key %q", ErrInvalidToken, kid)
+}
+
+// flight is one refetch of the key set that concurrent callers share.
+type flight struct {
+	done chan struct{}
+	err  error
+}
+
+// fetch runs a refetch with its own deadline, so one caller giving up does not fail the others, and publishes the
+// result. It must be started with v.flight set to f.
+func (v *Validator) fetch(f *flight) {
+	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+	defer cancel()
+	v.mu.Lock()
+	uri := v.jwksURI
+	v.mu.Unlock()
+	uri, set, err := v.download(ctx, uri)
+
+	v.mu.Lock()
+	if uri != "" {
+		v.jwksURI = uri
+	}
+	if err == nil {
+		v.keys = set
+		v.fetchedAt = v.now()
+	}
+	v.lastErr = err
+	f.err = err
+	v.flight = nil
+	v.mu.Unlock()
+	close(f.done)
 }
 
 func (v *Validator) lookup(kid string) (jose.JSONWebKey, bool) {
@@ -137,26 +196,26 @@ func (v *Validator) lookup(kid string) (jose.JSONWebKey, bool) {
 	return ks[0], true
 }
 
-func (v *Validator) refresh(ctx context.Context) error {
-	if v.jwksURI == "" {
+// download discovers the JWKS URI when it is not yet known and fetches the key set. It returns the URI so the caller
+// can remember it.
+func (v *Validator) download(ctx context.Context, uri string) (string, jose.JSONWebKeySet, error) {
+	var set jose.JSONWebKeySet
+	if uri == "" {
 		var meta struct {
 			JWKSURI string `json:"jwks_uri"`
 		}
 		if err := v.getJSON(ctx, v.wellKnownURL, &meta); err != nil {
-			return fmt.Errorf("fetching OIDC configuration: %w", err)
+			return "", set, fmt.Errorf("fetching OIDC configuration: %w", err)
 		}
 		if meta.JWKSURI == "" {
-			return fmt.Errorf("OIDC configuration at %s has no jwks_uri", v.wellKnownURL)
+			return "", set, fmt.Errorf("OIDC configuration at %s has no jwks_uri", v.wellKnownURL)
 		}
-		v.jwksURI = meta.JWKSURI
+		uri = meta.JWKSURI
 	}
-	var set jose.JSONWebKeySet
-	if err := v.getJSON(ctx, v.jwksURI, &set); err != nil {
-		return fmt.Errorf("fetching JWKS: %w", err)
+	if err := v.getJSON(ctx, uri, &set); err != nil {
+		return uri, set, fmt.Errorf("fetching JWKS: %w", err)
 	}
-	v.keys = set
-	v.fetchedAt = v.now()
-	return nil
+	return uri, set, nil
 }
 
 func (v *Validator) getJSON(ctx context.Context, url string, into any) error {

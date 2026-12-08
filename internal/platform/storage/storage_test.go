@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -489,5 +490,51 @@ func TestRetriesGetButNotPost(t *testing.T) {
 func TestNewRejectsBadBaseURL(t *testing.T) {
 	if _, err := storage.New(storage.Options{BaseURL: "not a url"}); err == nil {
 		t.Error("want error")
+	}
+}
+
+func TestQueryStopsAtPageLimitWithTypedError(t *testing.T) {
+	var pages int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"count":1,"next":"http://x/instances?continuationToken=` + strconv.Itoa(pages) + `","instances":[` + instJSON + `]}`))
+	}))
+	defer srv.Close()
+	c, _ := storage.New(storage.Options{BaseURL: srv.URL + "/storage/api/v1/", MaxPages: 3})
+	got, err := c.QueryInstances(ctxWithToken(), url.Values{"appId": {"ttd/a"}})
+	var limit *storage.PageLimitError
+	if !errors.As(err, &limit) || limit.Limit != 3 || got != nil || pages != 3 {
+		t.Fatalf("got %d instances, %d pages, err %v", len(got), pages, err)
+	}
+}
+
+func TestQueryDefaultPageLimitIsHundred(t *testing.T) {
+	var pages int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"count":0,"next":"http://x/instances?continuationToken=` + strconv.Itoa(pages) + `","instances":[]}`))
+	}))
+	defer srv.Close()
+	c, _ := storage.New(storage.Options{BaseURL: srv.URL + "/storage/api/v1/"})
+	_, err := c.QueryInstances(ctxWithToken(), nil)
+	if err == nil || pages != storage.DefaultMaxPages {
+		t.Fatalf("pages %d, err %v", pages, err)
+	}
+}
+
+func TestQueryStopsWhenNextLinkRepeats(t *testing.T) {
+	var pages int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"count":0,"next":"http://x/instances?continuationToken=same","instances":[]}`))
+	}))
+	defer srv.Close()
+	c, _ := storage.New(storage.Options{BaseURL: srv.URL + "/storage/api/v1/"})
+	_, err := c.QueryInstances(ctxWithToken(), nil)
+	if !errors.Is(err, storage.ErrNextLinkRepeated) || pages != 2 {
+		t.Fatalf("pages %d, err %v", pages, err)
 	}
 }

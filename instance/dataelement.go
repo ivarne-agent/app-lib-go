@@ -19,7 +19,7 @@ const (
 // DataElement is the metadata of one stored data item (form data, attachment, generated PDF). The content
 // itself is fetched and replaced through Storage's data endpoints.
 type DataElement struct {
-	Extra               map[string]json.RawMessage `json:"-"`
+	Extra               map[string]json.RawMessage `json:",embed"`
 	Created             *time.Time                 `json:"created,omitempty"`
 	LastChanged         *time.Time                 `json:"lastChanged,omitempty"`
 	SelfLinks           *ResourceLinks             `json:"selfLinks,omitempty"`
@@ -53,48 +53,21 @@ type dataElementPlain DataElement
 func (d *DataElement) UnmarshalJSON(b []byte) error {
 	plain := (*dataElementPlain)(d)
 	*plain = dataElementPlain{IsRead: true}
-	return unmarshalExtra(b, plain, &d.Extra)
+	return json.Unmarshal(b, plain)
 }
-
-// MarshalJSON implements json.Marshaler.
-func (d DataElement) MarshalJSON() ([]byte, error) { return marshalExtra(dataElementPlain(d), d.Extra) }
 
 // DeleteStatus is DataElement.DeleteStatus.
 type DeleteStatus struct {
-	Extra         map[string]json.RawMessage `json:"-"`
+	Extra         map[string]json.RawMessage `json:",embed"`
 	HardDeleted   *time.Time                 `json:"hardDeleted,omitempty"`
 	IsHardDeleted bool                       `json:"isHardDeleted"`
 }
 
-type deleteStatusPlain DeleteStatus
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (d *DeleteStatus) UnmarshalJSON(b []byte) error {
-	return unmarshalExtra(b, (*deleteStatusPlain)(d), &d.Extra)
-}
-
-// MarshalJSON implements json.Marshaler.
-func (d DeleteStatus) MarshalJSON() ([]byte, error) {
-	return marshalExtra(deleteStatusPlain(d), d.Extra)
-}
-
 // KeyValueEntry is a key and value in a data element's metadata lists.
 type KeyValueEntry struct {
-	Extra map[string]json.RawMessage `json:"-"`
+	Extra map[string]json.RawMessage `json:",embed"`
 	Key   string                     `json:"key,omitempty"`
 	Value string                     `json:"value,omitempty"`
-}
-
-type keyValueEntryPlain KeyValueEntry
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (k *KeyValueEntry) UnmarshalJSON(b []byte) error {
-	return unmarshalExtra(b, (*keyValueEntryPlain)(k), &k.Extra)
-}
-
-// MarshalJSON implements json.Marshaler.
-func (k KeyValueEntry) MarshalJSON() ([]byte, error) {
-	return marshalExtra(keyValueEntryPlain(k), k.Extra)
 }
 
 // ReferenceType is Reference.ValueType.
@@ -112,18 +85,8 @@ const (
 
 // Reference says what a data element was generated from: a data element id or a task id.
 type Reference struct {
-	Extra     map[string]json.RawMessage `json:"-"`
+	Extra     map[string]json.RawMessage `json:",embed"`
 	Value     string                     `json:"value,omitempty"`
 	Relation  RelationType               `json:"relation,omitempty"`
 	ValueType ReferenceType              `json:"valueType,omitempty"`
 }
-
-type referencePlain Reference
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (r *Reference) UnmarshalJSON(b []byte) error {
-	return unmarshalExtra(b, (*referencePlain)(r), &r.Extra)
-}
-
-// MarshalJSON implements json.Marshaler.
-func (r Reference) MarshalJSON() ([]byte, error) { return marshalExtra(referencePlain(r), r.Extra) }

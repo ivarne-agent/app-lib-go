@@ -476,7 +476,7 @@ func TestStartupCheck(t *testing.T) {
 		OnChangeOfData("missing", "x"))
 	a.Task("Task_1").Validate(nil)
 
-	types := []DataTypeInfo{{"skjema", true}, {"pdf", false}}
+	types := []dataTypeInfo{{ID: "skjema", HasAppLogic: true}, {ID: "pdf"}}
 	err := a.checkHooks(types, []string{"Task_1", "Task_2"})
 	if err == nil {
 		t.Fatal("want error")
@@ -525,16 +525,16 @@ func TestCheckHooksFromFiles(t *testing.T) {
 	var a App
 	a.OnDataWrite("skjema", func(context.Context, *DataWrite) error { return nil })
 	a.Task("Task_2").OnDataWrite(func(context.Context, DataMutator, Changes) error { return nil })
-	if err := a.checkHooksFromFiles([]byte(types), []byte(bpmn)); err != nil {
+	if err := a.checkHooksFromFiles([]byte(types), []byte(bpmn), nil); err != nil {
 		t.Fatal(err)
 	}
 	a.OnDataWrite("vedlegg", func(context.Context, *DataWrite) error { return nil })
 	a.Task("start").OnDataWrite(func(context.Context, DataMutator, Changes) error { return nil })
-	err := a.checkHooksFromFiles([]byte(types), []byte(bpmn))
+	err := a.checkHooksFromFiles([]byte(types), []byte(bpmn), nil)
 	if err == nil || !strings.Contains(err.Error(), "no appLogic") || !strings.Contains(err.Error(), `Task("start")`) {
 		t.Errorf("err = %v", err)
 	}
-	if a.checkHooksFromFiles([]byte(`{`), []byte(bpmn)) == nil || a.checkHooksFromFiles([]byte(types), []byte(`<a>`)) == nil {
+	if a.checkHooksFromFiles([]byte(`{`), []byte(bpmn), nil) == nil || a.checkHooksFromFiles([]byte(types), []byte(`<a>`), nil) == nil {
 		t.Error("want parse errors")
 	}
 }

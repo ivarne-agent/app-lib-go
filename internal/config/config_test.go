@@ -156,3 +156,11 @@ func TestCertificatePath(t *testing.T) {
 		t.Errorf("full path = %q, %v", p, configured)
 	}
 }
+
+func TestIsProductionIgnoresCase(t *testing.T) {
+	for env, want := range map[string]bool{"Production": true, "production": true, "PRODUCTION": true, "Staging": false, "": false} {
+		if got := (Config{Environment: env}).IsProduction(); got != want {
+			t.Errorf("IsProduction(%q) = %v, want %v", env, got, want)
+		}
+	}
+}

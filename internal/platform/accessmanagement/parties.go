@@ -8,6 +8,7 @@
 package accessmanagement
 
 import (
+	"strconv"
 	"strings"
 
 	"altinn.studio/app-lib-go/internal/platform/register"
@@ -240,7 +241,7 @@ func ResolveSelectedPartyID(cookieValues []string, tokenPartyID int) (id int, un
 			return tokenPartyID, true
 		}
 	}
-	n, err := atoi(cookieValues[0])
+	n, err := strconv.Atoi(cookieValues[0])
 	if err != nil {
 		return tokenPartyID, true
 	}

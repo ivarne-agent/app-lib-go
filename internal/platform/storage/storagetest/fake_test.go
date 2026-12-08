@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"altinn.studio/app-lib-go/instance"
@@ -90,3 +91,71 @@ func TestFakeProcessUpdates(t *testing.T) {
 }
 
 var _ storage.API = (*storagetest.Fake)(nil)
+
+func TestFakePaginatesAndStopsAtPageLimit(t *testing.T) {
+	f := storagetest.New()
+	ctx := context.Background()
+	for range 5 {
+		if _, err := f.CreateInstance(ctx, "ttd", "app", instance.Instance{InstanceOwner: instance.InstanceOwner{PartyID: "1"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.PageSize = 2
+	got, err := f.QueryInstances(ctx, nil)
+	if err != nil || len(got) != 5 {
+		t.Fatalf("got %d, %v", len(got), err)
+	}
+	if n := len(f.Calls); n != 5+3 { // 5 creates, 3 pages
+		t.Errorf("calls = %d, want 8", n)
+	}
+	f.MaxPages = 2
+	var limit *storage.PageLimitError
+	if _, err := f.QueryInstances(ctx, nil); !errors.As(err, &limit) || limit.Limit != 2 {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestFakeRequireTokenFailsWith401AndRecordsTokens(t *testing.T) {
+	f := storagetest.New()
+	f.RequireToken = true
+	if _, err := f.CreateInstance(context.Background(), "ttd", "app", instance.Instance{}); !httpx.IsStatus(err, http.StatusUnauthorized) {
+		t.Errorf("without token: %v", err)
+	}
+	f.TokenFromContext = func(ctx context.Context) (string, bool) { v, ok := ctx.Value(ctxKey{}).(string); return v, ok }
+	a, err := f.CreateInstance(storage.WithUserToken(context.Background(), "A"), "ttd", "app", instance.Instance{InstanceOwner: instance.InstanceOwner{PartyID: "1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.GetInstance(context.WithValue(context.Background(), ctxKey{}, "B"), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range f.Record() {
+		got = append(got, c.Op+":"+c.Token+":"+c.InstanceID)
+	}
+	want := []string{"CreateInstance::", "CreateInstance:A:", "GetInstance:B:" + a.ID}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("record = %v", got)
+	}
+}
+
+type ctxKey struct{}
+
+func TestFakeFindsInstanceByGUIDIgnoringPartyLikeStorage(t *testing.T) {
+	f := storagetest.New()
+	ctx := context.Background()
+	a, _ := f.CreateInstance(ctx, "ttd", "app", instance.Instance{InstanceOwner: instance.InstanceOwner{PartyID: "1"}})
+	got, err := f.GetInstance(ctx, "2/"+a.GUID())
+	if err != nil || got.ID != a.ID {
+		t.Fatalf("got %v, %v", got, err)
+	}
+}
+
+func TestFakeRejectsMalformedIDsWithPlainError(t *testing.T) {
+	f := storagetest.New()
+	_, err := f.GetInstance(context.Background(), "1/not-a-guid")
+	var he *httpx.Error
+	if err == nil || errors.As(err, &he) {
+		t.Errorf("err = %v, want a plain error like the real client", err)
+	}
+}

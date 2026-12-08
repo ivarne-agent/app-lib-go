@@ -18,8 +18,9 @@ var (
 	ErrOutOfRange = errors.New("row index out of range")
 	// ErrType is a value, or a reader, that does not fit the schema type at the path.
 	ErrType = errors.New("type mismatch")
-	// ErrNotContainer is a path that goes through a value that has no children, such as a string.
-	ErrNotContainer = errors.New("not an object")
+	// ErrNotContainer is a path that goes through a value that cannot have that child: a property name under
+	// something that is not an object, such as a string or a list.
+	ErrNotContainer = errors.New("not an object or list")
 )
 
 // PathError is the error of a path operation. Kind is one of the Err values of this package (and matches with

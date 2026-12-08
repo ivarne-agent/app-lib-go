@@ -2,18 +2,17 @@ package accessmanagement
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
-	"strings"
 	"sync"
-	"time"
 
+	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/register"
 )
+
+// maxBodySize is the largest authorized parties response the client reads; a larger one is an error.
+const maxBodySize = 32 << 20
 
 // authorizedPartiesQuery is AuthorizationClient._authorizedPartiesQuery, in the order .NET sends it.
 // includePartiesViaKeyRoles is set explicitly because Access Management otherwise narrows the list by the user's
@@ -21,14 +20,24 @@ import (
 const authorizedPartiesQuery = "includeRoles=true&includeAccessPackages=true&includeResources=true&includeInstances=true" +
 	"&includePartiesViaKeyRoles=true&includeSubParties=true&includeInactiveParties=true"
 
-// StatusError is any answer other than 200. .NET logs it and treats the list as unavailable (null).
+// StatusError is any answer other than 200. .NET logs it and treats the list as unavailable (null). It unwraps to
+// the *httpx.Error of the answer, when there is one.
 type StatusError struct {
 	Status int
 	Body   string
+	cause  *httpx.Error
 }
 
 func (e *StatusError) Error() string {
 	return fmt.Sprintf("accessmanagement: unexpected status %d: %s", e.Status, e.Body)
+}
+
+// Unwrap returns the *httpx.Error the answer came as, or nil.
+func (e *StatusError) Unwrap() error {
+	if e.cause == nil {
+		return nil
+	}
+	return e.cause
 }
 
 // Client is what handlers code against.
@@ -51,12 +60,9 @@ type Config struct {
 
 // HTTPClient implements Client. Safe for concurrent use. It sends no PlatformAccessToken: .NET passes none for
 // this call.
-//
-// Not shared with internal/httpx on purpose: this package was written while that helper was being built.
 type HTTPClient struct {
-	url  string
-	cfg  Config
-	http *http.Client
+	http   *httpx.Client
+	subKey string
 }
 
 var _ Client = (*HTTPClient)(nil)
@@ -66,50 +72,43 @@ func New(cfg Config) (*HTTPClient, error) {
 	if cfg.BaseURL == "" {
 		return nil, errors.New("accessmanagement: BaseURL is required")
 	}
-	hc := cfg.HTTPClient
-	if hc == nil {
-		hc = &http.Client{Timeout: 30 * time.Second}
+	opts := []httpx.Option{
+		httpx.WithMaxBodySize(maxBodySize),
+		// The query is set as one string, because httpx would sort the parameters and .NET sends them in this order.
+		httpx.WithRequestHook(func(_ context.Context, req *http.Request) error {
+			req.URL.RawQuery = authorizedPartiesQuery
+			return nil
+		}),
 	}
-	u, err := url.JoinPath(strings.TrimRight(cfg.BaseURL, "/"), "enduser", "authorizedparties")
+	if cfg.HTTPClient != nil {
+		opts = append(opts, httpx.WithHTTPClient(cfg.HTTPClient))
+	}
+	c, err := httpx.New(cfg.BaseURL, opts...)
 	if err != nil {
-		return nil, fmt.Errorf("accessmanagement: BaseURL: %w", err)
+		return nil, fmt.Errorf("accessmanagement: %w", err)
 	}
-	return &HTTPClient{url: u + "?" + authorizedPartiesQuery, cfg: cfg, http: hc}, nil
+	return &HTTPClient{http: c, subKey: cfg.SubscriptionKey}, nil
 }
 
 // GetAuthorizedParties implements Client.
 func (c *HTTPClient) GetAuthorizedParties(ctx context.Context, token string) ([]register.Party, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("accessmanagement: build request: %w", err)
-	}
-	req.Header.Set("Accept", "application/json")
+	h := http.Header{}
 	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+		h.Set("Authorization", "Bearer "+token)
 	}
-	if c.cfg.SubscriptionKey != "" {
-		req.Header.Set("Ocp-Apim-Subscription-Key", c.cfg.SubscriptionKey)
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("accessmanagement: GET authorizedparties: %w", err)
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
-	if err != nil {
-		return nil, fmt.Errorf("accessmanagement: read authorizedparties: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		if len(body) > 300 {
-			body = body[:300]
-		}
-		return nil, &StatusError{Status: resp.StatusCode, Body: string(body)}
+	if c.subKey != "" {
+		h.Set("Ocp-Apim-Subscription-Key", c.subKey)
 	}
 	var out struct {
 		Data []AuthorizedParty `json:"data"`
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, fmt.Errorf("accessmanagement: decode authorizedparties: %w", err)
+	_, err := c.http.DoJSON(ctx, httpx.Request{Method: http.MethodGet, Path: "enduser/authorizedparties", Header: h}, nil, &out)
+	if err != nil {
+		var he *httpx.Error
+		if errors.As(err, &he) {
+			return nil, &StatusError{Status: he.Status, Body: he.BodyExcerpt, cause: he}
+		}
+		return nil, fmt.Errorf("accessmanagement: %w", err)
 	}
 	return ToParties(out.Data), nil
 }

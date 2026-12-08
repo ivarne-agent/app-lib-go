@@ -147,24 +147,29 @@ func (l *lazyDetails) get() (*accessmanagement.Details, error) {
 
 // userDetails returns the loader of Authenticated.User.LoadDetails(validateSelectedParty: true) for this request.
 func (s *Server) userDetails(r *http.Request, p *auth.Principal) *lazyDetails {
-	return &lazyDetails{load: func() (*accessmanagement.Details, error) {
-		if s.profile == nil || s.register == nil || s.parties == nil {
-			return nil, errNoPlatform
+	return &lazyDetails{load: func() (*accessmanagement.Details, error) { return s.loadDetails(r, p, true) }}
+}
+
+// loadDetails is Authenticated.User.LoadDetails for the caller of the request: the profile, the parties the caller may
+// represent and the selected party (the party cookie, else the token's party). It returns errNoPlatform when a client
+// is not configured.
+func (s *Server) loadDetails(r *http.Request, p *auth.Principal, validateSelectedParty bool) (*accessmanagement.Details, error) {
+	if s.profile == nil || s.register == nil || s.parties == nil {
+		return nil, errNoPlatform
+	}
+	var cookies []string
+	for _, c := range r.Cookies() {
+		if c.Name == s.cfg.PartyCookieName {
+			cookies = append(cookies, c.Value)
 		}
-		var cookies []string
-		for _, c := range r.Cookies() {
-			if c.Name == s.cfg.PartyCookieName {
-				cookies = append(cookies, c.Value)
-			}
-		}
-		selected, unusable := accessmanagement.ResolveSelectedPartyID(cookies, p.PartyID)
-		return accessmanagement.LoadUserDetails(r.Context(),
-			accessmanagement.Deps{Profile: s.profile, Register: s.register, Parties: s.parties},
-			accessmanagement.UserInput{
-				Token: p.Token, UserID: p.UserID, TokenPartyID: p.PartyID,
-				SelectedPartyID: selected, SelectionUnusable: unusable, PartyTypesAllowed: s.partyTypesAllowed(),
-			}, true)
-	}}
+	}
+	selected, unusable := accessmanagement.ResolveSelectedPartyID(cookies, p.PartyID)
+	return accessmanagement.LoadUserDetails(r.Context(),
+		accessmanagement.Deps{Profile: s.profile, Register: s.register, Parties: s.parties},
+		accessmanagement.UserInput{
+			Token: p.Token, UserID: p.UserID, TokenPartyID: p.PartyID,
+			SelectedPartyID: selected, SelectionUnusable: unusable, PartyTypesAllowed: s.partyTypesAllowed(),
+		}, validateSelectedParty)
 }
 
 // partyTypesAllowed reads partyTypesAllowed of the application metadata (nil when the app has none).
@@ -360,7 +365,9 @@ func unescapeCookie(v string) string {
 }
 
 // validateReturnURL decodes the base64 returnUrl and accepts it when its host ends with the configured host name
-// (ReturnUrlService.Validate).
+// (ReturnUrlService.Validate) and it is an absolute http or https URL. .NET checks only the host, so it also lets
+// javascript:, data: and scheme-relative values through, which the frontend renders as a link. A backslash is refused
+// because browsers read it as a slash in http(s) URLs, so parsers can disagree about the host.
 func (s *Server) validateReturnURL(b64 string) (string, bool) {
 	if b64 == "" {
 		return "", false
@@ -370,7 +377,10 @@ func (s *Server) validateReturnURL(b64 string) (string, bool) {
 		return "", false
 	}
 	u, err := url.Parse(string(raw))
-	if err != nil || u.Hostname() == "" {
+	if err != nil || u.Hostname() == "" || strings.Contains(string(raw), `\`) {
+		return "", false
+	}
+	if scheme := strings.ToLower(u.Scheme); scheme != "http" && scheme != "https" {
 		return "", false
 	}
 	want := strings.Split(s.cfg.HostName, ".")

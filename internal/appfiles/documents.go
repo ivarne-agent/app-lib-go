@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"altinn.studio/app-lib-go/instance"
 )
 
 // BrowserAssets is config/assets.json: extra tags the index page loads (BrowserAssetsConfiguration.cs).
@@ -53,8 +55,8 @@ func parseMetadata(b []byte) (map[string]json.RawMessage, string, string, error)
 	if err := json.Unmarshal(m["id"], &id); err != nil {
 		return nil, "", "", errors.New(`"id" must be a string like "org/app"`)
 	}
-	org, app, ok := strings.Cut(id, "/")
-	if !ok || org == "" || app == "" || strings.Contains(app, "/") {
+	org, app, ok := instance.SplitAppID(id)
+	if !ok {
 		return nil, "", "", fmt.Errorf(`"id" must be "org/app", got %q`, id)
 	}
 	return m, org, app, nil

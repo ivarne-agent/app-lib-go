@@ -2,8 +2,10 @@ package formdata
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"math"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -89,7 +91,7 @@ func fromGo(v any) (*node, error) {
 		return x.root.clone(), nil
 	case map[string]any:
 		n := &node{kind: kObject, obj: make([]member, 0, len(x))}
-		for _, k := range sortedKeys(x) {
+		for _, k := range slices.Sorted(maps.Keys(x)) {
 			c, err := fromGo(x[k])
 			if err != nil {
 				return nil, err
@@ -174,7 +176,7 @@ func (d *Document) fit(n *node, t *Type, at Path, isRow bool) (*node, error) {
 		} else if _, ok := scanNumber(n.s); !ok {
 			return nil, d.pathErr(ErrType, at, "%q is not a number", n.s)
 		}
-		if f, err := strconv.ParseFloat(n.s, 64); err == nil && math.IsInf(f, 0) {
+		if _, err := strconv.ParseFloat(n.s, 64); errors.Is(err, strconv.ErrRange) {
 			return nil, d.pathErr(ErrType, at, "%s is out of range", n.s)
 		}
 	case KindBoolean:

@@ -35,21 +35,36 @@ const (
 	// DefaultOrgsURL is where AltinnCdnClient reads the org list.
 	DefaultOrgsURL = "https://altinncdn.no/orgs/altinn-orgs.json"
 	orgsCacheTTL   = 24 * time.Hour
+	// orgsRetryInterval is the least time between two fetches after a failed one.
+	orgsRetryInterval = time.Minute
 )
 
-// cdnOrgs reads the org list from the Altinn CDN, as AltinnCdnClient does: one fetch per 24 hours (HybridCache),
-// the last good answer when a refresh fails, and an error when there is none, which fails the page, as it does in
-// .NET.
+// cdnOrgs reads the org list from the Altinn CDN, as AltinnCdnClient does: one fetch per 24 hours (HybridCache), the
+// last good answer when a refresh fails, and an error when there is none, which fails the page, as it does in .NET.
+//
+// Unlike .NET, a failed fetch is not retried by every request: the failure is remembered for orgsRetryInterval and
+// answered from the last good value (or the same error), and concurrent callers share one fetch, so an outage of the
+// CDN does not turn each page load into a wait for the 10 second timeout.
 type cdnOrgs struct {
 	url, org string
 	http     *http.Client
 	now      func() time.Time
 
-	mu        sync.Mutex
-	fetchedAt time.Time
-	details   *OrgDetails
-	have      bool // details (possibly nil: the org is not listed) was fetched at fetchedAt
-	lastGood  *OrgDetails
+	mu         sync.Mutex
+	fetchedAt  time.Time
+	details    *OrgDetails
+	have       bool // details (possibly nil: the org is not listed) was fetched at fetchedAt
+	lastGood   *OrgDetails
+	retryAfter time.Time // no new fetch before this time after a failure
+	lastErr    error
+	inflight   *orgFetch
+}
+
+// orgFetch is a fetch in progress; done is closed when d and err are set.
+type orgFetch struct {
+	done chan struct{}
+	d    *OrgDetails
+	err  error
 }
 
 // NewCDNOrgs returns an OrgDirectory for org that reads url (DefaultOrgsURL when empty).
@@ -62,24 +77,61 @@ func NewCDNOrgs(org, url string) OrgDirectory {
 
 func (c *cdnOrgs) OrgDetails(ctx context.Context) (*OrgDetails, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.have && c.now().Sub(c.fetchedAt) < orgsCacheTTL {
+	now := c.now()
+	if c.have && now.Sub(c.fetchedAt) < orgsCacheTTL {
+		defer c.mu.Unlock()
 		return c.details, nil
 	}
+	if now.Before(c.retryAfter) {
+		defer c.mu.Unlock()
+		return c.fallback(c.lastErr)
+	}
+	f := c.inflight
+	if f == nil {
+		f = &orgFetch{done: make(chan struct{})}
+		c.inflight = f
+		// The fetch belongs to the cache, not to the request that happened to start it.
+		go c.refresh(context.WithoutCancel(ctx), f)
+	}
+	c.mu.Unlock()
+
+	select {
+	case <-f.done:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if f.err != nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.fallback(f.err)
+	}
+	return f.d, nil
+}
+
+// fallback answers a failed refresh: .NET falls back to the last known good value on transient errors only (HTTP,
+// timeout, JSON); all of the errors here are of those kinds. The caller holds mu.
+func (c *cdnOrgs) fallback(err error) (*OrgDetails, error) {
+	if c.lastGood != nil {
+		return c.lastGood, nil
+	}
+	return nil, err
+}
+
+func (c *cdnOrgs) refresh(ctx context.Context, f *orgFetch) {
 	d, err := c.fetch(ctx)
+	c.mu.Lock()
 	if err != nil {
-		// .NET falls back to the last known good value on transient errors only (HTTP, timeout, JSON); all of
-		// the errors here are of those kinds.
-		if c.lastGood != nil && ctx.Err() == nil {
-			return c.lastGood, nil
+		c.retryAfter, c.lastErr = c.now().Add(orgsRetryInterval), err
+	} else {
+		c.details, c.have, c.fetchedAt, c.retryAfter, c.lastErr = d, true, c.now(), time.Time{}, nil
+		if d != nil {
+			c.lastGood = d
 		}
-		return nil, err
 	}
-	c.details, c.have, c.fetchedAt = d, true, c.now()
-	if d != nil {
-		c.lastGood = d
-	}
-	return d, nil
+	c.inflight = nil
+	c.mu.Unlock()
+	f.d, f.err = d, err
+	close(f.done)
 }
 
 type cdnOrg struct {

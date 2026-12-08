@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -13,36 +14,19 @@ import (
 
 // partyDetails is Authenticated.User.LoadDetails(validateSelectedParty: false) for the caller of the request.
 func (s *Server) partyDetails(w http.ResponseWriter, r *http.Request, p *auth.Principal) (*accessmanagement.Details, bool) {
-	if s.profile == nil || s.register == nil || s.parties == nil {
+	d, err := s.loadDetails(r, p, false)
+	switch {
+	case errors.Is(err, errNoPlatform):
 		s.unavailable(w, "profile, register and access management")
-		return nil, false
-	}
-	m, err := s.model()
-	if err != nil {
-		s.log.ErrorContext(r.Context(), "reading the app model", "error", err)
-		writeProblem(w, http.StatusInternalServerError, "", nil)
-		return nil, false
-	}
-	var cookies []string
-	for _, c := range r.Cookies() {
-		if c.Name == s.cfg.PartyCookieName {
-			cookies = append(cookies, c.Value)
+	case err != nil:
+		if r.Context().Err() == nil {
+			s.log.ErrorContext(r.Context(), "loading the user's parties failed", "user", p.UserID, "error", err)
+			writeProblem(w, http.StatusInternalServerError, "The user's parties could not be loaded.", nil)
 		}
+	default:
+		return d, true
 	}
-	selected, unusable := accessmanagement.ResolveSelectedPartyID(cookies, p.PartyID)
-	d, err := accessmanagement.LoadUserDetails(r.Context(),
-		accessmanagement.Deps{Profile: s.profile, Register: s.register, Parties: s.parties},
-		accessmanagement.UserInput{Token: p.Token, UserID: p.UserID, TokenPartyID: p.PartyID, SelectedPartyID: selected,
-			SelectionUnusable: unusable, PartyTypesAllowed: m.partyTypes}, false)
-	if err != nil {
-		if r.Context().Err() != nil {
-			return nil, false
-		}
-		s.log.ErrorContext(r.Context(), "loading the user's parties failed", "user", p.UserID, "error", err)
-		writeProblem(w, http.StatusInternalServerError, "The user's parties could not be loaded.", nil)
-		return nil, false
-	}
-	return d, true
+	return nil, false
 }
 
 func maskAll(in []register.Party) []register.Party {

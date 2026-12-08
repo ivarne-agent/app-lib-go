@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 )
 
 // Patch operation names (RFC 6902).
@@ -58,8 +57,6 @@ type PatchOperation struct {
 	Path  string          `json:"path"`
 	From  string          `json:"from,omitempty"`
 	Value json.RawMessage `json:"value,omitempty"`
-
-	value *node // Value, parsed by Validate
 }
 
 // UnmarshalJSON implements json.Unmarshaler and validates the operation.
@@ -100,7 +97,7 @@ func (o *PatchOperation) UnmarshalJSON(data []byte) error {
 	return o.Validate()
 }
 
-// Validate checks the operation as decoding does, and parses its value. ApplyPatch validates operations that
+// Validate checks the operation as decoding does, including that its value is valid JSON. ApplyPatch validates operations that
 // were not decoded, such as ones written in Go.
 func (o *PatchOperation) Validate() error {
 	fail := func(format string, args ...any) error {
@@ -111,11 +108,9 @@ func (o *PatchOperation) Validate() error {
 		if o.Value == nil {
 			return fail("%s needs a value", o.Op)
 		}
-		v, err := parseNode(o.Value)
-		if err != nil {
+		if _, err := parseNode(o.Value); err != nil {
 			return fail("the value of %s %q: %v", o.Op, o.Path, err)
 		}
-		o.value = v
 	case OpRemove:
 	case OpMove, OpCopy:
 		if _, err := ParsePointer(o.From); err != nil {
@@ -147,9 +142,14 @@ func (d *Document) ApplyPatch(ops []PatchOperation) error {
 		fail := func(kind error, format string, args ...any) error {
 			return &PatchError{Index: i, Operation: *op, Kind: kind, Msg: fmt.Sprintf(format, args...)}
 		}
-		if op.value == nil && (op.Op == OpAdd || op.Op == OpReplace || op.Op == OpTest) || op.Op == "" {
-			if err := op.Validate(); err != nil {
-				return fail(ErrInvalidPatch, "%v", strings.TrimPrefix(err.Error(), ErrInvalidPatch.Error()+": "))
+		var value *node // Value, parsed now: it may have been changed since the operation was decoded
+		if op.Op == OpAdd || op.Op == OpReplace || op.Op == OpTest {
+			if op.Value == nil {
+				return fail(ErrInvalidPatch, "%s needs a value", op.Op)
+			}
+			var err error
+			if value, err = parseNode(op.Value); err != nil {
+				return fail(ErrInvalidPatch, "the value of %s %q: %v", op.Op, op.Path, err)
 			}
 		}
 		toks, err := pointerTokens(op.Path)
@@ -159,9 +159,9 @@ func (d *Document) ApplyPatch(ops []PatchOperation) error {
 		var opErr error
 		switch op.Op {
 		case OpAdd:
-			opErr = addAt(&work, toks, op.value.clone())
+			opErr = addAt(&work, toks, value)
 		case OpReplace:
-			opErr = replaceAt(&work, toks, op.value.clone())
+			opErr = replaceAt(&work, toks, value)
 		case OpRemove:
 			_, opErr = removeAt(&work, toks)
 		case OpTest:
@@ -169,7 +169,7 @@ func (d *Document) ApplyPatch(ops []PatchOperation) error {
 			switch {
 			case !ok:
 				opErr = failf("the path does not exist")
-			case !nodeEqual(target, op.value):
+			case !nodeEqual(target, value):
 				opErr = &opFail{kind: ErrPatchTestFailed, msg: "the value at the path is not the expected value"}
 			}
 		case OpCopy, OpMove:
@@ -219,7 +219,7 @@ func pointerTokens(ptr string) ([]string, error) {
 
 // arrayIndex reads a token as the index of an existing or next position, RFC 6901 style: digits, no leading zero.
 func arrayIndex(tok string) (int, bool) {
-	if tok != "0" && strings.HasPrefix(tok, "0") {
+	if !isPointerIndex(tok) {
 		return 0, false
 	}
 	return parseIndex(tok)

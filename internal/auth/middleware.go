@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// altinnTokenCookie is the legacy cookie JwtCookieDefaults.AltinnTokenCookie; it comes before the runtime cookie.
-const altinnTokenCookie = ".ALTINNTOKEN"
+// AltinnTokenCookie is the legacy cookie JwtCookieDefaults.AltinnTokenCookie; it comes before the runtime cookie.
+const AltinnTokenCookie = ".ALTINNTOKEN"
 
 // TokenFromRequest finds the JWT in the order the .NET handler does: bearer header, .ALTINNTOKEN, then the
 // runtime cookie. fromCookie tells whether CSRF protection applies.
@@ -15,7 +15,7 @@ func TokenFromRequest(r *http.Request, runtimeCookieName string) (token string, 
 	if h := r.Header.Get("Authorization"); len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {
 		return strings.TrimSpace(h[7:]), false
 	}
-	for _, name := range []string{altinnTokenCookie, runtimeCookieName} {
+	for _, name := range []string{AltinnTokenCookie, runtimeCookieName} {
 		if c, err := r.Cookie(name); err == nil && c.Value != "" {
 			return c.Value, true
 		}

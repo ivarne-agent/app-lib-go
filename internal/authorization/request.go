@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"altinn.studio/app-lib-go/instance"
 )
 
 // Request is one question to the PDP: may the principal perform Action on the app, an instance owner party or an
@@ -72,8 +74,8 @@ type InstanceRef struct {
 // action category per action (a1..aN, includeInResult so the PDP echoes which actions were permitted), combined
 // by one request reference per action.
 func BuildMultiRequest(claims []Claim, inst InstanceRef, actions []string) (RequestRoot, error) {
-	org, app, ok := strings.Cut(inst.AppID, "/")
-	if !ok || org == "" || app == "" || strings.Contains(app, "/") {
+	org, app, ok := instance.SplitAppID(inst.AppID)
+	if !ok {
 		return RequestRoot{}, errors.New("authorization: instance app id must be {org}/{app}")
 	}
 

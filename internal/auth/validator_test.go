@@ -5,6 +5,11 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -188,5 +193,115 @@ func TestIssuerUnreachable(t *testing.T) {
 	v := auth.NewValidator(p.wellKnown(), auth.WithClock(fixedClock))
 	if _, err := v.Validate(context.Background(), tok); err == nil {
 		t.Fatal("expected an error")
+	}
+}
+
+// flakyIdP wraps a transport and can be switched to answer 503 after a delay, counting every request that reaches it.
+type flakyIdP struct {
+	next  http.RoundTripper
+	down  atomic.Bool
+	delay time.Duration
+	calls atomic.Int32
+}
+
+func (f *flakyIdP) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !f.down.Load() {
+		return f.next.RoundTrip(r)
+	}
+	f.calls.Add(1)
+	select {
+	case <-time.After(f.delay):
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	}
+	return &http.Response{StatusCode: http.StatusServiceUnavailable, Body: io.NopCloser(strings.NewReader("")), Header: http.Header{}, Request: r}, nil
+}
+
+func TestFailingIssuerIsNotHammeredByUnknownKids(t *testing.T) {
+	p := newIDP(t, "k1")
+	flaky := &flakyIdP{next: http.DefaultTransport, delay: 100 * time.Millisecond}
+	flaky.down.Store(true)
+	v := auth.NewValidator(p.wellKnown(), auth.WithClock(fixedClock), auth.WithHTTPClient(&http.Client{Transport: flaky}))
+	p.addKey(t, "ghost")
+	tok := p.sign(t, "ghost", userClaims(fixedNow.Add(time.Hour)))
+
+	start := time.Now()
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := v.Validate(context.Background(), tok); err == nil {
+				t.Error("token accepted while the issuer is down")
+			}
+		}()
+	}
+	wg.Wait()
+	if got := flaky.calls.Load(); got > 1 {
+		t.Fatalf("%d outbound requests for 50 bogus tokens, want at most 1", got)
+	}
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Fatalf("authentication stalled for %v", d)
+	}
+}
+
+func TestKnownKeyStillValidatesWhenIssuerFailsAndKeysAreStale(t *testing.T) {
+	p := newIDP(t, "k1")
+	flaky := &flakyIdP{next: http.DefaultTransport, delay: 50 * time.Millisecond}
+	var mu sync.Mutex
+	now := fixedNow
+	clock := func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	v := auth.NewValidator(p.wellKnown(), auth.WithClock(clock), auth.WithHTTPClient(&http.Client{Transport: flaky}))
+	tok := p.sign(t, "k1", userClaims(fixedNow.Add(3*time.Hour)))
+	if _, err := v.Validate(context.Background(), tok); err != nil {
+		t.Fatal(err)
+	}
+
+	mu.Lock()
+	now = fixedNow.Add(2 * time.Hour) // key set older than the maximum age
+	mu.Unlock()
+	flaky.down.Store(true)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := v.Validate(context.Background(), tok); err != nil {
+				t.Errorf("known key rejected while the issuer is down: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	// Let a background refresh, if any, finish before counting.
+	time.Sleep(150 * time.Millisecond)
+	if got := flaky.calls.Load(); got > 1 {
+		t.Fatalf("%d outbound requests for 20 tokens, want at most 1", got)
+	}
+}
+
+func TestNewKeyIsPickedUpAfterFailedFetchOnceIntervalHasPassed(t *testing.T) {
+	p := newIDP(t, "k1")
+	flaky := &flakyIdP{next: http.DefaultTransport, delay: time.Millisecond}
+	now := fixedNow
+	v := auth.NewValidator(p.wellKnown(), auth.WithClock(func() time.Time { return now }), auth.WithHTTPClient(&http.Client{Transport: flaky}))
+	ctx := context.Background()
+	if _, err := v.Validate(ctx, p.sign(t, "k1", userClaims(now.Add(time.Hour)))); err != nil {
+		t.Fatal(err)
+	}
+	p.addKey(t, "k2")
+	tok := p.sign(t, "k2", userClaims(now.Add(time.Hour)))
+
+	now = now.Add(11 * time.Second)
+	flaky.down.Store(true)
+	if _, err := v.Validate(ctx, tok); err == nil {
+		t.Fatal("new key accepted while the issuer is down")
+	}
+	flaky.down.Store(false)
+	if _, err := v.Validate(ctx, tok); err == nil {
+		t.Fatal("refetch inside the minimum interval after a failed fetch")
+	}
+	now = now.Add(11 * time.Second)
+	if _, err := v.Validate(ctx, tok); err != nil {
+		t.Fatalf("new key not picked up after the interval: %v", err)
 	}
 }

@@ -2,6 +2,7 @@ package register
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync"
 )
@@ -40,7 +41,7 @@ func (f *Fake) GetParty(_ context.Context, token string, partyID int) (*Party, e
 		return nil, f.Err
 	}
 	if p, ok := f.Parties[partyID]; ok {
-		return p, nil
+		return cloneParty(p), nil
 	}
 	return nil, fmt.Errorf("%w: party %d", ErrPartyNotFound, partyID)
 }
@@ -56,8 +57,21 @@ func (f *Fake) LookupParty(_ context.Context, token string, l Lookup) (*Party, e
 	}
 	for _, p := range f.Parties {
 		if (l.OrgNo != "" && deref(p.OrgNumber) == l.OrgNo) || (l.SSN != "" && deref(p.SSN) == l.SSN) {
-			return p, nil
+			return cloneParty(p), nil
 		}
 	}
 	return nil, &StatusError{Status: 404, Body: "no such party"}
+}
+
+// cloneParty returns a deep copy, so a caller that edits what it got cannot change what the next caller reads.
+func cloneParty(p *Party) *Party {
+	b, err := json.Marshal(p)
+	if err != nil {
+		panic(err) // a Party always marshals
+	}
+	var c Party
+	if err := json.Unmarshal(b, &c); err != nil {
+		panic(err)
+	}
+	return &c
 }

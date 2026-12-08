@@ -10,6 +10,8 @@ import (
 	"os"
 	"reflect"
 	"testing"
+
+	"altinn.studio/app-lib-go/internal/httpx"
 )
 
 type seen struct {
@@ -252,5 +254,36 @@ func TestFake(t *testing.T) {
 	}
 	if len(f.GetCalls) != 3 || len(f.LookupCalls) != 3 {
 		t.Errorf("calls = %v %v", f.GetCalls, f.LookupCalls)
+	}
+}
+
+func TestFakeReturnsCopiesSoCallerMutationDoesNotLeak(t *testing.T) {
+	f := NewFake(&Party{PartyID: 1, Name: "orig", SSN: sp("11"), Person: &Person{Name: "orig"}})
+	ctx := context.Background()
+	for _, get := range []func() (*Party, error){
+		func() (*Party, error) { return f.GetParty(ctx, "t", 1) },
+		func() (*Party, error) { return f.LookupParty(ctx, "t", Lookup{SSN: "11"}) },
+	} {
+		p, err := get()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Name = "mutated"
+		p.Person.Name = "mutated"
+		*p.SSN = "mutated"
+		q, _ := get()
+		if q.Name != "orig" || q.Person.Name != "orig" || *q.SSN != "11" {
+			t.Fatalf("second read saw the caller's change: %+v", q)
+		}
+	}
+}
+
+func TestStatusErrorUnwrapsToHTTPXError(t *testing.T) {
+	srv, _ := server(t, 403, "no")
+	c, _ := New(Config{BaseURL: srv.URL})
+	_, err := c.LookupParty(context.Background(), "t", Lookup{OrgNo: "1"})
+	var he *httpx.Error
+	if !errors.As(err, &he) || he.Status != 403 {
+		t.Fatalf("err = %v, want it to unwrap to *httpx.Error", err)
 	}
 }
