@@ -386,8 +386,7 @@ func TestBootstrapForm(t *testing.T) {
 	}
 	got := decode(t, w.Body.Bytes())
 	want := capture(t, "bootstrap-form.response.json").(map[string]any)
-	// There is no validation yet: the capture's initial validation issue is not produced yet.
-	delete(want["dataModels"].(map[string]any)["skjema"].(map[string]any), "initialValidationIssues")
+	// The capture has the initial validation issue of the empty required field, with the data element id of the capture.
 	// The capture's schema "$id" came from the app files of the capture; the fixture app is the same files.
 	sameJSON(t, "bootstrap-form", got, want)
 	if got["dataModels"].(map[string]any)["skjema"].(map[string]any)["dataElementId"] != el {

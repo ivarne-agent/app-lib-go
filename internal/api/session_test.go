@@ -28,7 +28,6 @@ func TestStubsAnswer501Problem(t *testing.T) {
 	// The routes still in stubs.go; the handlers replace them one by one.
 	tests := []struct{ method, path, milestone string }{
 		{"POST", "/ttd/testapp/instances/create?language=nb", "later"},
-		{"GET", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/validate", "M2"},
 		{"PUT", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/next", "M3"},
 		{"POST", "/ttd/testapp/instances/50002/0a1b2c3d-0000-0000-0000-000000000000/process/resume", "M3"},
 	}

@@ -7,13 +7,15 @@ import (
 	"slices"
 
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/validation"
 )
 
 // handleBootstrapForm is FormBootstrapController.GetInstanceFormBootstrap: layouts, the data models the layouts
 // refer to (schema, initial data with row ids, writable) and static options, in one response.
 //
-// There is no validation yet: the response has no validationIssues and no initialValidationIssues (the same shape as .NET when
-// there are no issues). expressionValidationConfig and calculationConfig are passed through from the app files.
+// The whole current task is validated (every validator, none ignored): the issues of a data element the response
+// has go into its initialValidationIssues, the ones without a data element into validationIssues, and both are
+// left out when empty. expressionValidationConfig and calculationConfig are passed through from the app files.
 func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.needAuth(w, r); !ok {
 		return
@@ -60,6 +62,26 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 	layouts := s.files.Layouts(folder)
 	types, options := analyzeLayouts(layouts, defaultType)
 
+	// Initial validation, as LoadAndPartitionInitialValidations: not for PDF, and only in a task.
+	byElement := map[string][]validation.Issue{}
+	var taskIssues []validation.Issue
+	if taskID := currentTaskID(in); taskID != "" && r.URL.Query().Get("pdf") != "true" {
+		work := DataWork{Instance: in, TaskID: taskID, Language: r.URL.Query().Get("language"), Docs: docSource{s}}
+		work.Loader = s.newLoader(in, &work)
+		pairs, err := s.runValidation(r.Context(), work, validationRequest{onlyIncremental: new(true)})
+		if err != nil {
+			s.validationFailed(w, r, in, err)
+			return
+		}
+		for _, i := range flatten(pairs) {
+			if i.DataElementID == "" {
+				taskIssues = append(taskIssues, i)
+			} else {
+				byElement[i.DataElementID] = append(byElement[i.DataElementID], i)
+			}
+		}
+	}
+
 	models := map[string]json.RawMessage{}
 	for _, id := range types {
 		dt := s.files.DataType(id)
@@ -86,13 +108,15 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 		}
 		doc.InitializeRowIDs() // includeRowId: true; not stored here, the first patch carries the ids
 		info := struct {
-			Schema                     json.RawMessage `json:"schema"`
-			InitialData                json.RawMessage `json:"initialData"`
-			DataElementID              string          `json:"dataElementId"`
-			Writable                   bool            `json:"writable"`
-			ExpressionValidationConfig json.RawMessage `json:"expressionValidationConfig,omitempty"`
-			CalculationConfig          json.RawMessage `json:"calculationConfig,omitempty"`
-		}{Schema: json.RawMessage("{}"), InitialData: doc.Bytes(), DataElementID: el[0].ID, Writable: writable(dt, in, el[0])}
+			Schema                     json.RawMessage    `json:"schema"`
+			InitialData                json.RawMessage    `json:"initialData"`
+			DataElementID              string             `json:"dataElementId"`
+			Writable                   bool               `json:"writable"`
+			ExpressionValidationConfig json.RawMessage    `json:"expressionValidationConfig,omitempty"`
+			CalculationConfig          json.RawMessage    `json:"calculationConfig,omitempty"`
+			InitialValidationIssues    []validation.Issue `json:"initialValidationIssues,omitempty"`
+		}{Schema: json.RawMessage("{}"), InitialData: doc.Bytes(), DataElementID: el[0].ID, Writable: writable(dt, in, el[0]),
+			InitialValidationIssues: byElement[el[0].ID]}
 		if files := s.files.Model(id); files != nil {
 			if len(files.JSONSchema) > 0 {
 				info.Schema = files.JSONSchema
@@ -121,10 +145,11 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, struct {
-		Layouts       json.RawMessage            `json:"layouts"`
-		DataModels    map[string]json.RawMessage `json:"dataModels"`
-		StaticOptions map[string]any             `json:"staticOptions"`
-	}{Layouts: layouts, DataModels: models, StaticOptions: staticOptions})
+		Layouts          json.RawMessage            `json:"layouts"`
+		DataModels       map[string]json.RawMessage `json:"dataModels"`
+		StaticOptions    map[string]any             `json:"staticOptions"`
+		ValidationIssues []validation.Issue         `json:"validationIssues,omitempty"`
+	}{Layouts: layouts, DataModels: models, StaticOptions: staticOptions, ValidationIssues: taskIssues})
 }
 
 func instanceElement(data []instance.DataElement, id string) (instance.DataElement, bool) {

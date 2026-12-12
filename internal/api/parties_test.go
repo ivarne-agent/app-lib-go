@@ -122,7 +122,6 @@ func TestStubsThatRemain(t *testing.T) {
 	e := newPlatformEnv(t, platformOpts{})
 	guid, _ := e.instantiate()
 	for _, c := range []call{
-		{path: "/instances/530001/" + guid + "/validate"},
 		{method: "PUT", path: "/instances/530001/" + guid + "/process/next"},
 		{method: "POST", path: "/instances/530001/" + guid + "/process/resume"},
 	} {

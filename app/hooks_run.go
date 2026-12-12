@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/internal/api"
@@ -96,6 +97,22 @@ func (u *unit) changes() Changes {
 // validators run for the changed elements, a validator that has an [OnChangeOf] option runs only when one of its
 // paths changed. Each issue gets the data element of its validator and a source naming the validator.
 func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation.Issue, error) {
+	run, err := h.Validate(ctx, w)
+	return run.Issues, err
+}
+
+// Validate is RunValidators with the sources of the validators that ran, in the order they ran. An incremental
+// response needs them: the frontend replaces its issues of every source the response names, so a validator that ran
+// and found nothing must be named, and one that did not run must not.
+func (h *hooks) Validate(ctx context.Context, w api.DataWork) (api.ValidatorRun, error) {
+	issues, ran, err := h.runValidators(ctx, w)
+	if err != nil {
+		return api.ValidatorRun{}, err
+	}
+	return api.ValidatorRun{Sources: ran, Issues: issues}, nil
+}
+
+func (h *hooks) runValidators(ctx context.Context, w api.DataWork) ([]validation.Issue, []string, error) {
 	h.seal()
 	u := newUnit(w, true)
 	incremental := len(w.Changed) > 0
@@ -104,6 +121,13 @@ func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation
 		changed[c.DataElement.ID] = c
 	}
 	var issues []validation.Issue
+	var ran []string
+	mark := func(source string) string {
+		if !slices.Contains(ran, source) {
+			ran = append(ran, source)
+		}
+		return source
+	}
 
 	for _, el := range u.DataElements() {
 		regs := h.dataValidate[el.DataType]
@@ -116,7 +140,7 @@ func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation
 		}
 		doc, err := u.FormData(ctx, el.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		// What the request changed, found once for all validators of the element and before any of them runs.
 		var changedPaths []formdata.Path
@@ -125,7 +149,7 @@ func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation
 		}
 		for n, r := range regs {
 			if err := ctx.Err(); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if incremental && r.filtered && prev != nil && !touchesAny(changedPaths, r.paths) {
 				continue
@@ -138,9 +162,9 @@ func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation
 				Language: w.Language, Data: doc, Previous: prevCopy}
 			got, err := r.fn(ctx, v)
 			if err != nil {
-				return nil, hookErr(fmt.Sprintf("Validate(%q)", el.DataType), r.site, err)
+				return nil, nil, hookErr(fmt.Sprintf("Validate(%q)", el.DataType), r.site, err)
 			}
-			issues = appendIssues(issues, got, el.ID, fmt.Sprintf("data-%s-%d", el.DataType, n+1), func(id string) *formdata.Document {
+			issues = appendIssues(issues, got, el.ID, mark(fmt.Sprintf("data-%s-%d", el.DataType, n+1)), func(id string) *formdata.Document {
 				if id == el.ID {
 					return doc
 				}
@@ -151,7 +175,7 @@ func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation
 
 	t := h.tasks[w.TaskID]
 	if t == nil {
-		return issues, ctx.Err()
+		return issues, ran, ctx.Err()
 	}
 	var ch Changes
 	if incremental {
@@ -159,21 +183,21 @@ func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation
 	}
 	for n, r := range t.validate {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if incremental && r.filtered && !taskRelevant(ch, r.relevant) {
 			continue
 		}
 		got, err := r.fn(ctx, u)
 		if err != nil {
-			return nil, hookErr(fmt.Sprintf("Task(%q).Validate", t.id), r.site, err)
+			return nil, nil, hookErr(fmt.Sprintf("Task(%q).Validate", t.id), r.site, err)
 		}
-		issues = appendIssues(issues, got, "", fmt.Sprintf("task-%s-%d", t.id, n+1), func(id string) *formdata.Document {
+		issues = appendIssues(issues, got, "", mark(fmt.Sprintf("task-%s-%d", t.id, n+1)), func(id string) *formdata.Document {
 			doc, _ := u.FormData(ctx, id) // an element that cannot be read leaves the path as written
 			return doc
 		})
 	}
-	return issues, nil
+	return issues, ran, nil
 }
 
 func taskRelevant(ch Changes, relevant map[string][]string) bool {

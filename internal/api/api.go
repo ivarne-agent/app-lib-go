@@ -63,6 +63,8 @@ type Server struct {
 	orgs     OrgDirectory
 	mux      *http.ServeMux
 
+	validators *validators
+
 	reported sync.Map // form data reports already logged, by data type and message
 }
 
@@ -78,6 +80,9 @@ func New(d Deps) (http.Handler, error) {
 	}
 	s := &Server{cfg: d.Config, files: d.Files, log: d.Log, frontend: d.Frontend, refresher: d.Refresher, csrf: c, index: idx,
 		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks, orgs: d.Orgs}
+	if s.validators, err = newValidators(d.Files, d.Log); err != nil {
+		return nil, fmt.Errorf("app files: %w", err)
+	}
 	if s.hooks == nil {
 		s.hooks = noHooks{}
 	}

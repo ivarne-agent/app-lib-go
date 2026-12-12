@@ -5,6 +5,7 @@ import (
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/validation"
 )
 
 // DataHooks is the seam between the handlers and the app's registered hooks (design/hooks.md). The handlers own the
@@ -18,6 +19,16 @@ type DataHooks interface {
 	// change the documents in place; the handlers save every document that differs from its previous state, then
 	// carry out the outcome.
 	DataWritten(ctx context.Context, w DataWork) (DataOutcome, error)
+	// Validate runs the app's validators. With no w.Changed it runs all of them for the task, otherwise those
+	// the changes concern.
+	Validate(ctx context.Context, w DataWork) (ValidatorRun, error)
+}
+
+// ValidatorRun is what the app's validators found: the sources of the validators that ran, in order, and their
+// issues, each with its Source set to one of them. A source without issues ran and found nothing.
+type ValidatorRun struct {
+	Sources []string
+	Issues  []validation.Issue
 }
 
 // DataOutcome is what the hooks of a request did to the instance besides changing the documents of
@@ -98,3 +109,4 @@ func (noHooks) Instantiated(context.Context, DataWork) (DataOutcome, error) {
 	return DataOutcome{}, nil
 }
 func (noHooks) DataWritten(context.Context, DataWork) (DataOutcome, error) { return DataOutcome{}, nil }
+func (noHooks) Validate(context.Context, DataWork) (ValidatorRun, error)   { return ValidatorRun{}, nil }

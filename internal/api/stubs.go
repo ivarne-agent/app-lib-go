@@ -13,7 +13,6 @@ type stub struct {
 
 var stubs = []stub{
 	{"POST /instances/create", "simplified instantiation", "later"},
-	{"GET /instances/{partyId}/{instanceGuid}/validate", "validation", "M2"},
 	{"PUT /instances/{partyId}/{instanceGuid}/process/next", "process next", "M3"},
 	{"POST /instances/{partyId}/{instanceGuid}/process/resume", "process resume", "M3"},
 }

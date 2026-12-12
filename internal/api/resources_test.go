@@ -129,7 +129,7 @@ func TestLanguagesComeFromFileContent(t *testing.T) {
 
 func TestLayoutsAreStandardizedAndSorted(t *testing.T) {
 	app := mapApp(map[string]string{
-		"ui/form/layouts/b.json": "\ufeff{ /* c */ \"data\": { \"layout\": [ {\"id\":\"x\",}, ], } }",
+		"ui/form/layouts/b.json": "\ufeff{ /* c */ \"data\": { \"layout\": [ {\"id\":\"x\",\"type\":\"Input\",}, ], } }",
 		"ui/form/layouts/a.json": `{"data":{"layout":[]}}`,
 	})
 	w := newEnv(t, envOpts{fsys: app}).get("/ttd/small/api/layouts/form")

@@ -537,6 +537,14 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Validation comes after the save, as in .NET: the data is stored whatever the validators say.
+	work.Changed = saved
+	issues, err := s.runValidation(r.Context(), work, validationRequest{ignored: req.IgnoredValidators})
+	if err != nil {
+		s.validationFailed(w, r, in, err)
+		return
+	}
+
 	type modelPair struct {
 		DataElementID string          `json:"dataElementId"`
 		Data          json.RawMessage `json:"data"`
@@ -547,11 +555,11 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 	}
 	// No owner party and no enrichment in this response (capture 10-20).
 	writeJSON(w, http.StatusOK, struct {
-		ValidationIssues []any        `json:"validationIssues"`
-		NewDataModels    []modelPair  `json:"newDataModels"`
-		Instance         wireInstance `json:"instance"`
+		ValidationIssues []sourceIssues `json:"validationIssues"`
+		NewDataModels    []modelPair    `json:"newDataModels"`
+		Instance         wireInstance   `json:"instance"`
 	}{
-		ValidationIssues: []any{}, // no validation yet
+		ValidationIssues: issues,
 		NewDataModels:    models,
 		Instance:         instanceResponse(r, in, plainProcess(in.Process), nil),
 	})

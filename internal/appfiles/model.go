@@ -14,6 +14,8 @@ type DataType struct {
 	// metadata is not read.
 	TaskIDs  []string  `json:"taskIds"`
 	AppLogic *AppLogic `json:"appLogic"`
+	// MaxCount is the largest number of data elements of the type an instance may have, 0 for no limit.
+	MaxCount int `json:"maxCount"`
 }
 
 // AppLogic is the appLogic property of a data type.

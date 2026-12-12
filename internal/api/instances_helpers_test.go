@@ -13,7 +13,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	pathpkg "path"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -74,6 +76,29 @@ func (o overlay) Open(name string) (fs.File, error) {
 	return o.FS.Open(name)
 }
 
+// ReadDir lists the directory of the fixture plus the replaced files that are new in it.
+func (o overlay) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := fs.ReadDir(o.FS, name)
+	if err != nil {
+		entries = nil
+	}
+	added := fstest.MapFS{}
+	for path, data := range o.files {
+		if dir, file := pathpkg.Split(path); strings.TrimSuffix(dir, "/") == name {
+			if !slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == file }) {
+				added[file] = &fstest.MapFile{Data: data}
+			}
+		}
+	}
+	more, _ := added.ReadDir(".")
+	entries = append(entries, more...)
+	if len(entries) == 0 && err != nil {
+		return nil, err
+	}
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	return entries, nil
+}
+
 func fixtureFS(t *testing.T, patch func(map[string]any), files map[string]string) fs.FS {
 	t.Helper()
 	base := os.DirFS("testdata/form-app")
@@ -103,6 +128,7 @@ type recordingHooks struct {
 	instantiated, written []api.DataWork
 	onInstantiated        func(context.Context, api.DataWork) error
 	onWritten             func(context.Context, api.DataWork) error
+	onValidate            func(context.Context, api.DataWork) (api.ValidatorRun, error)
 	// outcome is returned by both methods; set it from onInstantiated/onWritten or the test body.
 	outcome api.DataOutcome
 }
@@ -474,4 +500,27 @@ func lineDiff(a, b string) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+func (h *recordingHooks) Validate(ctx context.Context, w api.DataWork) (api.ValidatorRun, error) {
+	if h.onValidate != nil {
+		return h.onValidate(ctx, w)
+	}
+	return api.ValidatorRun{}, nil
+}
+
+// tryNew loads the fixture app with some files replaced and builds the handler, and returns the error of either.
+func tryNew(t *testing.T, files map[string]string) error {
+	t.Helper()
+	cfg, err := config.FromEnv([]string{"ASPNETCORE_ENVIRONMENT=Development", "GeneralSettings__HostName=local.altinn.cloud"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := appfiles.Load(fixtureFS(t, nil, files), "App")
+	if err != nil {
+		return err
+	}
+	_, err = api.New(api.Deps{Config: cfg, Files: f, Validator: auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	return err
 }

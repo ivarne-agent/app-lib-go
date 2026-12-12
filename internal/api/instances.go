@@ -28,6 +28,7 @@ func (s *Server) instanceRoutes(mux router, p string) {
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/active", s.handleActiveInstances)
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/enriched", s.handleEnriched)
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/bootstrap-form/{uiFolder}", s.handleBootstrapForm)
+	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/validate", s.handleValidate)
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/data/{dataGuid}", s.handleGetData)
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/data/{dataGuid}/type/{dataType}", s.handleGetData)
 	mux.HandleFunc("PATCH "+p+"/instances/{partyId}/{instanceGuid}/data", s.handlePatchData)
