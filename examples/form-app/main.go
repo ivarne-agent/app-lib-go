@@ -15,7 +15,11 @@ import (
 )
 
 func main() {
-	a, err := app.New(app.WithFiles(os.DirFS("."), "."))
+	faultOpts, err := testFaultOptions(os.Getenv) // test-only, off unless FORMAPP_TEST_FAULTS=1 (faults.go)
+	if err != nil {
+		log.Fatal(err)
+	}
+	a, err := app.New(append([]app.Option{app.WithFiles(os.DirFS("."), ".")}, faultOpts...)...)
 	if err != nil {
 		log.Fatal(err)
 	}

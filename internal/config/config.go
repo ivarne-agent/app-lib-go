@@ -42,6 +42,10 @@ type Config struct {
 	// strict, so a path the data model does not have, or a typed read that does not fit the schema type, is an
 	// error. Off, such a path reads as missing and is logged once per path at warn level.
 	StrictFormData bool
+	// ProcessWaitTimeout is APP_PROCESS_WAIT_TIMEOUT (Go runtime specific, a Go duration such as "15s"): how long
+	// process/next and process/resume wait for their workflow chain before answering 504. Zero, the default, is the
+	// runtime's 100 s, as .NET (WorkflowEngineService.cs:23). Meant for tests that provoke the timeout.
+	ProcessWaitTimeout time.Duration
 
 	// AppFrontendAssetBaseURL, when set, replaces /{org}/{app}/altinn-app-frontend as the base of the bundle URLs.
 	AppFrontendAssetBaseURL string
@@ -55,6 +59,10 @@ type Config struct {
 	// WorkflowEngineCallback codes are. Both empty means the process cannot run through the workflow engine.
 	AppSecretsDir string
 	AppCodesFile  string
+	// AppMaskinportenFile is RUNTIME_APP_SECRETS_MASKINPORTEN_FILENAME, the file in AppSecretsDir with the app's
+	// Maskinporten client ({"MaskinportenSettings":{authority, clientId, jwk | jwkBase64}}), as .NET reads it
+	// (ProvisionedSecretFiles.cs:20-23). Used for the service owner token outside localtest.
+	AppMaskinportenFile string
 
 	Platform         Platform
 	PlatformFrontend PlatformFrontend
@@ -160,6 +168,7 @@ func FromEnv(environ []string) (Config, error) {
 		ExternalAppBaseURL:      get("GeneralSettings__ExternalAppBaseUrl", "http://{hostName}/{org}/{app}/"),
 		AppSecretsDir:           get("RUNTIME_APP_SECRETS_DIR", ""),
 		AppCodesFile:            get("RUNTIME_APP_SECRETS_APPCODES_FILENAME", ""),
+		AppMaskinportenFile:     get("RUNTIME_APP_SECRETS_MASKINPORTEN_FILENAME", ""),
 		FrontEndSettings:        section(env, "frontendsettings__"),
 		FeatureToggles:          map[string]bool{},
 	}
@@ -167,6 +176,13 @@ func FromEnv(environ []string) (Config, error) {
 	var err error
 	if cfg.StrictFormData, err = boolValue(get("APP_STRICT_FORMDATA", "false")); err != nil {
 		return Config{}, fmt.Errorf("APP_STRICT_FORMDATA: %w", err)
+	}
+	if v := get("APP_PROCESS_WAIT_TIMEOUT", ""); v != "" {
+		d, err := time.ParseDuration(strings.TrimSpace(v))
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("APP_PROCESS_WAIT_TIMEOUT: must be a positive duration such as 15s, got %q", v)
+		}
+		cfg.ProcessWaitTimeout = d
 	}
 	if cfg.DisableCSRFCheck, err = boolValue(get("AppSettings__DisableCsrfCheck", "false")); err != nil {
 		return Config{}, fmt.Errorf("AppSettings__DisableCsrfCheck: %w", err)

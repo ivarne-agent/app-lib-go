@@ -196,6 +196,20 @@ func TestStrictFormData(t *testing.T) {
 	}
 }
 
+func TestProcessWaitTimeout(t *testing.T) {
+	if c, err := FromEnv(nil); err != nil || c.ProcessWaitTimeout != 0 {
+		t.Errorf("default: %v %v", c.ProcessWaitTimeout, err)
+	}
+	if c, err := FromEnv([]string{"APP_PROCESS_WAIT_TIMEOUT=15s"}); err != nil || c.ProcessWaitTimeout != 15*time.Second {
+		t.Errorf("15s: %v %v", c.ProcessWaitTimeout, err)
+	}
+	for _, bad := range []string{"15", "-1s", "0s", "soon"} {
+		if _, err := FromEnv([]string{"APP_PROCESS_WAIT_TIMEOUT=" + bad}); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
 func TestProcessSettings(t *testing.T) {
 	c, err := FromEnv(nil)
 	if err != nil {

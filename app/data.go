@@ -81,6 +81,7 @@ type state struct {
 	created  bool // in DataWork.Changed without Previous
 	added    bool // added by a hook
 	removed  bool
+	deleting bool // deleted by the request itself (DataWork.Elements), not by a hook
 	binary   []byte
 	binLoad  bool
 	binSet   bool // content replaced or added by a hook
@@ -123,6 +124,12 @@ func newUnit(w api.DataWork, ro bool) *unit {
 		}
 		st.doc, st.prev, st.loaded, st.inWork, st.created = c.Current, c.Previous, true, true, c.Previous == nil
 		w.Changed[i].DataElement = st.el
+	}
+	for _, e := range w.Elements {
+		// A deleted element is gone for the hooks: not listed, not readable, but in Previous.
+		if st := u.byID[e.DataElement.ID]; st != nil && e.Kind == api.ElementDeleted {
+			st.removed, st.deleting = true, true
+		}
 	}
 	return u
 }
@@ -378,6 +385,8 @@ func (u *unit) outcome() api.DataOutcome {
 				a.Content = st.binary
 			}
 			o.Added = append(o.Added, a)
+		case st.removed && st.deleting:
+			// the handler deletes it
 		case st.removed:
 			o.Removed = append(o.Removed, st.el.ID)
 		default:

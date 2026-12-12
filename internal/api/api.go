@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -67,6 +68,10 @@ type Deps struct {
 	Now func() time.Time
 	// WaitTimeout bounds the wait for a workflow chain (default 100 s, as .NET).
 	WaitTimeout time.Duration
+	// StepOverride is test-only (app.WithTestStepOverride): for each step of every workflow the app enqueues, it may
+	// return a retryStrategy for the step (raw JSON, nil for the engine's default) and a maxExecutionTime for its
+	// command (0 to keep the planned one). Nil changes nothing.
+	StepOverride func(instanceGUID, commandKey string) (retryStrategy json.RawMessage, maxExecutionTime time.Duration)
 }
 
 // PDFGenerator is the PDF generator client (*pdf.Client).
@@ -94,14 +99,15 @@ type Server struct {
 
 	logic *formLogic
 
-	process     *process.Model
-	engine      workflowengine.API
-	codes       workflow.Codes
-	orgToken    orgtoken.Source
-	pdf         PDFGenerator
-	authz       authorization.Authorizer
-	now         func() time.Time
-	waitTimeout time.Duration
+	process      *process.Model
+	engine       workflowengine.API
+	codes        workflow.Codes
+	orgToken     orgtoken.Source
+	pdf          PDFGenerator
+	authz        authorization.Authorizer
+	now          func() time.Time
+	waitTimeout  time.Duration
+	stepOverride func(instanceGUID, commandKey string) (json.RawMessage, time.Duration)
 
 	reported sync.Map // form data reports already logged, by data type and message
 }
@@ -119,7 +125,7 @@ func New(d Deps) (http.Handler, error) {
 	s := &Server{cfg: d.Config, files: d.Files, log: d.Log, frontend: d.Frontend, refresher: d.Refresher, csrf: c, index: idx,
 		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks, orgs: d.Orgs,
 		process: d.Process, engine: d.Engine, codes: d.Codes, orgToken: d.OrgToken, pdf: d.PDF, authz: d.Authorizer,
-		now: d.Now, waitTimeout: d.WaitTimeout}
+		now: d.Now, waitTimeout: d.WaitTimeout, stepOverride: d.StepOverride}
 	if s.logic, err = newFormLogic(d.Files, d.Log); err != nil {
 		return nil, fmt.Errorf("app files: %w", err)
 	}

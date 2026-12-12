@@ -87,6 +87,10 @@ func (u *unit) changes() Changes {
 		}
 		c.elements = append(c.elements, ch)
 	}
+	for _, e := range u.w.Elements {
+		c.elements = append(c.elements, Change{DataElement: e.DataElement, DataType: e.DataType, Binary: true,
+			Created: e.Kind == api.ElementCreated, Deleted: e.Kind == api.ElementDeleted})
+	}
 	return c
 }
 
@@ -117,7 +121,9 @@ func (h *hooks) runValidators(ctx context.Context, w api.DataWork, wants func(st
 	h.seal()
 	wanted := func(source string) bool { return wants == nil || wants(source) }
 	u := newUnit(w, true)
-	incremental := len(w.Changed) > 0
+	// An upload, delete or tag change is incremental too: the validators of form data that did not change do not
+	// run (in .NET HasRelevantChanges says no for them).
+	incremental := w.Incremental()
 	changed := map[string]api.ChangedData{}
 	for _, c := range w.Changed {
 		changed[c.DataElement.ID] = c

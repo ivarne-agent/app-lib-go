@@ -648,11 +648,20 @@ func (s *Server) enqueueWorkflow(ctx context.Context, in *instance.Instance, act
 			payload = &p
 		}
 		cmd := workflowengine.AppCommand(st.Key, payload)
-		if st.MaxExecutionTime > 0 {
-			ts := workflowengine.TimeSpan(st.MaxExecutionTime)
+		maxExec := st.MaxExecutionTime
+		var retry json.RawMessage
+		if s.stepOverride != nil {
+			// Test-only (Deps.StepOverride): both are part of the engine's idempotency fingerprint.
+			var d time.Duration
+			if retry, d = s.stepOverride(guid, st.Key); d > 0 {
+				maxExec = d
+			}
+		}
+		if maxExec > 0 {
+			ts := workflowengine.TimeSpan(maxExec)
 			cmd.MaxExecutionTime = &ts
 		}
-		steps[i] = workflowengine.Step{OperationID: st.OperationID, Command: cmd, Labels: st.Labels()}
+		steps[i] = workflowengine.Step{OperationID: st.OperationID, Command: cmd, Labels: st.Labels(), RetryStrategy: retry}
 	}
 	state := sp.state
 	req := workflowengine.EnqueueRequest{

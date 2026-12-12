@@ -175,6 +175,12 @@ func nonRetryable(w http.ResponseWriter, status int, title, detail string) {
 
 // callbackFailed answers a failure the engine retries: 500 with a fixed text; the cause goes to the log.
 func (s *Server) callbackFailed(w http.ResponseWriter, r *http.Request, key, instanceID string, err error) {
+	if errors.Is(err, workflow.ErrStateTooLarge) {
+		// The same state never fits: retrying cannot help.
+		s.log.ErrorContext(r.Context(), "workflow callback failed for good", "instance", instanceID, "command", key, "error", err)
+		nonRetryable(w, http.StatusUnprocessableEntity, "State Too Large", err.Error())
+		return
+	}
 	s.log.ErrorContext(r.Context(), "workflow callback failed, the engine retries", "instance", instanceID, "command", key, "error", err)
 	writeProcessProblem(w, http.StatusInternalServerError, "Callback Failed", "The command failed and can be retried.")
 }

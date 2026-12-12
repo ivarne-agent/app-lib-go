@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -231,7 +232,23 @@ func TestCalls(t *testing.T) {
 			resp:       stub{status: 201, contentType: "application/json", body: elemJSON},
 			wantMethod: "POST", wantPath: "/storage/api/v1/instances/" + iid + "/data", wantQuery: "dataType=vedlegg",
 			wantBody: "x", wantCT: "text/plain",
-			wantHeaders: map[string]string{"Content-Disposition": `attachment; filename*=utf-8''s%C3%B8knad.txt`},
+			wantHeaders: map[string]string{"Content-Disposition": `attachment; filename=s%C3%B8knad.txt`},
+		},
+		{
+			name: "update data element",
+			call: func(c *storage.Client) error {
+				out, err := c.UpdateDataElement(ctxWithToken(), iid, instance.DataElement{
+					ID: did, InstanceGUID: "7f594f26-e3c7-4334-8683-902b338a9dcd", DataType: "vedlegg", Tags: []string{"a"}, IsRead: true,
+				})
+				if err == nil && out.ID != did {
+					t.Errorf("out = %+v", out)
+				}
+				return err
+			},
+			resp:       stub{status: 200, contentType: "application/json", body: elemJSON},
+			wantMethod: "PUT", wantPath: "/storage/api/v1/instances/" + iid + "/dataelements/" + did,
+			wantBody: `{"id":"` + did + `","instanceGuid":"7f594f26-e3c7-4334-8683-902b338a9dcd","dataType":"vedlegg","tags":["a"],"size":0,"locked":false,"isRead":true}`,
+			wantCT:   "application/json",
 		},
 		{
 			name: "get data",
@@ -443,6 +460,7 @@ func TestInvalidIDsNeverReachTheServer(t *testing.T) {
 		{"guid with path", func() error { _, err := c.GetInstance(ctx, "1/../../etc"); return err }},
 		{"data id with path", func() error { _, err := c.GetData(ctx, iid, "../x"); return err }},
 		{"delete data bad id", func() error { return c.DeleteData(ctx, iid, "x", false) }},
+		{"update data element bad id", func() error { _, err := c.UpdateDataElement(ctx, iid, instance.DataElement{ID: "../x"}); return err }},
 		{"create without org", func() error { _, err := c.CreateInstance(ctx, "", "a", instance.Instance{}); return err }},
 		{"create data without type", func() error {
 			_, err := c.CreateData(ctx, iid, "", "application/json", nil, storage.DataOptions{})
@@ -457,6 +475,35 @@ func TestInvalidIDsNeverReachTheServer(t *testing.T) {
 	}
 	if len(*got) != 0 {
 		t.Errorf("%d requests reached the server", len(*got))
+	}
+}
+
+// Storage URL-decodes the file name once after reading the header, so the name must survive that: '+', '%',
+// quotes, spaces and non-ASCII are percent-encoded and nothing else is.
+func TestContentDispositionRoundTripsThroughStorageDecoding(t *testing.T) {
+	tests := []struct{ name, want string }{
+		{"kvittering.pdf", "attachment; filename=kvittering.pdf"},
+		{"a+b.pdf", "attachment; filename=a%2Bb.pdf"},
+		{"100%.pdf", "attachment; filename=100%25.pdf"},
+		{"a%41.pdf", "attachment; filename=a%2541.pdf"},
+		{"my file.pdf", "attachment; filename=my%20file.pdf"},
+		{"æøå.pdf", "attachment; filename=%C3%A6%C3%B8%C3%A5.pdf"},
+		{`say "hi"\.txt`, "attachment; filename=say%20%22hi%22%5C.txt"},
+		{"a;b=c\r\n.txt", "attachment; filename=a%3Bb%3Dc%0D%0A.txt"},
+	}
+	for _, tc := range tests {
+		got := storage.ContentDisposition(tc.name)
+		if got != tc.want {
+			t.Errorf("ContentDisposition(%q) = %q, want %q", tc.name, got, tc.want)
+		}
+		_, params, err := mime.ParseMediaType(got)
+		if err != nil {
+			t.Errorf("%q: %v", got, err)
+			continue
+		}
+		if dec, err := url.QueryUnescape(params["filename"]); err != nil || dec != tc.name {
+			t.Errorf("%q: Storage would store %q (%v), want %q", got, dec, err, tc.name)
+		}
 	}
 }
 

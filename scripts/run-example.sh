@@ -19,6 +19,9 @@
 #   APP_CMD          command to run instead of building the Go binary (used to test with a stub; the build is skipped)
 #   LOCALTEST_CERT   localtest-accesstoken.pfx, when it exists    (default /home/agent/m0-home/data/infra/localtest-v2/certs/...)
 #   FRONT_DOOR_URL   how the front door reaches the app           (default http://host.docker.internal:$PORT)
+# Passed through to the app, test-only (scripts/smoke-m4-process.sh sets them):
+#   FORMAPP_TEST_FAULTS=1     form-app's callback fault injection (examples/form-app/faults.go; default off)
+#   APP_PROCESS_WAIT_TIMEOUT  how long process/next waits for its chain, a Go duration (default 100s)
 # See docs/m0-localtest-runbook.md for what each variable means.
 set -euo pipefail
 

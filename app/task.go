@@ -76,6 +76,12 @@ type Change struct {
 	DataType    string
 	// Created is true for a data element that did not exist before the request; every path counts as touched.
 	Created bool
+	// Deleted is true for a data element the request deletes, such as an attachment the user removed. The element
+	// is not in DataElements; its content is still readable through Previous.
+	Deleted bool
+	// Binary is true for a data element without form data (an attachment): it was uploaded (Created), deleted
+	// (Deleted) or got new tags (neither). It has no Paths; [Changes.Touched] with an empty path reports it.
+	Binary bool
 	// Paths are the paths that differ from the state before the request, see [formdata.ChangedPaths].
 	Paths []formdata.Path
 }
@@ -86,7 +92,7 @@ func (c Changes) Elements() []Change { return c.elements }
 // Any reports whether any data element changed.
 func (c Changes) Any() bool {
 	for _, e := range c.elements {
-		if e.Created || len(e.Paths) > 0 {
+		if e.Created || e.Deleted || e.Binary || len(e.Paths) > 0 {
 			return true
 		}
 	}
@@ -96,10 +102,14 @@ func (c Changes) Any() bool {
 // Touched reports whether path, or anything below or above it, changed in a data element of dataType. path is in
 // either syntax; a row index is optional: "vedlegg.antall" asks about the field in any row of vedlegg,
 // "vedlegg[1].antall" about row 1. A path that does not parse is never touched. An empty path asks whether the
-// data element changed at all.
+// data element changed at all, which includes an attachment that was uploaded, deleted or retagged. A created or
+// deleted element counts as touched at every path.
 func (c Changes) Touched(dataType, path string) bool {
 	for _, e := range c.elements {
-		if e.DataType == dataType && (e.Created || touches(e.Paths, path)) {
+		if e.DataType != dataType {
+			continue
+		}
+		if e.Created || e.Deleted || touches(e.Paths, path) || (e.Binary && path == "") {
 			return true
 		}
 	}

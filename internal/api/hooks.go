@@ -74,6 +74,10 @@ type DataWork struct {
 	Loader DataLoader
 	// Changed are the data elements this request changed, with their state before and after.
 	Changed []ChangedData
+	// Elements are the data elements this request created, deleted or retagged without changing form data: an
+	// upload, a delete, a tag change. A request with Elements and no Changed is still incremental: validators of
+	// form data that did not change do not run.
+	Elements []ElementChange
 	// Docs makes documents of a data type for hooks, with the schema attached. Nil leaves documents as they are.
 	Docs DocumentSource
 }
@@ -95,6 +99,48 @@ type ChangedData struct {
 	DataType    string
 	Previous    *formdata.Document // nil for a data element created by this request
 	Current     *formdata.Document
+}
+
+// ElementKind is what a request did to a data element as a whole.
+type ElementKind int
+
+// Values of ElementKind.
+const (
+	ElementCreated ElementKind = iota + 1
+	ElementDeleted
+	ElementTagsChanged
+)
+
+// ElementChange is one data element a request created, deleted or retagged. For a deletion DataElement is the
+// element as it was; it is no longer on DataWork.Instance once the request has saved.
+type ElementChange struct {
+	DataElement instance.DataElement
+	DataType    string
+	Kind        ElementKind
+}
+
+// Incremental reports whether the work describes a change, so that validation runs incrementally, rather than a
+// request that validates the whole task.
+func (w DataWork) Incremental() bool { return len(w.Changed) > 0 || len(w.Elements) > 0 }
+
+// UploadedFile is an upload for the app's file analysers and validators, after the built-in checks.
+type UploadedFile struct {
+	DataType    string
+	Filename    string
+	ContentType string
+	Content     []byte
+	Language    string
+	// Analysers and Validators are the enabledFileAnalysers and enabledFileValidators of the data type, in order.
+	Analysers, Validators []string
+}
+
+// FileChecker is implemented by hooks that run file analysers and validators on an upload. A DataHooks without it
+// accepts every upload that passes the built-in checks.
+type FileChecker interface {
+	// CheckFile runs the analysers, then the validators, of f. It returns nil when the upload may be stored,
+	// otherwise the issues of the validators that refused it, each with its Source set. An error is a failure of a
+	// hook, not a refusal.
+	CheckFile(ctx context.Context, f UploadedFile) ([]validation.Issue, error)
 }
 
 // DataLoader reads data elements of the instance for hooks that reach beyond what the request changed.

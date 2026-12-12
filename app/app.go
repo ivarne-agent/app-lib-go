@@ -18,16 +18,15 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -73,6 +72,8 @@ type options struct {
 	frontendRoot string
 	log          *slog.Logger
 	platform     func(*platformClients) // tests: replaces the platform clients
+	middleware   []func(http.Handler) http.Handler
+	stepOverride func(instanceGUID, commandKey string) StepOverride
 }
 
 // Option configures New.
@@ -107,6 +108,9 @@ func New(opts ...Option) (*App, error) {
 	cfg, err := config.FromProcessEnv()
 	if err != nil {
 		return nil, fmt.Errorf("reading configuration: %w", err)
+	}
+	if o.stepOverride != nil && !cfg.IsDevelopment() {
+		return nil, fmt.Errorf("app.WithTestStepOverride is for tests only: ASPNETCORE_ENVIRONMENT is %q, not Development", cfg.Environment)
 	}
 	log := o.log
 	if log == nil {
@@ -147,6 +151,13 @@ func New(opts ...Option) (*App, error) {
 	if o.platform != nil {
 		o.platform(&pc)
 	}
+	var stepOverride func(string, string) (json.RawMessage, time.Duration)
+	if f := o.stepOverride; f != nil {
+		stepOverride = func(guid, key string) (json.RawMessage, time.Duration) {
+			so := f(guid, key)
+			return so.RetryStrategy, so.MaxExecutionTime
+		}
+	}
 	h, err := api.New(api.Deps{
 		Config:     cfg,
 		Files:      files,
@@ -165,9 +176,15 @@ func New(opts ...Option) (*App, error) {
 		PDF:        pc.pdf,
 		Authorizer: pc.authorizer,
 		Process:    model,
+
+		WaitTimeout:  cfg.ProcessWaitTimeout,
+		StepOverride: stepOverride,
 	})
 	if err != nil {
 		return nil, err
+	}
+	for i := len(o.middleware) - 1; i >= 0; i-- {
+		h = o.middleware[i](h)
 	}
 	log.Info("app loaded", "app", files.Org()+"/"+files.App(), "environment", cfg.Environment)
 	a.handler = h
@@ -313,16 +330,16 @@ func processClients(pc *platformClients, cfg config.Config, org string, log *slo
 	case pc.engine != nil:
 		log.Warn("the workflow engine is configured but RUNTIME_APP_SECRETS_DIR is not: process next is disabled")
 	}
-	// The service owner token: in localtest from its GetTestOrgToken endpoint on the platform origin of Storage.
-	// Maskinporten for other environments is not built yet (design/process.md 7).
-	if u, err := url.Parse(cfg.Platform.Storage); err == nil && strings.EqualFold(cfg.HostName, "local.altinn.cloud") && u.Host != "" {
-		src, err := orgtoken.NewLocaltest(u.Scheme+"://"+u.Host+"/", org, nil)
-		if err != nil {
-			return fmt.Errorf("service owner token: %w", err)
-		}
-		pc.orgToken = src
-	} else if pc.engine != nil {
-		log.Warn("no service owner token source outside localtest: process next is disabled")
+	// The service owner token: localtest's GetTestOrgToken on a localtest host, else Maskinporten when its file is
+	// configured (orgtoken.FromConfig; the Maskinporten source has NEVER RUN AGAINST REAL MASKINPORTEN), else none.
+	src, kind, detail, err := orgtoken.FromConfig(cfg, org, log)
+	if err != nil {
+		return fmt.Errorf("service owner token: %w", err)
+	}
+	pc.orgToken = src
+	log.Info("service owner token source", "source", string(kind), "detail", detail)
+	if src == nil && pc.engine != nil {
+		log.Warn("no service owner token source: process next and resume are disabled (501)")
 	}
 	if cfg.Platform.PDF != "" {
 		c, err := pdf.New(cfg.Platform.PDF, httpx.WithTimeout(5*time.Minute))

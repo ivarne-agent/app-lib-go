@@ -184,6 +184,8 @@ func (u *unitOfWork) Save(ctx context.Context, stepID string) (workflow.State, b
 	}
 	if res.Replayed || res.Instance == nil || res.Versions.Instance == 0 {
 		// The first attempt committed (or Storage sent no versions): continue from what Storage has.
+		u.s.log.InfoContext(ctx, "workflow callback save answered from an earlier attempt of the step, reading the instance again",
+			"instance", u.in.ID, "step", stepID, "replayed", res.Replayed)
 		return u.reread(ctx)
 	}
 	st := workflow.State{Instance: res.Instance, InstanceVersion: res.Versions.Instance, ProcessStateVersion: res.Versions.ProcessState,

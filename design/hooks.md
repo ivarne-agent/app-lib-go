@@ -129,6 +129,29 @@ Differences from .NET, on purpose:
 | `OverrideAuthenticationMethod` | Left out until restricted data types are supported |
 | `GetCleanAccessor` (hidden data removed) | Comes with the expression engine, M2 |
 
+## Files (attachments)
+
+Added in M4 (`app/files.go`, `docs/m4-attachments-result.md`). File analysers and validators are registered by id,
+like `IFileAnalyzer` and `IFileValidator`, and run on an upload to every data type that lists the id in
+`enabledFileAnalysers` / `enabledFileValidators`, in the order of that list:
+
+```go
+a.FileAnalyzer("mime", func(ctx context.Context, f *app.File) (app.FileAnalysis, error) { ... })
+a.FileValidator("kun-a4", func(ctx context.Context, c *app.FileCheck) ([]validation.Issue, error) { ... })
+```
+
+- `app.File` has the data type, the sanitized and percent-decoded file name, the content type, the bytes and the
+  language. `app.FileCheck` is the file plus the analyses; unlike .NET a validator sees the bytes too (O10).
+- A validator refuses an upload by returning an issue of severity error. The upload then answers 400
+  `uploadValidationIssues` with every issue of the validators that refused, source = the validator id. Issues of a
+  validator that returns no error are dropped, as .NET drops the errors of a validator that reports success.
+- An id a data type lists and no registration has stops the start (.NET skips it silently, A23); so does a second
+  registration of an id.
+- Uploads, deletes and tag changes reach the task hooks and task validators as `app.Change` with `Binary` (and
+  `Created` / `Deleted`); `Changes.Touched(dataType, "")` reports them. `OnChangeOfData` accepts a data type without
+  appLogic when it is given no paths. Such a request is incremental: data type validators of form data that did not
+  change do not run.
+
 ## Open
 
 1. Whether instantiation hooks are registered on the app (`a.OnInstantiate`) or on the first task.

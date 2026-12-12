@@ -15,6 +15,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
 	"net/url"
 	"slices"
@@ -53,8 +54,17 @@ type Fake struct {
 	PageSize int
 	// MaxPages is the page limit with PageSize; zero means storage.DefaultMaxPages.
 	MaxPages int
-	record   []Call
-	mu       sync.Mutex
+	// TaskBindings, when non-nil, makes the fake check task bindings like Storage's
+	// DataTypeExtensions.GetTaskBindingConflict: it maps a data type id to DataType.taskIds from the app
+	// metadata. CreateData, ReplaceData, DeleteData and UpdateDataElement of a data type with task ids fail
+	// with 409 (problem type task_binding_conflict) unless the instance's current task is one of them. Data
+	// types missing from the map, or with no task ids, are unbound. Nil checks nothing.
+	TaskBindings map[string][]string
+	// AutoDeleteOnProcessEnd lists the data types with appLogic.autoDeleteOnProcessEnd, which only matters
+	// with TaskBindings: DeleteData of such a type is allowed once the process has ended, as in Storage.
+	AutoDeleteOnProcessEnd map[string]bool
+	record                 []Call
+	mu                     sync.Mutex
 }
 
 // Call is one recorded Storage call.
@@ -333,9 +343,20 @@ func processStatus(in *instance.Instance) instance.ProcessStatus {
 // writable returns the instance for a write outside the mutation endpoint, which Storage refuses with 409 while
 // the process is not idle (ProcessStatusHelper.EnsureExpectedStatus).
 func (f *Fake) writable(id string) (*instance.Instance, error) {
+	return f.writableChecked(id, nil)
+}
+
+// writableChecked is writable with checks that Storage's controller makes before the write that finds the
+// process busy, such as the task binding.
+func (f *Fake) writableChecked(id string, check func(in *instance.Instance) error) (*instance.Instance, error) {
 	in, err := f.get(id)
 	if err != nil {
 		return nil, err
+	}
+	if check != nil {
+		if err := check(in); err != nil {
+			return nil, err
+		}
 	}
 	if s := processStatus(in); s != instance.ProcessStatusIdle {
 		return nil, &httpx.Error{Method: "PUT", URL: "instances/" + id, Status: http.StatusConflict,
@@ -456,6 +477,109 @@ func blobKey(instanceID, dataID string) string {
 	return k + "/" + strings.ToLower(dataID)
 }
 
+// taskBindingConflict is DataTypeExtensions.GetTaskBindingConflict. The caller holds f.mu.
+func (f *Fake) taskBindingConflict(in *instance.Instance, dataType string, isDelete bool) error {
+	tasks := f.TaskBindings[dataType]
+	if len(tasks) == 0 {
+		return nil
+	}
+	current := ""
+	if in.Process != nil && in.Process.CurrentTask != nil {
+		current = in.Process.CurrentTask.ElementID
+	}
+	if current != "" && slices.Contains(tasks, current) {
+		return nil
+	}
+	if isDelete && f.AutoDeleteOnProcessEnd[dataType] && in.Process != nil && in.Process.Ended != nil {
+		return nil
+	}
+	detail := "Data element of type " + dataType + " can only be modified in " + strings.Join(tasks, ", ")
+	if current == "" {
+		detail += " (no current task)"
+	} else {
+		detail += " (current task " + current + ")"
+	}
+	return &httpx.Error{
+		Method: "POST", URL: "instances/" + in.ID + "/data", Status: http.StatusConflict, BodyExcerpt: detail,
+		Problem: &httpx.ProblemDetails{Type: "task_binding_conflict", Title: "Task binding conflict", Status: http.StatusConflict, Detail: detail},
+	}
+}
+
+// checkElementBinding is the task binding check for an existing element; an unknown element is left to the
+// caller's 404.
+func (f *Fake) checkElementBinding(in *instance.Instance, dataID string, isDelete bool) error {
+	i, err := f.element(in, dataID)
+	if err != nil {
+		return nil
+	}
+	return f.taskBindingConflict(in, in.Data[i].DataType, isDelete)
+}
+
+// storedFilename is what Storage stores for the file name that the client sends in Content-Disposition: it reads
+// the header, then URL-decodes the name (HttpUtility.UrlDecode: '+' is a space, a bad %-sequence stays).
+func storedFilename(name string) string {
+	if name == "" {
+		return ""
+	}
+	_, params, err := mime.ParseMediaType(storage.ContentDisposition(name))
+	if err != nil {
+		return name
+	}
+	raw := params["filename"]
+	if dec, err := url.QueryUnescape(raw); err == nil {
+		return dec
+	}
+	return raw
+}
+
+// UpdateDataElement implements storage.API with DataController.Update: 400 when the element's instanceGuid or
+// id differ from the path or its dataType from the stored one, 404 for an unknown or hard deleted element,
+// the task binding conflict, 409 while the process is not idle (updatedataelement.sql), and the lock ignored.
+// Only locked, refs, references, tags, userDefinedMetadata, metadata, deleteStatus, lastChanged and
+// lastChangedBy are taken from el, like Storage; lastChanged is set to now when el has none. Not modelled:
+// authorization.
+func (f *Fake) UpdateDataElement(ctx context.Context, id string, el instance.DataElement) (*instance.DataElement, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.enter(ctx, "UpdateDataElement", id); err != nil {
+		return nil, err
+	}
+	in, err := f.get(id)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(el.InstanceGUID, in.GUID()) || el.InstanceGUID != strings.ToLower(el.InstanceGUID) || el.ID != strings.ToLower(el.ID) || !guid.Valid(el.ID) {
+		return nil, &httpx.Error{Method: "PUT", URL: "dataelements", Status: http.StatusBadRequest, BodyExcerpt: "Mismatch between path and dataElement content"}
+	}
+	i, err := f.element(in, el.ID)
+	if err != nil {
+		return nil, err
+	}
+	d := &in.Data[i]
+	if el.DataType != d.DataType {
+		return nil, &httpx.Error{Method: "PUT", URL: "dataelements", Status: http.StatusBadRequest, BodyExcerpt: "You can't change dataElement.DataType in an update request"}
+	}
+	if err := f.taskBindingConflict(in, d.DataType, false); err != nil {
+		return nil, err
+	}
+	if s := processStatus(in); s != instance.ProcessStatusIdle {
+		return nil, &httpx.Error{Method: "PUT", URL: "instances/" + id, Status: http.StatusConflict,
+			BodyExcerpt: "Process status did not match expected status. Current status: '" + string(s) + "'."}
+	}
+	c := clone(el)
+	d.Locked, d.Refs, d.References, d.Tags = c.Locked, c.Refs, c.References, c.Tags
+	d.UserDefinedMetadata, d.Metadata, d.DeleteStatus, d.LastChangedBy = c.UserDefinedMetadata, c.Metadata, c.DeleteStatus, c.LastChangedBy
+	if c.LastChanged != nil {
+		d.LastChanged = c.LastChanged
+	} else {
+		now := f.now().UTC()
+		d.LastChanged = &now
+	}
+	f.touch(in)
+	out := clone(*d)
+	return &out, nil
+}
+
 // CreateData implements storage.API.
 func (f *Fake) CreateData(ctx context.Context, id, dataType, contentType string, body []byte, opts storage.DataOptions) (*instance.DataElement, error) {
 	f.mu.Lock()
@@ -463,13 +587,13 @@ func (f *Fake) CreateData(ctx context.Context, id, dataType, contentType string,
 	if err := f.enter(ctx, "CreateData", id); err != nil {
 		return nil, err
 	}
-	in, err := f.writable(id)
+	in, err := f.writableChecked(id, func(in *instance.Instance) error { return f.taskBindingConflict(in, dataType, false) })
 	if err != nil {
 		return nil, err
 	}
 	now := f.now().UTC()
 	d := instance.DataElement{
-		ID: guid.New(), InstanceGUID: in.GUID(), DataType: dataType, ContentType: contentType, Filename: opts.Filename,
+		ID: guid.New(), InstanceGUID: in.GUID(), DataType: dataType, ContentType: contentType, Filename: storedFilename(opts.Filename),
 		Size: int64(len(body)), IsRead: true, FileScanResult: instance.FileScanNotApplicable,
 		Created: &now, LastChanged: &now, CreatedBy: "fake", LastChangedBy: "fake",
 		BlobVersionID: newBlobVersionID(), Tags: []string{},
@@ -510,7 +634,7 @@ func (f *Fake) ReplaceData(ctx context.Context, id, dataID, contentType string, 
 	if err := f.enter(ctx, "ReplaceData", id); err != nil {
 		return nil, err
 	}
-	in, err := f.writable(id)
+	in, err := f.writableChecked(id, func(in *instance.Instance) error { return f.checkElementBinding(in, dataID, false) })
 	if err != nil {
 		return nil, err
 	}
@@ -526,7 +650,7 @@ func (f *Fake) ReplaceData(ctx context.Context, id, dataID, contentType string, 
 	d.ContentType, d.Size, d.LastChanged = contentType, int64(len(body)), &now
 	d.BlobVersionID = newBlobVersionID()
 	if opts.Filename != "" {
-		d.Filename = opts.Filename
+		d.Filename = storedFilename(opts.Filename)
 	}
 	f.touch(in)
 	out := clone(*d)
@@ -540,7 +664,7 @@ func (f *Fake) DeleteData(ctx context.Context, id, dataID string, _ bool) error 
 	if err := f.enter(ctx, "DeleteData", id); err != nil {
 		return err
 	}
-	in, err := f.writable(id)
+	in, err := f.writableChecked(id, func(in *instance.Instance) error { return f.checkElementBinding(in, dataID, true) })
 	if err != nil {
 		return err
 	}

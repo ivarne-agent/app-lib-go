@@ -2,8 +2,10 @@ package appfiles
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // DataType is a data type of the application metadata, with the properties the runtime acts on. The metadata
@@ -16,6 +18,29 @@ type DataType struct {
 	AppLogic *AppLogic `json:"appLogic"`
 	// MaxCount is the largest number of data elements of the type an instance may have, 0 for no limit.
 	MaxCount int `json:"maxCount"`
+	// MinCount is the smallest number of data elements of the type the task needs before it can be completed.
+	MinCount int `json:"minCount"`
+	// MaxSize is the largest upload in MB (1024*1024 bytes); nil for no limit.
+	MaxSize *int `json:"maxSize"`
+	// AllowedContentTypes are the content types an upload may have; empty allows any. application/octet-stream in
+	// the list also allows any.
+	AllowedContentTypes []string `json:"allowedContentTypes"`
+	// AllowedContributors limits who may write elements of the type: "org:<org>" or "orgno:<number>" entries.
+	// AllowedContributers is the older spelling; when it is not empty it is used instead (AllowedContributorsHelper).
+	AllowedContributors []string `json:"allowedContributors"`
+	AllowedContributers []string `json:"allowedContributers"`
+	// ActionRequiredToRead and ActionRequiredToWrite are checked by Storage, which calls the PDP; the runtime
+	// passes them through.
+	ActionRequiredToRead  string `json:"actionRequiredToRead"`
+	ActionRequiredToWrite string `json:"actionRequiredToWrite"`
+	// EnableFileScan makes Storage scan uploads; ValidationErrorOnPendingFileScan makes a pending scan an error
+	// instead of a warning.
+	EnableFileScan                   bool `json:"enableFileScan"`
+	ValidationErrorOnPendingFileScan bool `json:"validationErrorOnPendingFileScan"`
+	// EnabledFileAnalysers and EnabledFileValidators are the ids of the app's file analysers and validators that run
+	// on an upload of the type, in order.
+	EnabledFileAnalysers  []string `json:"enabledFileAnalysers"`
+	EnabledFileValidators []string `json:"enabledFileValidators"`
 }
 
 // AppLogic is the appLogic property of a data type.
@@ -25,6 +50,73 @@ type AppLogic struct {
 	AllowAnonymousOnStateless bool   `json:"allowAnonymousOnStateless"`
 	// AutoDeleteOnProcessEnd deletes the elements of the type when the process ends.
 	AutoDeleteOnProcessEnd bool `json:"autoDeleteOnProcessEnd"`
+	// DisallowUserCreate and DisallowUserDelete leave creating and deleting elements of the type to the service owner.
+	DisallowUserCreate bool `json:"disallowUserCreate"`
+	DisallowUserDelete bool `json:"disallowUserDelete"`
+	// ShadowFields names the properties that are removed from the form data when the task ends.
+	ShadowFields *ShadowFields `json:"shadowFields"`
+}
+
+// ShadowFields is appLogic.shadowFields: every property whose JSON name starts with Prefix, at any depth, is removed
+// when the task ends; with SaveToDataType the stripped copy is saved as a new element of that type instead.
+type ShadowFields struct {
+	Prefix         string `json:"prefix"`
+	SaveToDataType string `json:"saveToDataType"`
+}
+
+// MaxSizeBytes is maxSize in bytes, and whether there is a limit.
+func (d *DataType) MaxSizeBytes() (int64, bool) {
+	if d.MaxSize == nil {
+		return 0, false
+	}
+	return int64(*d.MaxSize) * 1024 * 1024, true
+}
+
+// Contributors is the older allowedContributers when it is not empty, otherwise allowedContributors
+// (AllowedContributorsHelper.IsValidContributor).
+func (d *DataType) Contributors() []string {
+	if len(d.AllowedContributers) > 0 {
+		return d.AllowedContributers
+	}
+	return d.AllowedContributors
+}
+
+// DisallowUserCreate is appLogic.disallowUserCreate.
+func (d *DataType) DisallowUserCreate() bool {
+	return d.AppLogic != nil && d.AppLogic.DisallowUserCreate
+}
+
+// DisallowUserDelete is appLogic.disallowUserDelete.
+func (d *DataType) DisallowUserDelete() bool {
+	return d.AppLogic != nil && d.AppLogic.DisallowUserDelete
+}
+
+// check reports values of the data type that cannot work: negative counts or size, minCount above maxCount, and
+// contributor entries without a "kind:" prefix (AllowedContributorsHelper throws on those at request time).
+func (d *DataType) check() error {
+	var errs []error
+	if d.MaxCount < 0 {
+		errs = append(errs, fmt.Errorf("maxCount %d is negative", d.MaxCount))
+	}
+	if d.MinCount < 0 {
+		errs = append(errs, fmt.Errorf("minCount %d is negative", d.MinCount))
+	}
+	if d.MaxCount > 0 && d.MinCount > d.MaxCount {
+		errs = append(errs, fmt.Errorf("minCount %d is above maxCount %d", d.MinCount, d.MaxCount))
+	}
+	if d.MaxSize != nil && *d.MaxSize < 0 {
+		errs = append(errs, fmt.Errorf("maxSize %d is negative", *d.MaxSize))
+	}
+	if d.AppLogic != nil && d.AppLogic.ShadowFields != nil && d.AppLogic.ShadowFields.SaveToDataType != "" {
+		errs = append(errs, fmt.Errorf("appLogic.shadowFields.saveToDataType %q is not supported by this runtime (the stripped copy would not be saved)",
+			d.AppLogic.ShadowFields.SaveToDataType))
+	}
+	for _, c := range d.Contributors() {
+		if k, v, ok := strings.Cut(c, ":"); !ok || k == "" || v == "" {
+			errs = append(errs, fmt.Errorf("allowedContributors entry %q is not of the form org:<org> or orgno:<number>", c))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // IsFormData is the one rule for a data type whose elements are form data the app reads, patches and runs hooks on:
@@ -92,6 +184,9 @@ func decodeApplication(m map[string]json.RawMessage) (*application, error) {
 	for i, d := range a.dataTypes {
 		if d == nil || d.ID == "" {
 			return nil, fmt.Errorf(`"dataTypes"[%d]: a data type needs an "id"`, i)
+		}
+		if err := d.check(); err != nil {
+			return nil, fmt.Errorf(`"dataTypes"[%d] (%q): %w`, i, d.ID, err)
 		}
 	}
 	return a, nil

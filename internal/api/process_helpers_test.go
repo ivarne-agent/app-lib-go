@@ -125,6 +125,8 @@ type procOpts struct {
 	waitTimeout time.Duration
 	// noAuthorizer starts the app without a PDP.
 	noAuthorizer bool
+	// stepOverride is Deps.StepOverride.
+	stepOverride func(instanceGUID, commandKey string) (json.RawMessage, time.Duration)
 }
 
 // processFS is testdata/process-app with the metadata patched and files replaced.
@@ -196,7 +198,7 @@ func newProcEnv(t *testing.T, o procOpts) *procEnv {
 		Profile: profile.NewFake(&profile.UserProfile{UserID: 30001, PartyID: 530001, Party: owner,
 			ProfileSettingPreference: &profile.ProfileSettingPreference{Language: new("nb")}}),
 		Engine: engineSpy{e.eng, e.drv}, Codes: testCodes, OrgToken: fakeOrgToken{}, PDF: e.pdf, Authorizer: authz,
-		WaitTimeout: wait})
+		WaitTimeout: wait, StepOverride: o.stepOverride})
 	if err != nil {
 		t.Fatal(err)
 	}

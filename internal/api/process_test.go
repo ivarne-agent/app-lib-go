@@ -741,3 +741,71 @@ func TestProcessRoutesNeedAuthorizer(t *testing.T) {
 		t.Errorf("GET process without a PDP: %d %s", w.Code, w.Body)
 	}
 }
+
+// TestProcessNextStepOverride: the test-only Deps.StepOverride sets the retryStrategy of a step and replaces the
+// maxExecutionTime of its command, in every workflow of the transition, and only for the steps it names.
+func TestProcessNextStepOverride(t *testing.T) {
+	var mu sync.Mutex
+	asked := map[string]bool{}
+	strategy := json.RawMessage(`{"backoffType":"Exponential","baseInterval":"00:00:01","maxRetries":3}`)
+	var guid string
+	e := newProcEnv(t, procOpts{stepOverride: func(g, key string) (json.RawMessage, time.Duration) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[key] = true
+		if g != guid {
+			t.Errorf("override asked for instance %q, want %q", g, guid)
+		}
+		switch key {
+		case "AcquireProcessingStatus":
+			return nil, 7 * time.Second
+		case "ExecuteServiceTask":
+			return strategy, 5 * time.Second
+		case "CommitProcessState":
+			return strategy, 0
+		}
+		return nil, 0
+	}})
+	var el string
+	guid, el = e.instantiate()
+	e.fill(guid, el, dataNei)
+	e.mustNext(guid, "")
+
+	runs := e.drv.workflows()
+	if len(runs) != 3 {
+		t.Fatalf("%d workflows", len(runs))
+	}
+	for _, r := range runs {
+		for _, s := range r.wf.Steps {
+			key := s.Command.Data.CommandKey
+			wantRetry, wantMax := "", ""
+			switch key {
+			case "AcquireProcessingStatus":
+				wantMax = "00:00:07"
+			case "ExecuteServiceTask":
+				wantRetry, wantMax = string(strategy), "00:00:05"
+			case "CommitProcessState":
+				wantRetry = string(strategy)
+			}
+			gotMax := ""
+			if s.Command.MaxExecutionTime != nil {
+				gotMax = *s.Command.MaxExecutionTime
+			}
+			if string(s.RetryStrategy) != wantRetry || gotMax != wantMax {
+				t.Errorf("%s / %s: retryStrategy %s, maxExecutionTime %q; want %s, %q", r.wf.OperationID, key, s.RetryStrategy, gotMax, wantRetry, wantMax)
+			}
+		}
+	}
+	// The engine receives the strategy as JSON, not as a string.
+	raw, err := json.Marshal(stepOf(t, runs[1].wf, "CommitProcessState"))
+	if err != nil || !strings.Contains(string(raw), `"retryStrategy":{"backoffType":"Exponential"`) {
+		t.Errorf("CommitProcessState on the wire: %s %v", raw, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, k := range []string{"AcquireProcessingStatus", "CommitProcessState", "ExecuteServiceTask", "ReleaseProcessingStatus"} {
+		if !asked[k] {
+			t.Errorf("override never asked for %s", k)
+		}
+	}
+}

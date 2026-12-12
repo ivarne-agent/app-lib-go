@@ -10,6 +10,8 @@
 # non-zero when any check fails. Environment: PLATFORM (default http://local.altinn.cloud:8000), USER_ID (30001), PARTY_ID (530001).
 # shellcheck disable=SC2015  # "A && pass || bad" is intended: pass never fails
 set -euo pipefail
+# shellcheck source=lib-token.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib-token.sh"
 
 PLATFORM=${PLATFORM:-http://local.altinn.cloud:8000}
 USER_ID=${USER_ID:-30001}
@@ -32,7 +34,7 @@ bad() { echo "FAIL $1"; fail=1; }
 # py EXPR FILE: evaluates a Python expression over the JSON in FILE as `j`; true -> exit 0.
 py() { python3 -I -c 'import json,sys; j=json.load(open(sys.argv[2])); sys.exit(0 if eval(sys.argv[1]) else 1)' "$1" "$2"; }
 
-TOKEN=$(curl -fsS -m 10 "$PLATFORM/Home/GetTestUserToken/$USER_ID") || { echo "FAIL token: no test user token from $PLATFORM"; exit 1; }
+TOKEN=$(test_user_token "$PLATFORM" "$USER_ID") || { echo "FAIL token: no test user token from $PLATFORM"; exit 1; }
 # The index page issues the XSRF pair (cookie AS-XSRF-TOKEN, readable cookie XSRF-TOKEN echoed in the header).
 jar=$tmp/jar
 curl -fsS -m 20 -o /dev/null -c "$jar" -b "AltinnStudioRuntime=$TOKEN" "$BASE/" || { echo "FAIL index page"; exit 1; }

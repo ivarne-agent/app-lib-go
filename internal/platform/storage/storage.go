@@ -16,7 +16,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -64,6 +63,12 @@ type API interface {
 	GetData(ctx context.Context, instanceID, dataID string) (*DataContent, error)
 	// ReplaceData replaces the bytes of a data element and returns its updated metadata.
 	ReplaceData(ctx context.Context, instanceID, dataID, contentType string, body []byte, opts DataOptions) (*instance.DataElement, error)
+	// UpdateDataElement replaces the metadata of a data element: PUT .../dataelements/{dataId} with the whole
+	// element, as .NET DataClient.Update. Storage copies only locked, refs, references, tags,
+	// userDefinedMetadata, metadata, deleteStatus, lastChanged and lastChangedBy from it, so a caller sends
+	// the current element with the change made (a missing tags list clears the tags). The element's id and
+	// instanceGuid must match the path and its dataType must be unchanged (400). Not the bytes: use ReplaceData.
+	UpdateDataElement(ctx context.Context, instanceID string, el instance.DataElement) (*instance.DataElement, error)
 	// DeleteData deletes a data element. delay=true asks for delayed deletion at process end, which only
 	// data types with appLogic.autoDeleteOnProcessEnd support.
 	DeleteData(ctx context.Context, instanceID, dataID string, delay bool) error
@@ -395,7 +400,7 @@ func (c *Client) sendData(ctx context.Context, what, method, path string, q url.
 	}
 	h.Set("Content-Type", contentType)
 	if opts.Filename != "" {
-		h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": opts.Filename}))
+		h.Set("Content-Disposition", ContentDisposition(opts.Filename))
 	}
 	if body == nil {
 		body = []byte{}
@@ -405,6 +410,35 @@ func (c *Client) sendData(ctx context.Context, what, method, path string, q url.
 		return nil, fmt.Errorf("storage %s: %w", what, err)
 	}
 	return &out, nil
+}
+
+// ContentDisposition returns the Content-Disposition header value that makes Storage store name as the file
+// name of a data element.
+//
+// Storage URL-decodes the name it reads from the header (DataElementHelper.GetStream and DataController,
+// HttpUtility.UrlDecode, which also turns '+' into a space), after Microsoft.Net.Http.Headers has read it from
+// filename*= (RFC 5987, percent-decoded once) or filename= (taken as written, quotes stripped but backslash
+// escapes kept). So the plain RFC 6266 form that mime.FormatMediaType produces is lossy for names with '+',
+// '%' sequences or quotes ("a+b.pdf" is stored as "a b.pdf", "100%25.pdf" as "100%.pdf", a quote as \"). The
+// name is therefore percent-encoded here, everything but the unreserved characters A-Z a-z 0-9 - _ . ~ (so
+// non-ASCII as UTF-8 bytes), which is a plain token that needs no quoting or escaping, and one UrlDecode
+// restores the name exactly.
+func ContentDisposition(name string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	b.WriteString("attachment; filename=")
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_', c == '.', c == '~':
+			b.WriteByte(c)
+		default:
+			b.WriteByte('%')
+			b.WriteByte(hex[c>>4])
+			b.WriteByte(hex[c&15])
+		}
+	}
+	return b.String()
 }
 
 // GetData implements API: GET instances/{id}/data/{dataId}.
@@ -426,6 +460,27 @@ func (c *Client) GetData(ctx context.Context, instanceID, dataID string) (*DataC
 		ContentType:   resp.Header.Get("Content-Type"),
 		BlobVersionID: strings.Trim(resp.Header.Get("ETag"), `"`),
 	}, nil
+}
+
+// UpdateDataElement implements API: PUT instances/{id}/dataelements/{dataId} with the element as JSON. Like
+// ReplaceData it is a PUT and may be retried: repeating it sets the same values.
+func (c *Client) UpdateDataElement(ctx context.Context, instanceID string, el instance.DataElement) (*instance.DataElement, error) {
+	p, err := instancePath(instanceID)
+	if err != nil {
+		return nil, err
+	}
+	if !guid.Valid(el.ID) {
+		return nil, fmt.Errorf("storage update data element: data element id %q is not a guid", el.ID)
+	}
+	h, err := c.header(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out instance.DataElement
+	if _, err := c.http.DoJSON(ctx, httpx.Request{Method: http.MethodPut, Path: p + "/dataelements/" + el.ID, Header: h}, el, &out); err != nil {
+		return nil, fmt.Errorf("storage update data element: %w", err)
+	}
+	return &out, nil
 }
 
 // DeleteData implements API: DELETE instances/{id}/data/{dataId}?delay={bool}. Not retried.

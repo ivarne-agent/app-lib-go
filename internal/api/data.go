@@ -401,7 +401,8 @@ const maxPatchBody = 32 << 20
 // changed element, response with the full new models. There is no lock: two overlapping requests for the same
 // element rely on the `test` operations, as in .NET, and on Storage.
 func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.needAuth(w, r); !ok {
+	p, ok := s.needAuth(w, r)
+	if !ok {
 		return
 	}
 	if s.storage == nil {
@@ -487,7 +488,8 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 			writeTitled(w, http.StatusBadRequest, "", "Not Form Data", fmt.Sprintf("Data element %s is of type %s, which has no app logic and cannot be patched.", el.ID, dt.ID), nil)
 			return
 		}
-		if prob := s.mutationProblem(in, dt); prob != nil {
+		// GetUpdateProblem: the checks common to every write (attachments.go).
+		if prob := s.dataAccessProblem(in, dt, p); prob != nil {
 			prob.write(w)
 			return
 		}
@@ -584,26 +586,6 @@ type problemResult struct {
 
 func (p *problemResult) write(w http.ResponseWriter) {
 	writeTitled(w, p.status, p.typ, p.title, p.det, p.ext)
-}
-
-// mutationProblem is DataElementAccessChecker.GetUpdateProblem without the parts that are authorization: the task
-// binding of the data type, an archived or deleted instance and a process that is being moved.
-func (s *Server) mutationProblem(in *instance.Instance, dt *appfiles.DataType) *problemResult {
-	if conflictsWith(dt, in) {
-		cur := currentTaskID(in)
-		detail := fmt.Sprintf("Data element of type %s can only be modified in %s (current task %s)", dt.ID, strings.Join(dt.TaskIDs, ", "), cur)
-		return &problemResult{status: http.StatusConflict, title: "Conflict with Current Task", det: detail}
-	}
-	if st := in.Status; st != nil && (st.IsArchived || st.IsSoftDeleted || st.IsHardDeleted) {
-		return &problemResult{status: http.StatusConflict, title: "Instance Not Active",
-			det: "Cannot update data element of archived or deleted instance " + in.ID}
-	}
-	if in.Process != nil && in.Process.Status != "" && in.Process.Status != instance.ProcessStatusIdle {
-		return &problemResult{status: http.StatusConflict, typ: "instance-processing", title: "Instance mutation blocked.",
-			det: "The instance cannot be changed while its process status is '" + strings.ToLower(string(in.Process.Status)) + "'.",
-			ext: map[string]any{"processStatus": string(in.Process.Status)}}
-	}
-	return nil
 }
 
 // patchFailed maps the error of ApplyPatch (InternalPatchService.ToPatchedModel): a failed `test` is 409 with the

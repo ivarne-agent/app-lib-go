@@ -7,6 +7,10 @@
 // no I/O of their own and change nothing. They return issues without Source; the runtime sets it to
 // SourceRequired or SourceExpression, as the .NET validation service does with ValidationSource.
 //
+// DataElements and TaskDataTypes are the Go counterparts of DefaultDataElementValidator and DefaultTaskValidator:
+// they check the data elements of a task against the metadata of their data types (count, content type, size and
+// file scan result) from the instance alone.
+//
 // The package does not panic on malformed app files or data: they come back as errors.
 package validate
 

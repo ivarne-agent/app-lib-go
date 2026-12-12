@@ -66,12 +66,23 @@ func (s *Server) cmdTaskFinalization(ctx context.Context, c *commandContext) com
 		doc.RemoveRowIDs()
 	}
 	model := s.logic.models[taskID]
-	if !s.cfg.RemoveHiddenData || model == nil {
-		return commandResult{}
+	if s.cfg.RemoveHiddenData && model != nil {
+		data := &evalData{ctx: ctx, s: s, in: in, docs: c.Work.FormData}
+		if err := layout.NewState(model, data).RemoveHiddenData(formdata.DeleteRow, true); err != nil {
+			return readFailed(fmt.Errorf("removing hidden data of task %s: %w", taskID, err))
+		}
 	}
-	data := &evalData{ctx: ctx, s: s, in: in, docs: c.Work.FormData}
-	if err := layout.NewState(model, data).RemoveHiddenData(formdata.DeleteRow, true); err != nil {
-		return readFailed(fmt.Errorf("removing hidden data of task %s: %w", taskID, err))
+	// Shadow fields last, as CommonTaskFinalization.cs:126-163 (saveToDataType is refused at startup).
+	for _, el := range in.Data {
+		dt := s.files.DataType(el.DataType)
+		if dt == nil || !dt.IsFormData() || !dt.BoundTo(taskID) || dt.AppLogic.ShadowFields == nil || dt.AppLogic.ShadowFields.Prefix == "" {
+			continue
+		}
+		doc, err := c.Work.FormData(ctx, el.ID)
+		if err != nil {
+			return readFailed(err)
+		}
+		doc.RemovePrefixed(dt.AppLogic.ShadowFields.Prefix)
 	}
 	return commandResult{}
 }

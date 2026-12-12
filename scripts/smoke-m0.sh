@@ -6,6 +6,8 @@
 # Idempotent and read-only apart from the cookie refresh the keepAlive route performs. Prints PASS/FAIL per check and
 # exits non-zero when any check fails. Environment: PLATFORM (default http://local.altinn.cloud:8000), USER_ID (30001).
 set -euo pipefail
+# shellcheck source=lib-token.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib-token.sh"
 
 PLATFORM=${PLATFORM:-http://local.altinn.cloud:8000}
 USER_ID=${USER_ID:-30001}
@@ -14,7 +16,7 @@ fail=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-TOKEN=$(curl -fsS -m 10 "$PLATFORM/Home/GetTestUserToken/$USER_ID") || { echo "FAIL token: cannot get a test user token from $PLATFORM"; exit 1; }
+TOKEN=$(test_user_token "$PLATFORM" "$USER_ID") || { echo "FAIL token: cannot get a test user token from $PLATFORM"; exit 1; }
 
 # check NAME AUTH METHOD PATH EXPECTED_STATUS CONTENT_TYPE_REGEX [BODY_REGEX]
 # AUTH is cookie, bearer or none. A redirect is not followed.

@@ -117,7 +117,8 @@ func OnChangeOf(paths ...string) DataValidateOption {
 
 // OnChangeOfData makes a task validator run in an incremental validation only when one of paths changed in a data
 // element of dataType. Use it more than once to name several data types. The paths are checked against the data
-// model of dataType at startup.
+// model of dataType at startup. A data type without appLogic (attachments) can be named without paths: the
+// validator then runs when an element of it is uploaded, deleted or gets new tags.
 func OnChangeOfData(dataType string, paths ...string) TaskValidateOption {
 	return func(r *taskValidateReg) {
 		if r.relevant == nil {
@@ -175,6 +176,9 @@ type hooks struct {
 	tasks        map[string]*Task
 	taskOrder    []string
 	errs         []error // registration mistakes, reported by the startup check
+
+	fileAnalyzers  map[string]fileAnalyzerReg
+	fileValidators map[string]fileValidatorReg
 }
 
 // registry returns the hook registry of the app.
@@ -346,11 +350,17 @@ func (h *hooks) check(files *appfiles.Files) error {
 		}
 		for _, r := range t.validate {
 			for _, dt := range sortedKeys(r.relevant) {
+				// A binary data type (attachments) can be named without paths: the validator then runs when an
+				// element of it is uploaded, deleted or retagged.
+				if d := files.DataType(dt); d != nil && !d.IsFormData() && len(r.relevant[dt]) == 0 {
+					continue
+				}
 				checkType("Task("+id+").Validate OnChangeOfData", dt, r.site)
 				checkPaths(func(p string) string { return fmt.Sprintf("Task(%q).Validate OnChangeOfData(%q, %q)", id, dt, p) }, dt, r.relevant[dt], r.site)
 			}
 		}
 	}
+	errs = append(errs, h.checkFileHooks(files.DataTypes())...)
 	return errors.Join(errs...)
 }
 

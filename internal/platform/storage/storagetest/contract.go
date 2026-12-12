@@ -98,7 +98,18 @@ func Contract(t *testing.T, ctx context.Context, api storage.API, cfg ContractCo
 		t.Fatalf("GetData after replace = %+v, %v", content, err)
 	}
 
-	if got, err = api.GetInstance(ctx, id); err != nil || len(got.Data) != 1 || got.Data[0].ID != el.ID {
+	tagged := *el2
+	tagged.Tags = []string{"contract"}
+	el3, err := api.UpdateDataElement(ctx, id, tagged)
+	if err != nil || el3.ID != el.ID || len(el3.Tags) != 1 || el3.Tags[0] != "contract" || el3.Size != el2.Size || el3.BlobVersionID != el2.BlobVersionID {
+		t.Fatalf("UpdateDataElement = %+v, %v", el3, err)
+	}
+	changed := tagged
+	changed.DataType = cfg.DataType + "-changed"
+	if _, err := api.UpdateDataElement(ctx, id, changed); !httpx.IsStatus(err, 400) {
+		t.Errorf("UpdateDataElement with another data type: %v, want 400", err)
+	}
+	if got, err = api.GetInstance(ctx, id); err != nil || len(got.Data) != 1 || got.Data[0].ID != el.ID || len(got.Data[0].Tags) != 1 {
 		t.Fatalf("instance data after create = %+v, %v", got, err)
 	}
 

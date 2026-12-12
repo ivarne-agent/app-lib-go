@@ -74,11 +74,24 @@ func (q validationRequest) wants(source string) bool {
 	if q.onlyIncremental != nil && !*q.onlyIncremental {
 		return false
 	}
-	return !slices.ContainsFunc(q.ignored, func(i string) bool { return strings.EqualFold(i, source) })
+	return !q.ignores(source)
 }
 
-// runValidation is ValidationService: the built-in validators, then the app's. With no work.Changed it validates
-// the whole task (ValidateInstanceAtTask); with changes it is the incremental run after a write
+// wantsFull is wants for a validator that runs only when the whole task is validated (NoIncrementalValidation in
+// .NET): onlyIncrementalValidators=true leaves it out, false selects it.
+func (q validationRequest) wantsFull(source string) bool {
+	if q.onlyIncremental != nil && *q.onlyIncremental {
+		return false
+	}
+	return !q.ignores(source)
+}
+
+func (q validationRequest) ignores(source string) bool {
+	return slices.ContainsFunc(q.ignored, func(i string) bool { return strings.EqualFold(i, source) })
+}
+
+// runValidation is ValidationService: the built-in validators, then the app's. With no work.Changed and no
+// work.Elements it validates the whole task (ValidateInstanceAtTask); with changes it is the incremental run after a write
 // (ValidateIncrementalFormData), where the built-in validators still look at everything, as HasRelevantChanges of
 // the .NET ones always says, and the app's validators are narrowed by their options.
 //
@@ -181,6 +194,17 @@ func (s *Server) runValidation(ctx context.Context, work DataWork, q validationR
 		add(sourceDataAnnotations, issues)
 	}
 
+	// DefaultTaskValidator and DefaultDataElementValidator: counts, content types, sizes and file scan of the data
+	// types bound to the task. They are not incremental, so they run only when the whole task is validated.
+	if !work.Incremental() {
+		if q.wantsFull(validate.SourceDefaultTask) {
+			add(validate.SourceDefaultTask, validate.TaskDataTypes(in, taskID, s.files.DataTypes()))
+		}
+		if q.wantsFull(validate.SourceDefaultDataElement) {
+			add(validate.SourceDefaultDataElement, validate.DataElements(in, taskID, s.files.DataTypes()))
+		}
+	}
+
 	run, err := s.hooks.Validate(ctx, work, q.wants)
 	if err != nil {
 		return nil, err
@@ -225,7 +249,11 @@ func (s *Server) describe(texts *layout.State, i *validation.Issue, language str
 		i.Description = t
 		return
 	}
-	if byLang, ok := builtInTexts[i.CustomTextKey]; ok {
+	byLang, ok := builtInTexts[i.CustomTextKey]
+	if !ok {
+		byLang, ok = validate.DataElementTexts[i.CustomTextKey]
+	}
+	if ok {
 		switch language {
 		case "":
 			language = "nb"
@@ -233,7 +261,12 @@ func (s *Server) describe(texts *layout.State, i *validation.Issue, language str
 		default:
 			language = "en"
 		}
-		i.Description = byLang[language]
+		// The built-in texts name their parameters ({maxCount}); fill them from the issue's custom text parameters.
+		text := byLang[language]
+		for k, v := range i.CustomTextParameters {
+			text = strings.ReplaceAll(text, "{"+k+"}", v)
+		}
+		i.Description = text
 	}
 }
 

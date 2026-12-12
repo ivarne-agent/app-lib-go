@@ -30,6 +30,7 @@ func (s *Server) instanceRoutes(mux router, p string) {
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/data/{dataGuid}", s.handleGetData)
 	mux.HandleFunc("GET "+p+"/instances/{partyId}/{instanceGuid}/data/{dataGuid}/type/{dataType}", s.handleGetData)
 	mux.HandleFunc("PATCH "+p+"/instances/{partyId}/{instanceGuid}/data", s.handlePatchData)
+	s.attachmentRoutes(mux, p)
 	mux.HandleFunc("GET "+p+"/api/v1/parties", s.handleParties)
 	mux.HandleFunc("PUT "+p+"/api/v1/parties/{partyId}", s.handleSelectParty)
 	mux.HandleFunc("POST "+p+"/api/v1/parties/validateInstantiation", s.handleValidateInstantiation)
