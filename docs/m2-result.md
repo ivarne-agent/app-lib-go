@@ -13,7 +13,7 @@ gofmt -l . ; go vet ./... ; go test -race -count=1 ./...     # all green, nothin
 go test -v -run TestShared ./internal/sharedtests/           # the shared tests, table below
 shellcheck scripts/*.sh                                      # clean
 scripts/localtest-up.sh ; scripts/run-example.sh             # stack, build, start on 5005, register ttd/go-form-app (HTTP 200)
-scripts/smoke-m0.sh ; scripts/smoke-m1.sh ; scripts/smoke-m2.sh   # PASS, PASS, PASS (M2: 34 checks)
+scripts/smoke-m0.sh ; scripts/smoke-m1.sh ; scripts/smoke-m2.sh   # PASS, PASS, PASS (M2: 35 checks)
 playwright-cli open --browser=chromium http://local.altinn.cloud:8000/ttd/go-form-app/     # Gunnar Skjema, level 3
 playwright-cli run-code ... ; playwright-cli console ; playwright-cli requests
 ```
@@ -32,8 +32,10 @@ as they are, with the conventions of the .NET runners (`expectsFailureBackend`, 
 | `evaluation/invalid` | 11 | 11 | 11 | none |
 | `evaluation/context-lists` | 19 | 19 | 19 | none |
 | `validation` | 11 | 10 | 10 | `value-function.json` (`disabledBackend`) |
+| `calculation` | 60 | 60 files, 107 cases | 106 | 1 case: `null/null-into-value-type.json`, where .NET writes the default of a non-nullable C# value type and the dynamic document stores null |
 
-No test is skipped because Go cannot pass it. A test fails when a function folder is neither run nor on the skip list.
+The calculation case is the only one skipped because Go behaves differently, and the difference is the dynamic model, not the
+engine. A test fails when a function folder is neither run nor on the skip list.
 
 ## What the runtime does now
 
@@ -43,6 +45,7 @@ No test is skipped because Go cannot pass it. A test fails when a function folde
 | Layout model | `internal/layout` | Layout sets, pages, components, repeating groups and the other containers of .NET, contexts with row indexes, hidden, required, text resources with variables, hidden-data removal |
 | JSON Schema validation | `internal/schemavalidation` | `santhosh-tekuri/jsonschema/v6` with `dlclark/regexp2` (ECMAScript) for patterns; issues shaped as the frontend's own schema validation, source `DataAnnotations` |
 | Required, Expression | `internal/validate` | Ports of `RequiredLayoutValidator` and `ExpressionValidator` |
+| Calculations | `internal/calculate` | `calculation.json`: results written into the form data after the app's data write hooks and before the save, on PATCH and at instantiation, as `DataModelFieldCalculator` |
 | Validation service | `internal/api/validation.go` | `ValidationService`: built-in validators, then the app's (`a.Validate`, `a.Task(..).Validate`), `ignoredValidators`, `onlyIncrementalValidators`, descriptions from the app's texts or the built-in text |
 
 Routes:
@@ -84,6 +87,7 @@ Found on the way: the frontend evaluates an expression validation also when the 
 - File and data element validation (content type, size, count per data type) are not ported: there is no upload yet.
 - Culture: month and weekday names for nb, nn and en only; string functions compare ordinally.
 - An unknown function name in `validation.json` or a layout is found when it is evaluated, as in .NET, not at startup.
+- Calculations were added after the browser run: they are covered by the shared tests, handler tests and one smoke check (`initialer`), not by the browser.
 - Options: static options from `options/*.json` as before; no options providers, no `optionLabel` on the backend (frontend only in .NET too).
 
 ## Measured

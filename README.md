@@ -174,11 +174,12 @@ Done 2026-12-12. Result and evidence: [`docs/m2-result.md`](docs/m2-result.md).
 
 | What | Result |
 | --- | --- |
-| Shared expression tests, read unchanged from a copy in [`testdata/expression-tests/`](testdata/expression-tests/) | 937 function cases, 11 invalid-input files, 19 context-list files and 10 validation files pass. Skipped: only what the .NET runner skips. Nothing is skipped because Go cannot pass it |
+| Shared expression tests, read unchanged from a copy in [`testdata/expression-tests/`](testdata/expression-tests/) | 937 function cases, 11 invalid-input files, 19 context-list files and 10 validation files pass, and 106 of 107 calculation cases. Skipped: what the .NET runner skips, and one calculation case that depends on a non-nullable C# value type |
 | Layout model | Pages, components, repeating groups, hidden, required, text variables, hidden-data removal |
+| Calculations | `calculation.json` is run on PATCH and at instantiation, after the app's hooks and before the save |
 | Validation | Required, expression validation (`validation.json`), JSON Schema (source `DataAnnotations`) and the app's Go validators, on `GET validate`, in the PATCH response and in the form bootstrap |
 | Standard v9 frontend in Chromium | The issue of a Go validator shows on its field after a PATCH and goes away when fixed; no console message, no failed request |
-| `scripts/smoke-m2.sh` through the front door, real Storage | 34 checks pass |
+| `scripts/smoke-m2.sh` through the front door, real Storage | 35 checks pass |
 
 What M2 says about the research claims:
 
