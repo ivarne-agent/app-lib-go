@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Build and start examples/form-app against the localtest stack, then register it with the front door (idempotent).
+# Build and start an example app (default examples/form-app) against the localtest stack, then register it with the
+# front door (idempotent).
 #
-#   scripts/run-example.sh
+#   scripts/run-example.sh                                     # examples/form-app as ttd/go-form-app on 5005
+#   EXAMPLE=expression-validation-test scripts/run-example.sh  # examples/expression-validation-test on 5006
 #
 # Steps: build (go build) -> start on 0.0.0.0:$PORT with the environment studioctl run would give a .NET app
-#        -> wait for health -> PUT localtest/api/apps/ttd/go-form-app -> print the URL.
+#        -> wait for health -> PUT localtest/api/apps/{org}/{app} -> print the URL.
 # A second run stops the process this script started before, and registers again (the front door provisions again).
 #
 # Environment (all optional):
-#   PORT             port the app listens on                      (default 5005)
+#   EXAMPLE          folder under examples/ to run                (default form-app)
+#   PORT             port the app listens on                      (default 5005 for form-app, 5006 for
+#                    expression-validation-test, else required)
 #   PLATFORM         front door origin                            (default http://local.altinn.cloud:8000)
 #   RUN_DIR          pid file, log and the built binary           (default scripts/.run)
 #   FRONTEND_DIST    directory with altinn-app-frontend.{js,css}  (default: see resolve_frontend_dist)
@@ -19,17 +23,33 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-PORT=${PORT:-5005}
+EXAMPLE=${EXAMPLE:-form-app}
+case "$EXAMPLE" in
+  form-app) default_port=5005 ;;
+  expression-validation-test) default_port=5006 ;;
+  *) default_port="" ;;
+esac
+PORT=${PORT:-$default_port}
+if [[ -z "$PORT" ]]; then
+  echo "set PORT for EXAMPLE=$EXAMPLE" >&2
+  exit 1
+fi
 PLATFORM=${PLATFORM:-http://local.altinn.cloud:8000}
 RUN_DIR=${RUN_DIR:-$ROOT/scripts/.run}
-ORG=ttd
-APP=go-form-app
-EXAMPLE_DIR=$ROOT/examples/form-app
+EXAMPLE_DIR=$ROOT/examples/$EXAMPLE
 APP_DIR=$EXAMPLE_DIR/App
+# org and app come from the app's own metadata ("id": "ttd/go-form-app"), as the runtime takes them.
+APP_ID=$(sed -n 's/^[[:space:]]*"id":[[:space:]]*"\([^"/]*\/[^"]*\)".*/\1/p' "$APP_DIR/config/applicationmetadata.json" | head -1)
+if [[ -z "$APP_ID" ]]; then
+  echo "no \"id\": \"org/app\" in $APP_DIR/config/applicationmetadata.json" >&2
+  exit 1
+fi
+ORG=${APP_ID%%/*}
+APP=${APP_ID#*/}
 FRONT_DOOR_URL=${FRONT_DOOR_URL:-http://host.docker.internal:$PORT}
 PIDF=$RUN_DIR/$ORG-$APP.pid
 LOG=$RUN_DIR/$ORG-$APP.log
-BIN=$RUN_DIR/form-app   # must not contain "Altinn.App": studioctl-server auto-registers processes whose name does
+BIN=$RUN_DIR/$EXAMPLE   # must not contain "Altinn.App": studioctl-server auto-registers processes whose name does
 
 mkdir -p "$RUN_DIR"
 
@@ -80,7 +100,7 @@ if [[ -z "${APP_CMD:-}" ]]; then
     echo "$EXAMPLE_DIR/main.go does not exist yet; nothing to build" >&2
     exit 1
   fi
-  (cd "$ROOT" && go build -o "$BIN" ./examples/form-app)
+  (cd "$ROOT" && go build -o "$BIN" "./examples/$EXAMPLE")
   APP_CMD=$BIN
 fi
 
@@ -169,4 +189,9 @@ if [[ "$code" != "200" ]]; then
   exit 1
 fi
 echo "registered: HTTP $code"
-echo "open $PLATFORM/$ORG/$APP/ (log in as a test user at $PLATFORM/ first: users Gunnar Skjema 30001, Gro Tester 30002)"
+if [[ "$EXAMPLE" == form-app ]]; then
+  users="users Gunnar Skjema 30001, Gro Tester 30002"
+else
+  users="the app's wwwroot/testData.json, or the stack's seed when it has none (e.g. Ola Nordmann 12345)"
+fi
+echo "open $PLATFORM/$ORG/$APP/ (log in as a test user at $PLATFORM/ first: $users)"
