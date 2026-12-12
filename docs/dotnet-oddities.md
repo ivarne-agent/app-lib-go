@@ -30,12 +30,12 @@ Each item has a one-line statement and a block with these lines:
   - **enforced by shared test**: changing the behaviour is a contract change for both frontend and backend.
   - **contradicted/disabled**: a test exists, but has `disabledFrontend` or `disabledBackend`.
   - **no shared test**: the line says what was searched.
-  - Items outside expressions, the layout model and validation say "n/a".
+  - Items outside expressions, the layout model, validation and calculations say "n/a".
 - `Frontend:` what the app frontend does, where it was found.
 - `Go port:` whether Go mirrors the .NET behaviour or differs, and how.
 - `Assessment:` whether it looks like a bug or only a quirk.
 
-`go test ./internal/sharedtests/ ./internal/expr/...` was green when this list was written.
+`go test ./internal/sharedtests/ ./internal/expr/... ./internal/calculate/` was green when this list was written.
 
 ## Summary
 
@@ -73,6 +73,16 @@ Each item has a one-line statement and a block with these lines:
 | S6 | DataAnnotations | `enum`, `const`, `maxItems`, `exclusiveMinimum`/`exclusiveMaximum`, `multipleOf` and `format*` are not enforced | n/a | no |
 | S7 | DataAnnotations | A schema `errorMessage` never reaches the attribute | n/a | no |
 | T1 | Texts | A text resource whose value is null translates to its key | none | no |
+| C1 | Calculations | Any exception during evaluation is only logged, so a failed Storage read saves the write without the calculation | enforced for data errors (`errors/evaluation-error.json`, `errors/unknown-function.json`); none for Storage failures | yes |
+| C2 | Calculations | Every calculated form data element of the task is loaded and calculated on every write | none | yes |
+| C3 | Calculations | The v8 check reads the first `calculations` property (any case), deserialization the last | none | yes |
+| C4 | Calculations | Result row ids must be hyphenated GUIDs; row ids in the data are read in any GUID format | none for the format (`lists/row-id-not-a-guid.json` pins the result side only) | yes |
+| C5 | Calculations | Elements added by processors or `DataCreation` are never calculated | none | yes |
+| C6 | Calculations | Running after the app's data write processors depends on service registration order | n/a | no |
+| C7 | Calculations | Result object keys with `.` or `[` are read as paths | none | yes |
+| C8 | Calculations | A number written to a decimal field is rounded to 28 decimals (`1e-30` gives 0) | none | no |
+| C9 | Calculations | Null into a non-nullable value type writes the C# default with a warning | enforced (`null/null-into-value-type.json`, `expectsBackend` + `expectsWarnings`) | no |
+| C10 | Calculations | A malformed field path is found only when a write reaches it, which then fails (500) | none | no |
 | A1 | API/other | `AuthorizeActions` on PDP failure returns an empty map, then KeyNotFoundException (500) | n/a | no |
 | A2 | API/other | A `urn:altinn:resource` claim is stored in the party id slot | n/a | yes |
 | A3 | API/other | Multi-decision: echoed actions that were never requested become true | n/a | yes |
@@ -88,12 +98,15 @@ Each item has a one-line statement and a block with these lines:
 Totals:
 
 - Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 7, Texts 1,
-  API/other 11. That is 43 in all.
+  Calculations 10, API/other 11. That is 53 in all.
 - Shared tests:
-  - None enforces an odd behaviour in full.
+  - C9 is enforced in full, as a recorded difference: the test's `expectsBackend` pins the C# default and its
+    `expects` the frontend's kept value.
+  - C1 is enforced for evaluation errors that come from the data, with the same result on both sides, but not for
+    Storage failures.
   - E6 is pinned only in its error message.
   - V1 has a test that is disabled for the frontend.
-  - The other expression, layout and validation items have no shared test.
+  - The other expression, layout, validation and calculation items have no shared test.
 
 ## Expressions
 
@@ -542,6 +555,184 @@ port replaces it with JSON Schema validation that follows the frontend (`docs/m2
 - `Go port:` differs. A null value reads as "" (`internal/layout/data.go:40`, `internal/layout/text.go:33`).
 - `Assessment:` a quirk. "Missing" and "explicitly null" look the same to the user.
 
+## Calculations
+
+`DataModelFieldCalculator` runs the expressions in `models/{dataType}.calculation.json` and writes their results into
+the data model. The shared tests are `testdata/expression-tests/calculation/` (60 files, format in
+`testdata/expression-tests/README.md`). Their `expectsBackend`, `expectsFailureBackend` and `expectsWarnings` fields
+can record a result for the backend alone, so an "enforced" test may pin a behaviour on which the two sides differ.
+
+### C1. Any exception during evaluation is only logged, so a failed Storage read saves the write uncalculated
+
+- `.NET:` `Altinn.App.Core/Features/DataProcessing/DataModelFieldCalculator.cs:161-176` puts
+  `EvaluateExpressionToExpressionValue` in `catch (Exception e)`. It logs "Error while evaluating calculation for
+  field {Field}" and returns, and the field keeps its value.
+  - The comment (172-173) is about bad data, such as text where a number is expected.
+  - The catch also takes failures that are not about the data. `["dataModel", x, "otherType"]` reads the other element
+    through the accessor (`Altinn.App.Core/Internal/Expressions/LayoutEvaluatorState.cs:224-244`), which loads it
+    from Storage on first use (`Altinn.App.Core/Internal/Data/InstanceDataUnitOfWork.cs:172-190`). When Storage
+    fails, the calculation is skipped and the PATCH saves and answers 200 with a stale calculated field. Cancellation
+    and evaluator bugs are swallowed the same way.
+  - The element's own data is read outside the try (119), so a failure there still fails the request.
+- `Shared test:` enforced by shared test for errors that come from the data, with the same result on both sides:
+  - `errors/evaluation-error.json`: `["if", "yes", 1, "else", 2]` keeps the old value, the next calculation still
+    runs, `expectsErrors: ["Expected boolean, got value \"yes\""]`.
+  - `errors/unknown-function.json`: `expectsErrors: ["noSuchFunction"]`.
+  - A Storage or other infrastructure failure has no shared test. The runners have no Storage.
+- `Frontend:` `features/formData/calculations.ts:425-434` evaluates with `defaultValue: undefined` and skips the write
+  on an error. All data is in memory, so there is no read that can fail.
+- `Go port:` mirrors. `internal/calculate/run.go:96-108` logs any evaluation error, including a Storage error from the
+  loader, and goes on. The element's own document is read outside (`run.go:83-86`) and its error fails the request.
+- `Assessment:` a bug for infrastructure failures. A transient Storage error silently saves data that disagrees with its
+  own calculations, where failing the request would let the client retry.
+
+### C2. Every form data element of the task is calculated on every write, also elements the write did not touch
+
+- `.NET:` `DataModelFieldCalculator.cs:54-75` runs for every form data element bound to the task
+  (`GetFormDataElementsForTask`, 77-110). The changes are used only to add elements being created (98-108).
+  - `CalculateFormData` loads each element's data (119), so a PATCH of one element reads every other form data element
+    of the task that has a calculation file from Storage.
+  - It is called for every data write through `DataModelFieldCalculatorProcessor.cs:28-36`.
+- `Shared test:` no shared test. The README leaves which data types are calculated to each side's own tests
+  (`testdata/expression-tests/README.md:110-111`). `dataTypes/per-data-type.json` and
+  `dataTypes/without-calculations.json` calculate every element with a configuration, but they have no notion of
+  which element was written.
+- `Frontend:` the same. `runCalculations` (`calculations.ts:400-405`) runs every writable data model with a
+  configuration whenever any model changed (`FormDataWriteStateMachine.tsx:319-325`).
+- `Go port:` mirrors (`internal/api/calculation.go:33-61`). A document the calculations change is saved and returned.
+- `Assessment:` a quirk with a cost. The result agrees with the frontend, but every PATCH reads every calculated element
+  of the task from Storage.
+
+### C3. The v8-format check reads the first `calculations` property, and deserialization reads the last
+
+- `.NET:` `Altinn.App.Core/Models/Calculation/CalculationConfig.cs:59-76` (`HasCalculationsObject`) stops at the first
+  property whose name is `calculations` in any case. `JsonSerializer.Deserialize` (47) with
+  `PropertyNameCaseInsensitive` (18-20) keeps the last one.
+  - `{"calculations": {}, "Calculations": [...]}` is refused as v8, although the list would be used.
+  - `{"calculations": [...], "Calculations": {}}` passes the check and then fails as "must be an array" or a
+    deserialization error, not with the v8 message.
+- `Shared test:` no shared test. The runners wrap the test's list as `{"calculations": ...}`, so a test cannot have
+  two properties, and no test has a v8 object (searched `calculation/` for `"calculations": {` outside the per-data-type
+  form and for `v8`).
+- `Frontend:` `calculations.ts:23-29` reads `calculations` case-sensitively. An object gives no calculations at all,
+  without a v8 message.
+- `Go port:` mirrors (`internal/calculate/config.go:57-66`; `internal/calculate/calculate_test.go:87`).
+- `Assessment:` a quirk. Only a hand-edited file with two spellings of the property hits it, and the file is refused
+  at startup in both cases.
+
+### C4. A row id in a result must be a hyphenated GUID, while a row id in the data is read in any GUID format
+
+- `.NET:` `DataModelFieldCalculator.cs`:
+  - `GetRowId` (392-397), for result rows, uses `Guid.TryParseExact(value, "D")`.
+  - `GetCurrentRowId` (399-405), for rows in the data, takes a `Guid` from the model, or `Guid.TryParse` of a string,
+    which also accepts braces, parentheses and 32 digits without hyphens.
+  - So a result row that copies an id written `{...}` does not match the row it came from. It gets a warning and keeps
+    the existing id (`MergeObject`, 215-219), or is merged by position. In practice the data holds `D` text, since .NET
+    writes a `Guid` that way.
+- `Shared test:` no shared test for the format difference. `lists/row-id-not-a-guid.json` pins the result side for
+  text that is not a GUID, null, empty text, a number, the empty GUID and an upper-case `D` GUID (stored in lower
+  case). No test has a brace or 32-digit id in the result or in the data.
+- `Frontend:` strict on both sides. `asRowId` (`calculations.ts:289-299`) uses a hyphenated pattern for result rows
+  (320) and for current rows (351).
+- `Go port:` mirrors (`internal/calculate/run.go:427-441` `resultRowID`, `446-459` `parseGUID`).
+- `Assessment:` a harmless quirk. It is worth making the two rules the same when the code is touched.
+
+### C5. Elements that a processor or hook adds are never calculated
+
+- `.NET:`
+  - `GetFormDataElementsForTask` (`DataModelFieldCalculator.cs:77-110`) takes the elements on `Instance.Data`, and the
+    `Created` entries of the changes it is given.
+  - An element that an app's `IDataWriteProcessor` adds with `AddFormDataElement`
+    (`InstanceDataUnitOfWork.cs:320-357`) is staged, not on `Instance.Data`. It is also not in the `changes` object
+    passed to the calculator (`Altinn.App.Api/Helpers/Patch/InternalPatchService.cs:293-299`).
+  - At task start,
+    `Altinn.App.Core/Internal/WorkflowEngine/Commands/ProcessNext/TaskStart/CommonTaskInitialization.cs:54-86` passes
+    only the auto-created elements (`created`). An element that `IInstantiationProcessor.DataCreation` (72) adds is
+    not calculated.
+  - So such an element is saved with its calculated fields not set. The frontend then calculates them when it loads.
+- `Shared test:` no shared test. The runners place the data elements on the instance directly and have no processors
+  (README: which data types are calculated stays in each side's tests).
+- `Frontend:` - (it calculates the data models of its bootstrap, so it fills the fields at the next load).
+- `Go port:` mirrors (`internal/api/calculation.go:18-19,33`, which goes over `in.Data` only).
+- `Assessment:` likely a bug. It breaks the stated goal that "a new instance stores the same values the frontend
+  calculates" (`DataModelFieldCalculator.cs:50-53`).
+
+### C6. Whether calculations run after the app's own data write processors depends on registration order
+
+- `.NET:`
+  - The calculator is an ordinary `IDataWriteProcessor`, registered with `AddTransient` in
+    `Altinn.App.Core/Extensions/ServiceCollectionExtensions.cs:198`.
+  - `InternalPatchService.cs:293-299` runs every `IDataWriteProcessor` in the order of `GetServices`, which is the
+    registration order (`Altinn.App.Core/AppImplementationFactory.cs:52-53`). The legacy `IDataProcessor`s always
+    run before (264-291).
+  - The template calls `RegisterCustomAppServices` before `AddAltinnAppServices` (from the repository root,
+    `src/App/template/v9/src/App/Program.cs:31,34`), so the app's processors run first, and the calculations see what
+    they wrote.
+  - An app that registers a processor after `AddAltinnAppServices` gets it after the calculator. Its writes are then
+    not calculated, and it can overwrite calculated fields.
+- `Shared test:` n/a (no processors in the runners).
+- `Frontend:` -
+- `Go port:` differs. The calculations always run after the `DataWritten` hooks (`internal/api/data.go:528-531`).
+- `Assessment:` a quirk that rests on a template convention. A fixed position would be safer.
+
+### C7. Object keys in a result are joined into paths, so a key with `.` or `[` writes somewhere else
+
+- `.NET:` `MergeObject` (`DataModelFieldCalculator.cs:209-223`) writes each property at `$"{path}.{property.Name}"`
+  (221). That path is parsed again, so `["object", "a.b", 1]` into `object` writes `object.a.b`, and a key `x[0]`
+  writes a list item.
+- `Shared test:` no shared test. No `calculation/*.json` has a result key with `.` or `[` (searched the
+  `["object", ...]` keys). `objects/unknown-key.json` covers only a key the model does not have.
+- `Frontend:` the same. `mergeObject` (`calculations.ts:272-287`) writes `${target}.${key}` through `dot-object`.
+- `Go port:` mirrors (`internal/calculate/run.go:163-165`).
+- `Assessment:` a quirk that both sides share. Real model property names cannot have these characters, so it only
+  matters for odd results.
+
+### C8. A number written to a decimal field is rounded to 28 decimals
+
+- `.NET:` `Altinn.App.Core/Internal/Expressions/ExpressionValue.cs:702-712` (`DoubleToDecimal`) parses the shortest
+  text of the double as a `decimal`, used for a decimal field in `TryConvertNumber` (718-739).
+  - `decimal` keeps at most 28 decimals, so `1e-30` is stored as `0.0000000000000000000000000000` (checked on .NET 10).
+  - A value beyond ±79228162514264337593543950335 is refused with a warning.
+- `Shared test:` no shared test. `scalars/decimal-precision.json` pins the shortest-text conversion (0.1 + 0.2 gives
+  0.3) on both sides. No test has a number below 1e-28 or with more than 28 decimals (searched for exponent and long
+  literals).
+- `Frontend:` stores the JavaScript number as it is (`calculations.ts:140-151`), and takes the backend's value after
+  the save.
+- `Go port:` differs. It stores the exact shortest text (`internal/calculate/convert.go:104-110`,
+  `formdata/number.go:181-187`). Both refuse the same range.
+- `Assessment:` a quirk of the C# `decimal` type. It is rarely hit, but the frontend shows a different value until the
+  save returns.
+
+### C9. Null into a non-nullable value type writes the C# default, with a warning
+
+- `.NET:` `DataModelFieldCalculator.cs:407-427` (`SetLeaf`). Setting null on a non-nullable `decimal`, `int` or `bool`
+  gives it the value of a new object, such as 0, false or a property initializer. The calculator then warns "Could
+  not calculate null into the non-nullable field ...". A required number or boolean in the schema is such a type.
+- `Shared test:` enforced by shared test, as a recorded difference. `null/null-into-value-type.json` has `expects`
+  (the frontend keeps 1, true and 7) and `expectsBackend` (0, false and 5, the initializer), with
+  `expectsWarnings` for the three fields.
+- `Frontend:` keeps the value and warns (`calculations.ts:235-238`). It gets the default when the save returns, so the
+  two agree after one save.
+- `Go port:` differs. The document follows the JSON Schema, does not read `required` and has no initializers, so it
+  stores null and logs nothing. The test is skipped (`internal/sharedtests/calculation_test.go:35-42`).
+- `Assessment:` a quirk of the typed C# model, documented and tested. A calculation that clears a required number
+  sets it to 0 instead, which could pass validation that null would fail.
+
+### C10. A malformed calculation field is found only when a write reaches it, and then fails the request
+
+- `.NET:`
+  - At load, `CalculationItem` checks only that `field` is a non-blank string
+    (`Altinn.App.Core/Models/Calculation/CalculationItem.cs:34-37`).
+  - On each write, `GetResolvedKeys` (`DataModelFieldCalculator.cs:123`) parses the field
+    (`Altinn.App.Core/Helpers/DataModel/DataModelWrapper.cs:133-142,276-292`). An empty part (`a..b`) throws
+    `DataModelException`, and a bad index (`a[x]`) throws from `int.Parse`.
+  - This is outside the try of C1, so every write that reaches the field fails (500).
+- `Shared test:` no shared test. All `field` values in `calculation/*.json` are well formed.
+- `Frontend:` `resolveCalculationTargets` (`calculations.ts:56-59`) gives no targets for a part that does not match,
+  so the calculation is silently skipped.
+- `Go port:` differs. A malformed path is a startup error (`internal/calculate/config.go:116,144-146`).
+- `Assessment:` a quirk with a cost, the same pattern as L2 and V4: a broken app starts and then fails on every write.
+
 ## API and other
 
 ### A1. `AuthorizeActions` on a PDP failure returns an empty map, and the caller then crashes
@@ -686,6 +877,11 @@ port replaces it with JSON Schema validation that follows the frontend (`docs/m2
   a behaviour.
 - "Options are parsed per request" (`docs/review/b-verified.md`, B15) is narrowed to A8: at `c2519eb667` JSON syntax is
   checked at load.
+- "Rows added before a failure stay" (`docs/m2-calculation-notes.md`): true in code but not reachable.
+  - `MergeRows` (`DataModelFieldCalculator.cs:313-331`) returns when an `AddRow` or `Set` fails, and rows it already
+    added stay, despite the comment "a list that cannot hold the result is left as it is".
+  - Every new row is the same `{ "altinnRowId": ... }` object for the same list, so if the first add succeeds, the
+    later ones do too. No case was found where a later add fails.
 
 ## How to add to this list
 
