@@ -233,6 +233,9 @@ func (sc *scenario) buildUnsafe(mode contextMode) (*built, error) {
 		if err != nil {
 			return nil, err
 		}
+		if ctx == nil {
+			return nil, fmt.Errorf("context: component %q not found", sc.Context.Component)
+		}
 		b.context = ctx
 	} else if mode == contextFirstPage {
 		ctxs, err := state.Contexts()

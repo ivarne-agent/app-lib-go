@@ -414,6 +414,15 @@ func (f *Files) LayoutPages(folder string) []LayoutPage {
 	return out
 }
 
+// TextLanguages are the language parts of the names of every text resource file, in no particular order.
+func (f *Files) TextLanguages() []string {
+	out := make([]string, 0, len(f.texts))
+	for k := range f.texts {
+		out = append(out, k)
+	}
+	return out
+}
+
 // TextResources are the resources of resource.<language>.json as the file has them, nil when the app has no file
 // for the language.
 func (f *Files) TextResources(language string) []map[string]json.RawMessage {

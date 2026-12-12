@@ -97,23 +97,25 @@ func (u *unit) changes() Changes {
 // validators run for the changed elements, a validator that has an [OnChangeOf] option runs only when one of its
 // paths changed. Each issue gets the data element of its validator and a source naming the validator.
 func (h *hooks) RunValidators(ctx context.Context, w api.DataWork) ([]validation.Issue, error) {
-	run, err := h.Validate(ctx, w)
+	run, err := h.Validate(ctx, w, nil)
 	return run.Issues, err
 }
 
 // Validate is RunValidators with the sources of the validators that ran, in the order they ran. An incremental
 // response needs them: the frontend replaces its issues of every source the response names, so a validator that ran
-// and found nothing must be named, and one that did not run must not.
-func (h *hooks) Validate(ctx context.Context, w api.DataWork) (api.ValidatorRun, error) {
-	issues, ran, err := h.runValidators(ctx, w)
+// and found nothing must be named, and one that did not run must not. A validator whose source wants rejects is
+// skipped before it runs, as ValidationService removes ignored validators (nil wants every source).
+func (h *hooks) Validate(ctx context.Context, w api.DataWork, wants func(source string) bool) (api.ValidatorRun, error) {
+	issues, ran, err := h.runValidators(ctx, w, wants)
 	if err != nil {
 		return api.ValidatorRun{}, err
 	}
 	return api.ValidatorRun{Sources: ran, Issues: issues}, nil
 }
 
-func (h *hooks) runValidators(ctx context.Context, w api.DataWork) ([]validation.Issue, []string, error) {
+func (h *hooks) runValidators(ctx context.Context, w api.DataWork, wants func(string) bool) ([]validation.Issue, []string, error) {
 	h.seal()
+	wanted := func(source string) bool { return wants == nil || wants(source) }
 	u := newUnit(w, true)
 	incremental := len(w.Changed) > 0
 	changed := map[string]api.ChangedData{}
@@ -134,6 +136,14 @@ func (h *hooks) runValidators(ctx context.Context, w api.DataWork) ([]validation
 		if len(regs) == 0 || (incremental && changed[el.ID].Current == nil) {
 			continue
 		}
+		source := func(n int) string { return fmt.Sprintf("data-%s-%d", el.DataType, n+1) }
+		anyWanted := false
+		for n := range regs {
+			anyWanted = anyWanted || wanted(source(n))
+		}
+		if !anyWanted {
+			continue
+		}
 		var prev *formdata.Document
 		if incremental {
 			prev = changed[el.ID].Previous
@@ -151,7 +161,7 @@ func (h *hooks) runValidators(ctx context.Context, w api.DataWork) ([]validation
 			if err := ctx.Err(); err != nil {
 				return nil, nil, err
 			}
-			if incremental && r.filtered && prev != nil && !touchesAny(changedPaths, r.paths) {
+			if !wanted(source(n)) || incremental && r.filtered && prev != nil && !touchesAny(changedPaths, r.paths) {
 				continue
 			}
 			var prevCopy *formdata.Document // validators cannot change the Previous of the handler
@@ -164,7 +174,7 @@ func (h *hooks) runValidators(ctx context.Context, w api.DataWork) ([]validation
 			if err != nil {
 				return nil, nil, hookErr(fmt.Sprintf("Validate(%q)", el.DataType), r.site, err)
 			}
-			issues = appendIssues(issues, got, el.ID, mark(fmt.Sprintf("data-%s-%d", el.DataType, n+1)), func(id string) *formdata.Document {
+			issues = appendIssues(issues, got, el.ID, mark(source(n)), func(id string) *formdata.Document {
 				if id == el.ID {
 					return doc
 				}
@@ -185,14 +195,15 @@ func (h *hooks) runValidators(ctx context.Context, w api.DataWork) ([]validation
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		if incremental && r.filtered && !taskRelevant(ch, r.relevant) {
+		source := fmt.Sprintf("task-%s-%d", t.id, n+1)
+		if !wanted(source) || incremental && r.filtered && !taskRelevant(ch, r.relevant) {
 			continue
 		}
 		got, err := r.fn(ctx, u)
 		if err != nil {
 			return nil, nil, hookErr(fmt.Sprintf("Task(%q).Validate", t.id), r.site, err)
 		}
-		issues = appendIssues(issues, got, "", mark(fmt.Sprintf("task-%s-%d", t.id, n+1)), func(id string) *formdata.Document {
+		issues = appendIssues(issues, got, "", mark(source), func(id string) *formdata.Document {
 			doc, _ := u.FormData(ctx, id) // an element that cannot be read leaves the path as written
 			return doc
 		})

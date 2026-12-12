@@ -214,7 +214,7 @@ func (w writer) setRowID(rowPath, path, id string) {
 		w.setFailed(path)
 		return
 	}
-	if cur, ok := property(n, rowIDKey); ok && cur.kind == kString && cur.s == id {
+	if cur, ok := rowIDOf(n); ok && cur.kind == kString && cur.s == id {
 		return
 	}
 	var b strings.Builder
@@ -233,6 +233,18 @@ func (w writer) setRowID(rowPath, path, id string) {
 	}
 }
 
+// rowIDOf is the last altinnRowId property of an object, matched by exact name as JsonElement.TryGetProperty does.
+func rowIDOf(obj node) (node, bool) {
+	var out node
+	found := false
+	for _, m := range obj.members {
+		if m.key == rowIDKey {
+			out, found = m.val, true
+		}
+	}
+	return out, found
+}
+
 // mergeRows is MergeRows of DataModelFieldCalculator: a list of objects merged into the rows of the list at path.
 func (w writer) mergeRows(path string, rows []node) {
 	// The result is checked before anything is written.
@@ -244,7 +256,7 @@ func (w writer) mergeRows(path string, rows []node) {
 				w.field, i, path, r.valueKind()))
 			return
 		}
-		if v, ok := property(r, rowIDKey); ok {
+		if v, ok := rowIDOf(r); ok {
 			ids[i], _ = resultRowID(v)
 		}
 		if ids[i] != "" {
@@ -300,7 +312,7 @@ func (w writer) mergeRows(path string, rows []node) {
 			return
 		}
 		current[i], present[i] = n, true
-		if v, ok := property(n, rowIDKey); ok && v.kind == kString {
+		if v, ok := rowIDOf(n); ok && v.kind == kString {
 			if id, ok := parseGUID(v.s); ok {
 				if _, dup := byID[id]; !dup {
 					byID[id] = i

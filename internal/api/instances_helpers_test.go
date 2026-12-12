@@ -130,7 +130,7 @@ type recordingHooks struct {
 	instantiated, written []api.DataWork
 	onInstantiated        func(context.Context, api.DataWork) error
 	onWritten             func(context.Context, api.DataWork) error
-	onValidate            func(context.Context, api.DataWork) (api.ValidatorRun, error)
+	onValidate            func(context.Context, api.DataWork, func(string) bool) (api.ValidatorRun, error)
 	// outcome is returned by both methods; set it from onInstantiated/onWritten or the test body.
 	outcome api.DataOutcome
 }
@@ -508,9 +508,9 @@ func lineDiff(a, b string) string {
 	return strings.Join(out, "\n")
 }
 
-func (h *recordingHooks) Validate(ctx context.Context, w api.DataWork) (api.ValidatorRun, error) {
+func (h *recordingHooks) Validate(ctx context.Context, w api.DataWork, wants func(string) bool) (api.ValidatorRun, error) {
 	if h.onValidate != nil {
-		return h.onValidate(ctx, w)
+		return h.onValidate(ctx, w, wants)
 	}
 	return api.ValidatorRun{}, nil
 }

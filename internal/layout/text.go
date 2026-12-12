@@ -10,6 +10,10 @@ import (
 // maxTextDepth bounds text variables with the data source "text" that refer to each other.
 const maxTextDepth = 32
 
+// maxTextBytes limits one translated text. Variables with the data source "text" can make a text several
+// times longer at each level, and running out of memory in Go ends the whole process.
+const maxTextBytes = 1 << 20
+
 // Translate returns the text resource with the key in the language of the user, with its variables filled in
 // from the context, as the text function and .NET TranslationService do. A key without a text resource is
 // returned as it is. The built-in texts of .NET (BuiltInTextResources) are not included.
@@ -42,7 +46,12 @@ func (s *State) translate(key string, c *Context, depth int) (string, bool, erro
 				replacement = *v.DefaultValue
 			}
 		}
-		value = strings.ReplaceAll(value, "{"+strconv.Itoa(i)+"}", replacement)
+		placeholder := "{" + strconv.Itoa(i) + "}"
+		size := len(value) + strings.Count(value, placeholder)*(len(replacement)-len(placeholder))
+		if size > maxTextBytes {
+			return "", false, fmt.Errorf("text resource %q: the text is larger than %d bytes", key, maxTextBytes)
+		}
+		value = strings.ReplaceAll(value, placeholder, replacement)
 	}
 	return value, true, nil
 }

@@ -203,6 +203,15 @@ func TestRun(t *testing.T) {
 			},
 		},
 		{
+			// TryGetProperty matches the name exactly, so rows with AltinnRowId have no id and merge by position.
+			name:         "an id in another case does not match rows by id",
+			data:         `{"rows":[{"altinnRowId":"a0000000-0000-4000-8000-000000000001","text":"a"},{"altinnRowId":"a0000000-0000-4000-8000-000000000002","text":"b"}]}`,
+			calculations: `[{"field":"rows","expression":["list",["object","AltinnRowId","a0000000-0000-4000-8000-000000000002","total",2],["object","AltinnRowId","a0000000-0000-4000-8000-000000000001","total",1]]}]`,
+			want: map[string]string{"rows": `[{"altinnRowId":"a0000000-0000-4000-8000-000000000001","text":"a","total":2},` +
+				`{"altinnRowId":"a0000000-0000-4000-8000-000000000002","text":"b","total":1}]`},
+			events: []string{"warning rows: field rows[0].AltinnRowId", "warning rows: field rows[1].AltinnRowId"},
+		},
+		{
 			name: "a strict document reports unknown keys as warnings", strict: true,
 			data:         `{}`,
 			calculations: `[{"field":"object","expression":["object","nope",1,"text","t"]}]`,

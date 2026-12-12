@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 
@@ -210,5 +211,47 @@ func TestTaskValidatorIssueWithoutElementKeepsItsPointer(t *testing.T) {
 	issues, err := a.registry().RunValidators(context.Background(), f.work)
 	if err != nil || len(issues) != 2 || issues[0].Field != "/items/2/name" || issues[1].Field != "items[2].name" {
 		t.Errorf("%+v %v", issues, err)
+	}
+}
+
+// A validator whose source is not wanted does not run, so its work and its errors do not reach the request
+// (ValidationService removes ignored validators before it runs any).
+func TestValidateSkipsUnwantedValidators(t *testing.T) {
+	var a App
+	var calls []string
+	a.Validate("skjema", func(context.Context, *DataValidation) ([]validation.Issue, error) {
+		calls = append(calls, "data-1")
+		return nil, errors.New("ignored data validator ran")
+	})
+	a.Validate("skjema", func(context.Context, *DataValidation) ([]validation.Issue, error) {
+		calls = append(calls, "data-2")
+		return nil, nil
+	})
+	a.Task("Task_1").Validate(func(context.Context, DataAccessor) ([]validation.Issue, error) {
+		calls = append(calls, "task-1")
+		return nil, errors.New("ignored task validator ran")
+	})
+	f := newFixture(t)
+	f.work.Changed = nil
+	f.loader.docs["e-skjema"] = f.skjema.String()
+	wants := func(source string) bool { return source != "data-skjema-1" && source != "task-Task_1-1" }
+	run, err := a.registry().Validate(context.Background(), f.work, wants)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := join(calls); got != "data-2" {
+		t.Errorf("calls %s", got)
+	}
+	if got := join(run.Sources); got != "data-skjema-2" {
+		t.Errorf("sources %s", got)
+	}
+
+	// Nothing wanted: no validator runs and no data is read.
+	calls = nil
+	f = newFixture(t)
+	f.work.Changed = nil
+	run, err = a.registry().Validate(context.Background(), f.work, func(string) bool { return false })
+	if err != nil || len(calls) != 0 || len(run.Sources) != 0 || len(f.loader.calls) != 0 {
+		t.Errorf("calls %v, run %+v, loads %v, err %v", calls, run, f.loader.calls, err)
 	}
 }

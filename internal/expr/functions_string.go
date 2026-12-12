@@ -94,6 +94,10 @@ func stringIndexOf(args []Value) (Value, error) {
 	return Number(float64(utf16Len(a[:i]))), nil
 }
 
+// maxReplaceBytes limits the result of stringReplace. The result grows with the product of the input sizes, and
+// running out of memory in Go ends the whole process instead of one request.
+const maxReplaceBytes = 10 << 20
+
 func stringReplace(args []Value) (Value, error) {
 	if len(args) != 3 {
 		return Undefined, newError(fmt.Sprintf("Expected 3 arguments, got %d", len(args)))
@@ -103,6 +107,10 @@ func stringReplace(args []Value) (Value, error) {
 	replacement, _ := args[2].EqualsString()
 	if !sok || !searchOK || subject == "" || search == "" {
 		return Null, nil
+	}
+	size := len(subject) + strings.Count(subject, search)*(len(replacement)-len(search))
+	if size > maxReplaceBytes {
+		return Undefined, newError(fmt.Sprintf("stringReplace result of %d bytes is larger than the limit of %d bytes", size, maxReplaceBytes))
 	}
 	return String(strings.ReplaceAll(subject, search, replacement)), nil
 }

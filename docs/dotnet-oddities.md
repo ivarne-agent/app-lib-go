@@ -94,11 +94,12 @@ Each item has a one-line statement and a block with these lines:
 | A9 | API/other | Party lookup at instantiation: the 401 branch is dead; every failure is a 404 that echoes the error | n/a | no |
 | A10 | API/other | CSRF is checked only for the `AltinnStudioRuntime` cookie | n/a | no |
 | A11 | API/other | A binary data element without a file name is served inline with its stored content type | n/a | yes |
+| A12 | API/other | `GET validate` passes Storage's raw response body to the client when reading data fails | n/a | no |
 
 Totals:
 
 - Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 7, Texts 1,
-  Calculations 10, API/other 11. That is 53 in all.
+  Calculations 10, API/other 12. That is 54 in all.
 - Shared tests:
   - C9 is enforced in full, as a recorded difference: the test's `expectsBackend` pins the C# default and its
     `expects` the frontend's kept value.
@@ -862,6 +863,20 @@ can record a result for the backend alone, so an "enforced" test may pin a behav
 - `Go port:` mirrors (`internal/api/data.go:331-334`).
 - `Assessment:` an unsafe pattern (stored XSS), limited by which content types Storage and the data type accept
   (`docs/review/b-verified.md`, B6).
+
+### A12. `GET validate` passes Storage's raw response body to the client when reading data fails
+
+- `.NET:` `Altinn.App.Api/Controllers/ValidateController.cs:106-113` (`ValidateInstance`). On a
+  `PlatformHttpException` it answers with the Storage status and `detail: exception.Message`. That message is
+  `PlatformHttpResponse.BuildMessage` (`Altinn.App.Core/Helpers/PlatformHttpResponse.cs:120-133`, used by
+  `Altinn.App.Core/Helpers/PlatformHttpException.cs:104`): `"<status> - <reason> - <Storage response body>"`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It maps the Storage status as the other handlers do, without the body: 401, 403 and 409 keep
+  their status, 404 is "Not Found", other client errors keep their status with a fixed detail, and the rest are 502
+  (`internal/api/validation.go:291-298`, `internal/api/instances_common.go:34-51`).
+- `Assessment:` an information leak of Storage's internal error text, the same pattern as A9
+  (`docs/review/m2-validation-and-calculation.md`, V-5).
 
 ## Dropped candidates
 

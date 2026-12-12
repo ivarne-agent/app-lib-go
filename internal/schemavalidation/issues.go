@@ -49,8 +49,8 @@ type leaf struct {
 }
 
 // issues turns the error tree into issues, filtered as the frontend filters Ajv's errors.
-func (v *Validator) issues(root *jsonschema.ValidationError, inst any, order map[string]int, language string) []validation.Issue {
-	leaves := v.leaves(root, inst, nil, 0)
+func (v *Validator) issues(c *compiled, root *jsonschema.ValidationError, inst any, order map[string]int, language string) []validation.Issue {
+	leaves := v.leaves(c, root, inst, nil, 0)
 
 	formatAt := map[string]bool{}
 	for _, l := range leaves {
@@ -131,12 +131,12 @@ const maxCoercions = 4
 // against the same schema, none when it is valid. An anyOf or oneOf with a branch that is valid after coercion
 // has no leaves, since Ajv finds that branch valid; a oneOf that several branches matched has none either, as
 // the frontend drops oneOf errors.
-func (v *Validator) leaves(e *jsonschema.ValidationError, inst any, base []string, depth int) []leaf {
+func (v *Validator) leaves(c *compiled, e *jsonschema.ValidationError, inst any, base []string, depth int) []leaf {
 	switch k := e.ErrorKind.(type) {
 	case *kind.Schema, *kind.Group, *kind.Reference, *kind.AllOf:
 		var out []leaf
-		for _, c := range e.Causes {
-			out = append(out, v.leaves(c, inst, base, depth)...)
+		for _, cause := range e.Causes {
+			out = append(out, v.leaves(c, cause, inst, base, depth)...)
 		}
 		return out
 	case *kind.OneOf, *kind.AnyOf:
@@ -144,8 +144,8 @@ func (v *Validator) leaves(e *jsonschema.ValidationError, inst any, base []strin
 			return nil
 		}
 		var out []leaf
-		for _, c := range e.Causes {
-			l := v.leaves(c, inst, base, depth)
+		for _, cause := range e.Causes {
+			l := v.leaves(c, cause, inst, base, depth)
 			if len(l) == 0 {
 				return nil
 			}
@@ -157,13 +157,13 @@ func (v *Validator) leaves(e *jsonschema.ValidationError, inst any, base []strin
 		loc := slices.Concat(base, e.InstanceLocation)
 		if depth < maxCoercions {
 			if coerced, ok := ajvCoerce(value, typeNames(v.schemaNode(e.SchemaURL), k.Want)); ok {
-				if sub := v.subschema(e.SchemaURL); sub != nil {
+				if sub := c.subschema(e.SchemaURL); sub != nil {
 					err := sub.Validate(coerced)
 					if err == nil {
 						return nil
 					}
 					if ve, ok := err.(*jsonschema.ValidationError); ok {
-						return v.leaves(ve, coerced, loc, depth+1)
+						return v.leaves(c, ve, coerced, loc, depth+1)
 					}
 				}
 			}
@@ -185,19 +185,16 @@ func (v *Validator) leaves(e *jsonschema.ValidationError, inst any, base []strin
 	return []leaf{{e, slices.Concat(base, e.InstanceLocation), value}}
 }
 
-// subschema returns the compiled schema at a location jsonschema reported. The compiler has it already; the lock
-// is there because a Compiler is not safe for concurrent use.
-func (v *Validator) subschema(loc string) *jsonschema.Schema {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if s, ok := v.subs[loc]; ok {
+// subschema returns the compiled schema at a location jsonschema reported. The compiler has it already.
+func (c *compiled) subschema(loc string) *jsonschema.Schema {
+	if s, ok := c.subs[loc]; ok {
 		return s
 	}
-	s, err := v.compiler.Compile(loc)
+	s, err := c.compiler.Compile(loc)
 	if err != nil {
 		s = nil
 	}
-	v.subs[loc] = s
+	c.subs[loc] = s
 	return s
 }
 

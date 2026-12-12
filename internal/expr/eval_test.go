@@ -363,3 +363,28 @@ func FuzzEvaluate(f *testing.F) {
 		_, _ = Evaluate(e, newFakeSource(), []Value{Number(1)})
 	})
 }
+
+func TestStringReplaceSizeLimit(t *testing.T) {
+	src := newFakeSource()
+	src.data[":a"] = String(strings.Repeat(" ", 16000))
+	src.data[":b"] = String(strings.Repeat("x", 16000))
+	runEvalCases(t, src, nil, []evalCase{
+		{expr: `["stringReplace", ["dataModel", "a"], " ", ["dataModel", "b"]]`, err: "stringReplace result of 256000000 bytes is larger than the limit of 10485760 bytes"},
+		{expr: `["stringReplace", "a b b", " ", "--"]`, want: `"a--b--b"`},
+	})
+}
+
+func TestFormatDateClampsLikeDotnet(t *testing.T) {
+	src := newFakeSource()
+	for zone, c := range map[string]evalCase{
+		"Europe/Oslo":      {expr: `["formatDate", "9999-12-31T23:30:00Z", "yyyy-MM-dd HH:mm"]`, want: `"9999-12-31 23:59"`},
+		"America/New_York": {expr: `["formatDate", "0001-01-01T00:30:00+00:00", "yyyy-MM-dd HH:mm"]`, want: `"0001-01-01 00:00"`},
+	} {
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			t.Skip("no time zone data:", err)
+		}
+		src.zone = loc
+		runEvalCases(t, src, nil, []evalCase{c})
+	}
+}

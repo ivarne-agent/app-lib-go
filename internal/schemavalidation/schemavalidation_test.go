@@ -1,6 +1,8 @@
 package schemavalidation
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"altinn.studio/app-lib-go/formdata"
+	"altinn.studio/app-lib-go/validation"
 )
 
 func TestCompileErrors(t *testing.T) {
@@ -226,4 +229,74 @@ func TestConcurrentUse(t *testing.T) {
 	if !reflect.DeepEqual(v.Warnings(), []string(nil)) && len(v.Warnings()) != 0 {
 		t.Errorf("warnings: %q", v.Warnings())
 	}
+}
+
+// One validation has one time budget for all its pattern matches, however many values a backtracking pattern
+// meets. Values left when it is spent get no issue, and the error says how many there were.
+func TestPatternBudgetIsPerValidation(t *testing.T) {
+	const schema = `{"type": "object", "properties": {
+		"rows": {"type": "array", "items": {"type": "string", "pattern": "^(a+)+$"}},
+		"kort": {"type": "string", "maxLength": 2}}}`
+	const rows = 20
+	slow := `"` + strings.Repeat("a", 40) + `!"` // each match runs into matchTimeout
+	data := `{"kort": "abc", "rows": [` + strings.Repeat(slow+",", rows-1) + slow + `]}`
+	doc, err := formdata.ParseDocument([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(issues []validation.Issue, code string) int {
+		n := 0
+		for _, i := range issues {
+			if i.Code == code {
+				n++
+			}
+		}
+		return n
+	}
+
+	t.Run("budget", func(t *testing.T) {
+		v := compileT(t, schema, WithPatternBudget(50*time.Millisecond))
+		start := time.Now()
+		issues, err := v.ValidateContext(context.Background(), doc, "nb")
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
+			t.Errorf("took %v", elapsed)
+		}
+		if !errors.Is(err, ErrPatternBudget) || !strings.Contains(err.Error(), "values not checked against their pattern") {
+			t.Errorf("err = %v", err)
+		}
+		if n := count(issues, "pattern"); n > 1 {
+			t.Errorf("%d pattern issues after the budget was spent", n)
+		}
+		if count(issues, "maxLength") != 1 {
+			t.Errorf("the other keywords are not checked: %v", issues)
+		}
+	})
+	t.Run("default budget", func(t *testing.T) {
+		v := compileT(t, schema)
+		start := time.Now()
+		_ = v.Validate(doc, "nb")
+		if elapsed := time.Since(start); elapsed > PatternBudget+2*time.Second {
+			t.Errorf("took %v", elapsed)
+		}
+	})
+	t.Run("cancelled context", func(t *testing.T) {
+		v := compileT(t, schema)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		issues, err := v.ValidateContext(ctx, doc, "nb")
+		if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), fmt.Sprintf("%d values", rows)) {
+			t.Errorf("err = %v", err)
+		}
+		if count(issues, "pattern") != 0 || count(issues, "maxLength") != 1 {
+			t.Errorf("issues %v", issues)
+		}
+	})
+	t.Run("within the budget", func(t *testing.T) {
+		v := compileT(t, schema)
+		ok, _ := formdata.ParseDocument([]byte(`{"rows": ["aaa", "b"]}`))
+		issues, err := v.ValidateContext(context.Background(), ok, "nb")
+		if err != nil || count(issues, "pattern") != 1 {
+			t.Errorf("%v, %v", issues, err)
+		}
+	})
 }

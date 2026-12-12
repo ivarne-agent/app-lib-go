@@ -20,7 +20,7 @@ func (ev *evaluator) formatDate(args []Value) (Value, error) {
 	t := d.t
 	if d.hasZone {
 		if loc := ev.src.TimeZone(); loc != nil {
-			t = t.In(loc)
+			t = clampYear(t.In(loc))
 		}
 	}
 	pattern := ""
@@ -28,6 +28,18 @@ func (ev *evaluator) formatDate(args []Value) (Value, error) {
 		pattern, _ = args[1].EqualsString()
 	}
 	return String(datefmt.Format(t, pattern, ev.src.Language())), nil
+}
+
+// clampYear gives the value .NET TimeZoneInfo.ConvertTime gives when the converted time is outside years
+// 0001-9999: DateTimeOffset.MinValue or MaxValue, with offset 0.
+func clampYear(t time.Time) time.Time {
+	if t.Year() < 1 {
+		return time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)
+	}
+	if t.Year() > 9999 {
+		return time.Date(9999, 12, 31, 23, 59, 59, 999999900, time.UTC)
+	}
+	return t
 }
 
 type date struct {

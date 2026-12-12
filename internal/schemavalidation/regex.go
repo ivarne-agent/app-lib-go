@@ -1,6 +1,7 @@
 package schemavalidation
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -16,7 +17,13 @@ import (
 const matchTimeout = 100 * time.Millisecond
 
 // newRegexpEngine returns the engine that compiles the schema's "pattern" and "patternProperties". warn is
-// called, at compile time, for a pattern that is not checked.
+// called, at compile time, for a pattern that is not checked. The patterns it compiles have no time budget.
+func newRegexpEngine(warn func(pattern string, err error)) jsonschema.RegexpEngine {
+	return newBudgetedEngine(warn, nil)
+}
+
+// newBudgetedEngine is newRegexpEngine with patterns that charge their matches to the budget in ref, when it has
+// one.
 //
 // Patterns are written for the browser, where Ajv runs them as JavaScript RegExp without the u flag, so they are
 // compiled with regexp2 in ECMAScript mode and matched against the value's UTF-16 code units. A pattern regexp2
@@ -25,13 +32,16 @@ const matchTimeout = 100 * time.Millisecond
 //
 // jsonschema runs the engine twice per pattern: when it validates the schema against the meta-schema (format
 // "regex") and when it compiles it. warn is called only the first time.
-func newRegexpEngine(warn func(pattern string, err error)) jsonschema.RegexpEngine {
+func newBudgetedEngine(warn func(pattern string, err error), ref *budgetRef) jsonschema.RegexpEngine {
 	var (
 		mu     sync.Mutex
 		warned = map[string]bool{}
 	)
 	return func(pattern string) (jsonschema.Regexp, error) {
 		re, err := compileECMAScript(pattern)
+		if err == nil {
+			re.budget = ref
+		}
 		if err != nil {
 			mu.Lock()
 			first := !warned[pattern]
@@ -57,6 +67,7 @@ const maxWarned = 1000
 type ecmaRegexp struct {
 	re      *regexp2.Regexp
 	pattern string
+	budget  *budgetRef // nil for no budget
 }
 
 func compileECMAScript(pattern string) (re *ecmaRegexp, err error) {
@@ -73,13 +84,49 @@ func compileECMAScript(pattern string) (re *ecmaRegexp, err error) {
 	return &ecmaRegexp{re: c, pattern: pattern}, nil
 }
 
-// MatchString reports whether the pattern matches somewhere in s. A match that times out reports false.
+// MatchString reports whether the pattern matches somewhere in s. A match that times out reports false. Once the
+// budget of the validation is spent, s is not matched and counts as a match, so that it gets no issue.
 func (r *ecmaRegexp) MatchString(s string) bool {
+	if b := r.budget.current(); b != nil && b.spent() {
+		b.skipped++
+		return true
+	}
 	ok, err := r.re.MatchRunes(utf16Units(s))
 	return err == nil && ok
 }
 
 func (r *ecmaRegexp) String() string { return r.pattern }
+
+// budget is the time one validation may spend matching patterns: until deadline, and while ctx is not done.
+type budget struct {
+	ctx      context.Context
+	deadline time.Time
+	cause    error // why it is spent, nil before
+	skipped  int   // values not matched because it is spent
+}
+
+func (b *budget) spent() bool {
+	if b.cause != nil {
+		return true
+	}
+	if b.ctx.Err() != nil {
+		b.cause = context.Cause(b.ctx)
+	} else if !time.Now().Before(b.deadline) {
+		b.cause = ErrPatternBudget
+	}
+	return b.cause != nil
+}
+
+// budgetRef holds the budget of the validation that uses a compiled schema. A compiled schema serves one
+// validation at a time, so it needs no lock.
+type budgetRef struct{ b *budget }
+
+func (r *budgetRef) current() *budget {
+	if r == nil {
+		return nil
+	}
+	return r.b
+}
 
 // matchAll stands in for a pattern that could not be compiled.
 type matchAll string

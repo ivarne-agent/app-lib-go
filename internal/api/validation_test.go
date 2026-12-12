@@ -1,16 +1,23 @@
 package api_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"altinn.studio/app-lib-go/internal/api"
+	"altinn.studio/app-lib-go/internal/schemavalidation"
 	"altinn.studio/app-lib-go/validation"
 )
 
@@ -116,6 +123,21 @@ func TestValidateEndpoint(t *testing.T) {
 			t.Errorf("shown: %s", summary(got))
 		}
 	})
+	t.Run("storage refuses reading the data", func(t *testing.T) {
+		for _, st := range []int{http.StatusForbidden, http.StatusNotFound} {
+			e.store.Fail = func(op string) error {
+				if op == "GetData" {
+					return storageErr(st)
+				}
+				return nil
+			}
+			w := e.do(call{path: path})
+			e.store.Fail = nil
+			if w.Code != st {
+				t.Errorf("storage %d: %d %s", st, w.Code, w.Body)
+			}
+		}
+	})
 	t.Run("anonymous and unknown instance", func(t *testing.T) {
 		if w := e.do(call{path: path, anonymous: true}); w.Code != http.StatusUnauthorized {
 			t.Errorf("anonymous: %d", w.Code)
@@ -128,7 +150,7 @@ func TestValidateEndpoint(t *testing.T) {
 
 func TestPatchValidation(t *testing.T) {
 	hooks := &recordingHooks{}
-	hooks.onValidate = func(_ context.Context, w api.DataWork) (api.ValidatorRun, error) {
+	hooks.onValidate = func(_ context.Context, w api.DataWork, _ func(string) bool) (api.ValidatorRun, error) {
 		el := w.Changed[0].DataElement.ID
 		run := api.ValidatorRun{Sources: []string{"data-skjema-1", "data-skjema-2"}}
 		if n, ok := w.Changed[0].Current.Get("alder").AsInt(); ok && n < 18 {
@@ -198,7 +220,7 @@ func TestPatchValidation(t *testing.T) {
 	}
 
 	// An issue about a field without a data element is an error of the app's validator: 500, and the data is saved.
-	hooks.onValidate = func(context.Context, api.DataWork) (api.ValidatorRun, error) {
+	hooks.onValidate = func(context.Context, api.DataWork, func(string) bool) (api.ValidatorRun, error) {
 		i := validation.Error("alder", "x")
 		i.Source = "task-Task_1-1"
 		return api.ValidatorRun{Sources: []string{"task-Task_1-1"}, Issues: []validation.Issue{i}}, nil
@@ -226,4 +248,94 @@ func TestBrokenValidationFilesStopStartup(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The validate endpoint hands its filter to the app's validators, so an ignored validator is not run: one that
+// would fail does not fail the request.
+func TestValidateEndpointFilterReachesAppValidators(t *testing.T) {
+	hooks := &recordingHooks{}
+	var asked []string
+	hooks.onValidate = func(_ context.Context, w api.DataWork, wants func(string) bool) (api.ValidatorRun, error) {
+		if wants == nil {
+			t.Fatal("no filter")
+		}
+		var run api.ValidatorRun
+		for _, source := range []string{"task-Task_1-1", "task-Task_1-2"} {
+			if !wants(source) {
+				continue
+			}
+			asked = append(asked, source)
+			if source == "task-Task_1-1" {
+				return api.ValidatorRun{}, errors.New("validator failed")
+			}
+			run.Sources = append(run.Sources, source)
+		}
+		return run, nil
+	}
+	e := newPlatformEnv(t, platformOpts{hooks: hooks})
+	guid, _ := e.instantiate()
+	path := "/instances/530001/" + guid + "/validate"
+
+	if w := e.do(call{path: path + "?ignoredValidators=Task-Task_1-1"}); w.Code != http.StatusOK || strings.Join(asked, ",") != "task-Task_1-2" {
+		t.Errorf("ignored: %d %s, ran %v", w.Code, w.Body, asked)
+	}
+	asked = nil
+	if w := e.do(call{path: path + "?onlyIncrementalValidators=false"}); w.Code != http.StatusOK || len(asked) != 0 {
+		t.Errorf("onlyIncrementalValidators=false: %d %s, ran %v", w.Code, w.Body, asked)
+	}
+	asked = nil
+	if w := e.do(call{path: path}); w.Code != http.StatusInternalServerError || len(asked) != 1 {
+		t.Errorf("nothing ignored: %d, ran %v", w.Code, asked)
+	}
+}
+
+// A schema pattern that backtracks costs one time budget per validation, not one per value, and the values it
+// leaves are logged.
+func TestValidatePatternBudget(t *testing.T) {
+	schema := strings.Replace(skjemaSchema(t), `"navn": { "type": "string" },`, `"navn": { "type": "string", "pattern": "^(a+)+$" },`, 1)
+	var logs syncBuffer
+	e := newPlatformEnv(t, platformOpts{files: map[string]string{"models/skjema.schema.json": schema}, log: &logs})
+	guid, resp := e.instantiate()
+	el := dataElementID(t, resp)
+	row := `{"altinnRowId":"a0000000-0000-4000-8000-0000000000%02d","navn":"` + strings.Repeat("a", 40) + `!"}`
+	var rows []string
+	for i := range 10 {
+		rows = append(rows, fmt.Sprintf(row, i))
+	}
+	e.seed(guid, el, `{"navn":"Ola","varer":[`+strings.Join(rows, ",")+`]}`)
+	start := time.Now()
+	issuesOf(t, e.do(call{path: "/instances/530001/" + guid + "/validate"}))
+	if elapsed := time.Since(start); elapsed > schemavalidation.PatternBudget+time.Second {
+		t.Errorf("took %v", elapsed)
+	}
+	if !strings.Contains(logs.String(), "schema validation is incomplete") {
+		t.Errorf("not logged: %s", logs.String())
+	}
+}
+
+func skjemaSchema(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("testdata/form-app/App/models/skjema.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// syncBuffer is a bytes.Buffer for a logger that handlers write to from the server's goroutines.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }

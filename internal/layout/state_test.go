@@ -3,6 +3,7 @@ package layout
 import (
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -657,5 +658,20 @@ func TestExpressionHidden(t *testing.T) {
 	if !reflect.DeepEqual(refs, want) {
 		got, _ := json.Marshal(refs)
 		t.Errorf("removal %s", got)
+	}
+}
+
+func TestTextSizeLimit(t *testing.T) {
+	s, f := mustState(t, groupsLayout, groupsData)
+	var texts []TextResource
+	for i := 0; i < 30; i++ {
+		next := "T" + strconv.Itoa(i+1)
+		texts = append(texts, TextResource{ID: "T" + strconv.Itoa(i), Value: "{0}{0}{0}{0}", Variables: []TextVariable{{Key: next, DataSource: "text"}}})
+	}
+	texts = append(texts, TextResource{ID: "T30", Value: "x"})
+	f.texts["nb"] = texts
+	_, err := (&source{s, find(t, s, "navn", 1, 0)}).Text("T0")
+	if err == nil || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("got %v, want a size error", err)
 	}
 }

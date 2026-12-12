@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -11,6 +10,7 @@ import (
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/layout"
 	"altinn.studio/app-lib-go/internal/validate"
 	"altinn.studio/app-lib-go/validation"
@@ -41,20 +41,10 @@ func (d *evalData) DataType(id string) (layout.DataType, bool) {
 	return layout.DataType{ID: dt.ID, MaxCount: dt.MaxCount, HasAppLogic: dt.IsFormData()}, true
 }
 
+// TextResources are the texts of the language, parsed at startup. The slice is shared and must not be changed.
 func (d *evalData) TextResources(language string) ([]layout.TextResource, error) {
-	raw := d.s.files.TextResources(language)
-	if raw == nil {
-		return nil, nil
-	}
-	b, err := json.Marshal(raw)
-	if err != nil {
-		return nil, err
-	}
-	var out []layout.TextResource
-	if err := json.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("text resources of %q: %w", language, err)
-	}
-	return out, nil
+	t := d.s.logic.texts[language]
+	return t.list, t.err
 }
 
 func (d *evalData) FrontendSettings() map[string]string { return d.s.cfg.FrontEndSettings }
@@ -176,7 +166,12 @@ func (s *Server) runValidation(ctx context.Context, work DataWork, q validationR
 			if err != nil {
 				return nil, err
 			}
-			for _, i := range sv.Validate(doc, work.Language) {
+			got, err := sv.ValidateContext(ctx, doc, work.Language)
+			if err != nil {
+				// Some values were not matched against their pattern and have no issue; the rest is checked.
+				s.log.WarnContext(ctx, "schema validation is incomplete", "instance", in.ID, "dataElement", el.ID, "error", err)
+			}
+			for _, i := range got {
 				i.DataElementID = el.ID
 				issues = append(issues, i)
 			}
@@ -184,7 +179,7 @@ func (s *Server) runValidation(ctx context.Context, work DataWork, q validationR
 		add(sourceDataAnnotations, issues)
 	}
 
-	run, err := s.hooks.Validate(ctx, work)
+	run, err := s.hooks.Validate(ctx, work, q.wants)
 	if err != nil {
 		return nil, err
 	}
@@ -292,8 +287,12 @@ func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
 }
 
 // validationFailed answers for a validation run that could not finish: the Storage status when reading data failed,
-// otherwise 500 with the cause in the log.
+// as storageError maps it, otherwise 500 with the cause in the log. The Storage response body is not passed on.
 func (s *Server) validationFailed(w http.ResponseWriter, r *http.Request, in *instance.Instance, err error) {
 	s.log.ErrorContext(r.Context(), "validation failed", "instance", in.ID, "error", err)
+	if httpx.StatusOf(err) != 0 {
+		s.storageError(w, r, err, "validation")
+		return
+	}
 	writeProblem(w, http.StatusInternalServerError, "", nil)
 }

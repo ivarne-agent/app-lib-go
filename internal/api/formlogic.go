@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 
@@ -12,20 +13,42 @@ import (
 )
 
 // formLogic is what validation and calculation need from the app files, built once at startup: the layout model
-// of every ui folder, and per form data type the compiled JSON Schema, the expression validations and the
-// calculations.
+// of every ui folder, the text resources of every language, and per form data type the compiled JSON Schema, the
+// expression validations and the calculations.
 type formLogic struct {
 	models  map[string]*layout.Model // by ui folder, which is the task id
+	texts   map[string]textResources // by language
 	schemas map[string]*schemavalidation.Validator
 	exprs   map[string]*validate.ExpressionConfig
 	calcs   map[string]*calculate.Config
+}
+
+// textResources are the texts of one language as the layout engine reads them, or the error of reading them. The
+// slice is shared by every request and must not be changed.
+type textResources struct {
+	list []layout.TextResource
+	err  error
+}
+
+func parseTexts(files *appfiles.Files) map[string]textResources {
+	out := map[string]textResources{}
+	for _, language := range files.TextLanguages() {
+		var t textResources
+		if b, err := json.Marshal(files.TextResources(language)); err != nil {
+			t.err = err
+		} else if err := json.Unmarshal(b, &t.list); err != nil {
+			t.err = fmt.Errorf("text resources of %q: %w", language, err)
+		}
+		out[language] = t
+	}
+	return out
 }
 
 // newFormLogic parses layouts, schemas, validation and calculation configurations. A file that cannot be used is
 // an error that names it, so the app does not start with validation or calculation that silently does less than
 // the files say. .NET rejects an invalid calculation.json when it loads the app files, as here.
 func newFormLogic(files *appfiles.Files, log *slog.Logger) (*formLogic, error) {
-	v := &formLogic{models: map[string]*layout.Model{}, schemas: map[string]*schemavalidation.Validator{},
+	v := &formLogic{models: map[string]*layout.Model{}, texts: parseTexts(files), schemas: map[string]*schemavalidation.Validator{},
 		exprs: map[string]*validate.ExpressionConfig{}, calcs: map[string]*calculate.Config{}}
 
 	var sets []*layout.LayoutSet

@@ -13,5 +13,12 @@
 // A Validator is compiled once per data type and is safe for concurrent use:
 //
 //	v, err := schemavalidation.Compile("model.schema.json", data)
-//	issues := v.Validate(doc, "nb")
+//	issues, err := v.ValidateContext(ctx, doc, "nb")
+//
+// Patterns are user-controlled backtracking work, so their matching is bounded twice: one match stops after
+// matchTimeout (and is then not a match), and one validation stops matching when its pattern budget
+// (PatternBudget, or WithPatternBudget) is spent or its context is done. The values left after that are not
+// matched and get no pattern issue, rather than an issue for a value that may be valid; ValidateContext returns
+// the issues it found with an error that counts those values and wraps ErrPatternBudget or the context's cause,
+// for the caller to log. The last match started may overrun the budget by up to one matchTimeout.
 package schemavalidation

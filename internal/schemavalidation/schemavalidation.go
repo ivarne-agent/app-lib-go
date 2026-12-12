@@ -2,6 +2,7 @@ package schemavalidation
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
@@ -22,6 +24,7 @@ type Option func(*config)
 
 type config struct {
 	classRef string
+	budget   time.Duration
 }
 
 // WithClassRef gives the classRef of the data type (appLogic.classRef in applicationmetadata.json). The frontend
@@ -30,22 +33,40 @@ type config struct {
 // starts at the same place as with a classRef that names no definition.
 func WithClassRef(classRef string) Option { return func(c *config) { c.classRef = classRef } }
 
-// Validator checks form data against the JSON Schema of one data type. It is immutable and safe for concurrent
-// use.
+// Validator checks form data against the JSON Schema of one data type. It is safe for concurrent use.
+//
+// Each concurrent validation needs a compiled schema of its own, because the patterns of a compiled schema charge
+// their matches to the budget of the validation that uses it. The Validator keeps the compiled schemas it has made
+// and compiles another when all are in use.
 type Validator struct {
 	name     string
-	schema   *jsonschema.Schema
 	doc      any // the schema as compiled, to read errorMessage and keyword values
 	warnings []string
-	eng      *engine
+	budget   time.Duration
+	build    func() (*compiled, error)
 
-	mu       sync.Mutex // guards compiler and subs
+	mu   sync.Mutex // guards free
+	free []*compiled
+}
+
+// compiled is one compilation of the schema, used by one validation at a time.
+type compiled struct {
+	schema   *jsonschema.Schema
 	compiler *jsonschema.Compiler
 	subs     map[string]*jsonschema.Schema // subschemas by location, for validating coerced values
+	budget   budgetRef
 }
 
 // schemaURL is the location the schema is compiled at. It is not loaded from anywhere.
 const schemaURL = "urn:altinn:app-lib-go:schemavalidation:schema"
+
+// PatternBudget is the time one validation may spend matching values against "pattern" and "patternProperties",
+// unless WithPatternBudget gives another.
+const PatternBudget = 500 * time.Millisecond
+
+// WithPatternBudget sets the time one validation may spend matching patterns. Zero or less means
+// PatternBudget.
+func WithPatternBudget(d time.Duration) Option { return func(c *config) { c.budget = d } }
 
 // Compile parses and compiles the JSON Schema of one data type. name is the file name, used in errors.
 //
@@ -58,37 +79,10 @@ func Compile(name string, schema []byte, opts ...Option) (*Validator, error) {
 	for _, o := range opts {
 		o(&cfg)
 	}
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(stripJSONC(bytes.TrimPrefix(schema, []byte("\xef\xbb\xbf")))))
-	if err != nil {
-		return nil, fmt.Errorf("schema %s: invalid JSON: %w", name, err)
+	if cfg.budget <= 0 {
+		cfg.budget = PatternBudget
 	}
-	root, ok := doc.(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("schema %s: the root must be a JSON object", name)
-	}
-	if tooDeep(root, 0) {
-		return nil, fmt.Errorf("schema %s: nested deeper than %d levels", name, maxSchemaDepth)
-	}
-	draft07 := false
-	switch s, _ := root["$schema"].(string); {
-	case s == "":
-		draft07 = true
-	case isUnversioned(s):
-		root["$schema"] = "http://json-schema.org/draft-07/schema#"
-		draft07 = true
-	default:
-		draft07 = strings.Contains(s, "/draft-0")
-	}
-	if draft07 {
-		// Ajv applies keywords next to $ref in every draft; draft-07 ignores them.
-		refSiblingsToAllOf(root)
-	}
-	frag, err := rootFragment(root, cfg.classRef)
-	if err != nil {
-		return nil, fmt.Errorf("schema %s: %w", name, err)
-	}
-
-	v := &Validator{name: name, doc: root}
+	v := &Validator{name: name, budget: cfg.budget}
 	var (
 		mu     sync.Mutex
 		frozen bool // set when Compile returns: the list is read without a lock afterwards
@@ -106,15 +100,65 @@ func Compile(name string, schema []byte, opts ...Option) (*Validator, error) {
 		}
 		v.warnings = append(v.warnings, s)
 	}
-	v.eng = &engine{compileEngine: newRegexpEngine(func(pattern string, err error) {
+	c, root, err := compile(name, schema, cfg, warn)
+	mu.Lock()
+	frozen = true
+	mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	v.doc = root
+	v.free = []*compiled{c}
+	schema = bytes.Clone(schema)
+	v.build = func() (*compiled, error) {
+		c, _, err := compile(name, schema, cfg, func(string) {})
+		return c, err
+	}
+	return v, nil
+}
+
+// compile parses the schema and compiles it once. warn gets what cannot be enforced.
+func compile(name string, schema []byte, cfg config, warn func(string)) (*compiled, map[string]any, error) {
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(stripJSONC(bytes.TrimPrefix(schema, []byte("\xef\xbb\xbf")))))
+	if err != nil {
+		return nil, nil, fmt.Errorf("schema %s: invalid JSON: %w", name, err)
+	}
+	root, ok := doc.(map[string]any)
+	if !ok {
+		return nil, nil, fmt.Errorf("schema %s: the root must be a JSON object", name)
+	}
+	if tooDeep(root, 0) {
+		return nil, nil, fmt.Errorf("schema %s: nested deeper than %d levels", name, maxSchemaDepth)
+	}
+	draft07 := false
+	switch s, _ := root["$schema"].(string); {
+	case s == "":
+		draft07 = true
+	case isUnversioned(s):
+		root["$schema"] = "http://json-schema.org/draft-07/schema#"
+		draft07 = true
+	default:
+		draft07 = strings.Contains(s, "/draft-0")
+	}
+	if draft07 {
+		// Ajv applies keywords next to $ref in every draft; draft-07 ignores them.
+		refSiblingsToAllOf(root)
+	}
+	frag, err := rootFragment(root, cfg.classRef)
+	if err != nil {
+		return nil, nil, fmt.Errorf("schema %s: %w", name, err)
+	}
+
+	out := &compiled{subs: map[string]*jsonschema.Schema{}}
+	eng := &engine{budget: &out.budget, compileEngine: newBudgetedEngine(func(pattern string, err error) {
 		warn(fmt.Sprintf("pattern %q is not checked: %v", pattern, err))
-	})}
-	v.eng.compiling.Store(true)
+	}, &out.budget)}
+	eng.compiling.Store(true)
 
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft7)
 	c.UseLoader(noLoader{})
-	c.UseRegexpEngine(v.eng.compile)
+	c.UseRegexpEngine(eng.compile)
 	c.AssertFormat()
 	c.AssertVocabs()
 	c.RegisterVocabulary(vocabulary(warn))
@@ -122,43 +166,83 @@ func Compile(name string, schema []byte, opts ...Option) (*Validator, error) {
 		c.RegisterFormat(f)
 	}
 	if err := c.AddResource(schemaURL, root); err != nil {
-		return nil, fmt.Errorf("schema %s: %w", name, err)
+		return nil, nil, fmt.Errorf("schema %s: %w", name, err)
 	}
-	s, err := c.Compile(schemaURL + "#" + frag)
-	v.eng.compiling.Store(false)
-	mu.Lock()
-	frozen = true
-	mu.Unlock()
+	sch, err := c.Compile(schemaURL + "#" + frag)
+	eng.compiling.Store(false)
 	if err != nil {
-		return nil, fmt.Errorf("schema %s: %w", name, err)
+		return nil, nil, fmt.Errorf("schema %s: %w", name, err)
 	}
-	v.schema = s
-	v.compiler = c
-	v.subs = map[string]*jsonschema.Schema{}
-	return v, nil
+	out.schema, out.compiler = sch, c
+	return out, root, nil
 }
 
 // Warnings lists what Compile could not enforce (patterns not checked, unknown formats, ...), for the caller to
 // log at startup.
 func (v *Validator) Warnings() []string { return append([]string(nil), v.warnings...) }
 
-// Validate returns the schema issues of doc, in document order. language selects the Description: "nb", "nn" or
-// "en"; any other language gets nb, the default of the app frontend. Issues have severity error, Field set, and
-// DataElementID and Source empty for the caller to fill in. A nil document has no issues.
+// Validate is ValidateContext without a context, and without the report of values not matched against their
+// pattern.
 func (v *Validator) Validate(doc *formdata.Document, language string) []validation.Issue {
-	if v == nil || v.schema == nil || doc == nil {
-		return nil
+	issues, _ := v.ValidateContext(context.Background(), doc, language)
+	return issues
+}
+
+// ValidateContext returns the schema issues of doc, in document order. language selects the Description: "nb",
+// "nn" or "en"; any other language gets nb, the default of the app frontend. Issues have severity error, Field
+// set, and DataElementID and Source empty for the caller to fill in. A nil document has no issues.
+//
+// Matching patterns stops when the pattern budget is spent or ctx is done. The values left are not matched and get
+// no pattern issue; the issues are returned with an error that says how many values were left and wraps
+// ErrPatternBudget or the cause of ctx, for the caller to log. Every other keyword is still checked.
+func (v *Validator) ValidateContext(ctx context.Context, doc *formdata.Document, language string) ([]validation.Issue, error) {
+	if v == nil || v.build == nil || doc == nil {
+		return nil, nil
 	}
 	inst, order, err := decodeOrdered(doc.Bytes())
 	if err != nil {
-		return nil // Bytes is always valid JSON
+		return nil, nil // Bytes is always valid JSON
 	}
-	verr := v.schema.Validate(inst)
+	c, err := v.get()
+	if err != nil {
+		return nil, err
+	}
+	defer v.put(c)
+	b := &budget{ctx: ctx, deadline: time.Now().Add(v.budget)}
+	c.budget.b = b
+	defer func() { c.budget.b = nil }()
+
+	var issues []validation.Issue
+	verr := c.schema.Validate(inst)
 	var ve *jsonschema.ValidationError
-	if !errors.As(verr, &ve) {
-		return nil
+	if errors.As(verr, &ve) {
+		issues = v.issues(c, ve, inst, order, language)
 	}
-	return v.issues(ve, inst, order, language)
+	if b.skipped > 0 {
+		return issues, fmt.Errorf("schema %s: %d values not checked against their pattern: %w", v.name, b.skipped, b.cause)
+	}
+	return issues, nil
+}
+
+// ErrPatternBudget is the cause of the error of ValidateContext when the time for matching patterns ran out.
+var ErrPatternBudget = errors.New("pattern time budget spent")
+
+func (v *Validator) get() (*compiled, error) {
+	v.mu.Lock()
+	if n := len(v.free); n > 0 {
+		c := v.free[n-1]
+		v.free = v.free[:n-1]
+		v.mu.Unlock()
+		return c, nil
+	}
+	v.mu.Unlock()
+	return v.build()
+}
+
+func (v *Validator) put(c *compiled) {
+	v.mu.Lock()
+	v.free = append(v.free, c)
+	v.mu.Unlock()
 }
 
 // engine is the regexp engine given to jsonschema. While Compile runs, it is the engine of regex.go, which warns
@@ -167,6 +251,7 @@ func (v *Validator) Validate(doc *formdata.Document, language string) []validati
 type engine struct {
 	compiling     atomic.Bool
 	compileEngine jsonschema.RegexpEngine
+	budget        *budgetRef
 }
 
 func (e *engine) compile(s string) (jsonschema.Regexp, error) {
@@ -174,7 +259,7 @@ func (e *engine) compile(s string) (jsonschema.Regexp, error) {
 		return e.compileEngine(s)
 	}
 	ok := !zAnchor(s)
-	re, _ := newRegexpEngine(func(string, error) { ok = false })(s)
+	re, _ := newBudgetedEngine(func(string, error) { ok = false }, e.budget)(s)
 	if !ok {
 		return nil, errors.New("invalid regular expression")
 	}

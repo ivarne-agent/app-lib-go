@@ -20,8 +20,8 @@ type DataHooks interface {
 	// carry out the outcome.
 	DataWritten(ctx context.Context, w DataWork) (DataOutcome, error)
 	// Validate runs the app's validators. With no w.Changed it runs all of them for the task, otherwise those
-	// the changes concern.
-	Validate(ctx context.Context, w DataWork) (ValidatorRun, error)
+	// the changes concern. A validator whose source wants rejects does not run; a nil wants accepts every source.
+	Validate(ctx context.Context, w DataWork, wants func(source string) bool) (ValidatorRun, error)
 }
 
 // ValidatorRun is what the app's validators found: the sources of the validators that ran, in order, and their
@@ -109,4 +109,6 @@ func (noHooks) Instantiated(context.Context, DataWork) (DataOutcome, error) {
 	return DataOutcome{}, nil
 }
 func (noHooks) DataWritten(context.Context, DataWork) (DataOutcome, error) { return DataOutcome{}, nil }
-func (noHooks) Validate(context.Context, DataWork) (ValidatorRun, error)   { return ValidatorRun{}, nil }
+func (noHooks) Validate(context.Context, DataWork, func(string) bool) (ValidatorRun, error) {
+	return ValidatorRun{}, nil
+}
