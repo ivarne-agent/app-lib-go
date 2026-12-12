@@ -1,0 +1,40 @@
+# To discuss
+
+Things found or decided while the owner was away, collected in one place. Each line points to where the detail is.
+
+## Decisions taken by default (overrule any of them)
+
+| What | Default built | Where |
+| --- | --- | --- |
+| Who authorizes the user's action at `process/next` | The PDP, through `internal/authorization`. An exception to `design/authorization.md` | `design/process.md` D4, Q1 |
+| M3 depends on the workflow engine | Yes, no in-request fallback | D1, Q2 |
+| An action no task declares (`foo`, or `reject` where the BPMN does not list it) | 403 before the PDP is asked. .NET accepts `foo` and treats `reject` as an abandon | Q3, Q10, `docs/m3-wp45-notes.md` section 3 |
+| Callback state and token format | Go's own (camelCase instance); a running app cannot be handed from .NET to Go mid-transition | D3, Q4 |
+| Service owner token outside localtest | Not built; Maskinporten in M4. The process routes answer 501 there | Q5 |
+| `OnInstantiate` hooks for data auto-created at a later task | Not run | Q6 |
+| Instance events at instantiation | Not written (instantiation is not in the engine) | D5, Q7 |
+| App startup on files that cannot be used (layout, schema, `validation.json`, `calculation.json`, `process.bpmn`) | The app refuses to start. .NET fails at first use | `docs/m2-result.md`, `docs/m3-wp1-notes.md` |
+| A schema `pattern` that takes too long | One budget of 500 ms per validation; values not reached are treated as valid and the run is logged as incomplete | `docs/review/m2-validation-and-calculation.md` V-1 |
+| JSON Schema validation raises what the frontend raises, not what .NET's data annotations raise | `enum`, `format`, `minItems` give issues; schema `required` does not | `docs/m2-schema-validation-notes.md` |
+| Example app policy | Merged with the reference app's, keeping minimum authentication level 3 for the org (reference: 2) | `docs/m3-wp6-config-notes.md` |
+
+## Strange things
+
+- [`dotnet-oddities.md`](dotnet-oddities.md): 93 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
+  what the frontend does and what the Go port does. The frontend/backend differences in expressions and validation are reported as
+  [altinn-studio#22545](https://github.com/Altinn/altinn-studio/issues/22545). Not reported anywhere yet: calculations (C1 to C10), the
+  process and workflow engine (P1 to P39), data annotations (S1 to S7), API and authorization (A1 to A12).
+- A code rotation can fail callbacks for good: a replica that has not read the new codes file answers 401, and the engine treats 401 as
+  permanent (P33). The Go port behaves the same.
+- The Storage in the localtest stack is older than the source the design was read from: it accepts a process state change together with
+  data operations in one save, and `PUT datavalues` is not refused while the process is moving and skips the version checks (P38,
+  `docs/m3-wp3-notes.md`).
+- The frontend evaluates an expression validation on a null value, the backends skip it (V1).
+- go-jose refuses HMAC keys under 32 bytes, .NET and studioctl allow 16, so the callback token is built with the standard library
+  (`docs/m3-wp2-notes.md`).
+- Nobody is named as the one who rewrites the app codes file when a code rotates (`docs/m3-wp6-config-notes.md`).
+
+## Open questions from the README that M3 touched
+
+- README open question 1 (may a second client use the engine's callback and Storage's mutation contracts while v9 is preview) is now a
+  practical one: the Go runtime does use both, and a contract change on either side breaks it. See Q9 for contract tests.
