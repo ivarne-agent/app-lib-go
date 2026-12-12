@@ -66,7 +66,12 @@ func MintToken(codes Codes, instanceGUID string, actor Actor, commands []string,
 		return "", fmt.Errorf("workflow: encode claims: %w", err)
 	}
 	input := tokenHeader + "." + base64.RawURLEncoding.EncodeToString(claims)
-	return input + "." + base64.RawURLEncoding.EncodeToString(mac(code.Code, []byte(input))), nil
+	token := input + "." + base64.RawURLEncoding.EncodeToString(mac(code.Code, []byte(input)))
+	if len(token) > maxTokenSize {
+		// ValidateToken would refuse it, and every callback of the enqueue would fail for good.
+		return "", fmt.Errorf("workflow: the callback token is %d bytes, over the limit of %d", len(token), maxTokenSize)
+	}
+	return token, nil
 }
 
 // TokenClaims is what a valid callback token says.

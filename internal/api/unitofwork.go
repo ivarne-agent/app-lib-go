@@ -168,6 +168,12 @@ func (u *unitOfWork) Save(ctx context.Context, stepID string) (workflow.State, b
 	res, err := u.s.storage.Mutate(ctx, u.in.ID, m, parts, storage.MutationOptions{IfInstanceVersion: u.state.InstanceVersion,
 		IfProcessStateVersion: u.state.ProcessStateVersion, IdempotencyKey: stepID})
 	if err != nil {
+		if u.hardDelete && httpx.StatusOf(err) == http.StatusNotFound {
+			// The instance is gone: a replay of the release that hard deleted it (its first answer was lost) is
+			// done, as reread treats it (review PA-3). .NET fails it as retryable
+			// (InstanceDataUnitOfWork.cs:880-884).
+			return u.state, true, nil
+		}
 		return workflow.State{}, false, classifySave(err)
 	}
 	created := map[string]*formdata.Document{}

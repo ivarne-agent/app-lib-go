@@ -242,4 +242,33 @@ func TestProcessEndDeletes(t *testing.T) {
 			t.Errorf("process/next after the hard delete: %d %s", w.Code, w.Body)
 		}
 	})
+
+	// Review PA-3: the release that hard deleted the instance, delivered again (its first answer lost), finds the
+	// instance gone and answers 200 with the state it was given instead of failing as retryable.
+	t.Run("application, release replayed", func(t *testing.T) {
+		e := newProcEnv(t, procOpts{metadata: func(m map[string]any) { m["autoDeleteOnProcessEnd"] = true }})
+		guid, el := e.instantiate()
+		e.fill(guid, el, dataNei)
+		e.drv.setHook(func(s stepInfo) stepAction {
+			return stepAction{Twice: s.Workflow == "Process next: Task_Pdf -> EndEvent_1" && s.Key == "ReleaseProcessingStatus"}
+		})
+		e.next(guid, "")
+		release := callsOf(e.drv.callLog(), "Process next: Task_Pdf -> EndEvent_1", "ReleaseProcessingStatus")
+		if len(release) != 2 || release[0].Status != 200 || release[1].Status != 200 || release[0].StateIn != release[1].StateIn {
+			for _, c := range release {
+				t.Logf("release attempt: %d %s (Storage calls %v)", c.Status, c.Body, c.Ops)
+			}
+			t.Fatalf("%d release attempts, want two that answer 200 to the same state", len(release))
+		}
+		if !slices.Equal(release[1].Ops, []string{"Mutate"}) {
+			t.Errorf("Storage calls of the replayed release: %v", release[1].Ops)
+		}
+		if first, second := openAnswer(t, guid, release[0]), openAnswer(t, guid, release[1]); second.InstanceVersion == 0 ||
+			second.Instance == nil || second.Instance.ID != first.Instance.ID {
+			t.Errorf("replayed release answered %+v", second)
+		}
+		if _, err := e.store.GetInstance(e.orgCtx(), "530001/"+guid); err == nil {
+			t.Error("the instance was not deleted")
+		}
+	})
 }

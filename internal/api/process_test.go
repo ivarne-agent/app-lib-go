@@ -677,3 +677,67 @@ func TestGetProcessAndHistory(t *testing.T) {
 		t.Errorf("history %v", h)
 	}
 }
+
+// TestProcessNextLanguage (review PA-1): a language that is not a short language code is 400 before anything is
+// read or enqueued, so it cannot reach the callback token; a code with a region is accepted.
+func TestProcessNextLanguage(t *testing.T) {
+	e := newProcEnv(t, procOpts{})
+	guid, el := e.instantiate()
+	e.fill(guid, el, dataJa)
+	before := len(enqueues(e))
+	for _, q := range []string{
+		"language=" + strings.Repeat("%3C", 1300), // the reproduction: an actor over the token's size limit
+		"lang=" + strings.Repeat("%3C", 1300),
+		"language=n",
+		"language=nb%20NO",
+		"language=" + strings.Repeat("a", 17),
+		"language=&lang=%22nb%22",
+	} {
+		w := e.do(http.MethodPut, "/instances/530001/"+guid+"/process/next?"+q, "")
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"language"`) {
+			t.Errorf("%.40s: %d %s", q, w.Code, w.Body)
+		}
+	}
+	if n := len(enqueues(e)); n != before {
+		t.Fatalf("%d workflows enqueued for refused languages", n-before)
+	}
+	if in, _ := e.instance(guid); in.Process.CurrentTask.ElementID != "Task_1" || in.Process.Status != "idle" {
+		t.Fatalf("process after the refused requests %+v", in.Process)
+	}
+	w := e.do(http.MethodPut, "/instances/530001/"+guid+"/process/next?language=nb-NO&returnInstance=true", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("language=nb-NO: %d %s", w.Code, w.Body)
+	}
+	fes := enqueues(e)
+	if got := tokenClaims(t, fes[before].Request.Context.CallbackToken)["actor"]; !strings.Contains(got.(string), `"language":"nb-NO"`) {
+		t.Errorf("actor of the token %v", got)
+	}
+}
+
+// TestProcessRoutesNeedAuthorizer (review PA-2): without a PDP, process/next and process/resume answer 501 instead
+// of permitting every action; the process can still be read.
+func TestProcessRoutesNeedAuthorizer(t *testing.T) {
+	e := newProcEnv(t, procOpts{noAuthorizer: true})
+	guid, el := e.instantiate()
+	e.fill(guid, el, dataJa)
+	before := len(enqueues(e))
+	for _, c := range []struct{ method, path, body string }{
+		{http.MethodPut, "/process/next?language=nb", ""},
+		{http.MethodPut, "/process/next?language=nb", `{"action":"reject"}`},
+		{http.MethodPost, "/process/resume", ""},
+	} {
+		w := e.do(c.method, "/instances/530001/"+guid+c.path, c.body)
+		if w.Code != http.StatusNotImplemented || !strings.Contains(w.Body.String(), "authoriz") {
+			t.Errorf("%s %s %s: %d %s", c.method, c.path, c.body, w.Code, w.Body)
+		}
+	}
+	if n := len(enqueues(e)); n != before {
+		t.Errorf("%d workflows enqueued without a PDP", n-before)
+	}
+	if in, _ := e.instance(guid); in.Process.CurrentTask.ElementID != "Task_1" {
+		t.Errorf("process moved without a PDP: %+v", in.Process)
+	}
+	if w := e.do(http.MethodGet, "/instances/530001/"+guid+"/process", ""); w.Code != http.StatusOK {
+		t.Errorf("GET process without a PDP: %d %s", w.Code, w.Body)
+	}
+}

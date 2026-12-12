@@ -123,6 +123,8 @@ type procOpts struct {
 	// log receives the app's log at debug level; nil discards it.
 	log         io.Writer
 	waitTimeout time.Duration
+	// noAuthorizer starts the app without a PDP.
+	noAuthorizer bool
 }
 
 // processFS is testdata/process-app with the metadata patched and files replaced.
@@ -184,12 +186,16 @@ func newProcEnv(t *testing.T, o procOpts) *procEnv {
 	if wait == 0 {
 		wait = 5 * time.Second
 	}
+	var authz authorization.Authorizer = e.authz
+	if o.noAuthorizer {
+		authz = nil
+	}
 	h, err := api.New(api.Deps{Config: cfg, Files: e.files, Validator: auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
 		Log: slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{Level: slog.LevelDebug})), Storage: e.store,
 		Register: register.NewFake(owner), Parties: accessmanagement.NewFake(*owner),
 		Profile: profile.NewFake(&profile.UserProfile{UserID: 30001, PartyID: 530001, Party: owner,
 			ProfileSettingPreference: &profile.ProfileSettingPreference{Language: new("nb")}}),
-		Engine: engineSpy{e.eng, e.drv}, Codes: testCodes, OrgToken: fakeOrgToken{}, PDF: e.pdf, Authorizer: e.authz,
+		Engine: engineSpy{e.eng, e.drv}, Codes: testCodes, OrgToken: fakeOrgToken{}, PDF: e.pdf, Authorizer: authz,
 		WaitTimeout: wait})
 	if err != nil {
 		t.Fatal(err)

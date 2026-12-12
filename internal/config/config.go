@@ -77,8 +77,8 @@ type Platform struct {
 	AccessManagement string
 	// WorkflowEngine is PlatformSettings__ApiWorkflowEngineEndpoint. Empty when unset: the process routes then answer 501.
 	WorkflowEngine string
-	// Authorization is PlatformSettings__ApiAuthorizationEndpoint, the PDP. Empty when unset: process next then
-	// assumes the user may perform the action (as the task flags of enriched do).
+	// Authorization is PlatformSettings__ApiAuthorizationEndpoint, the PDP. Empty when unset: process/next and
+	// process/resume then answer 501, and the task flags of enriched assume the user may perform every action.
 	Authorization string
 	// PDF is PlatformSettings__ApiPdf2Endpoint, the full URL of the PDF generator. Empty when unset.
 	PDF string

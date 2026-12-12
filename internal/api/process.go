@@ -129,7 +129,9 @@ func processConflict(w http.ResponseWriter, title, detail string, issues []valid
 	writeProcessProblem(w, http.StatusConflict, title, detail, append([]member{{"validationIssues", issues}}, ext...)...)
 }
 
-// processReady answers 501 when a client the process needs is missing.
+// processReady answers 501 when a client the process needs is missing. The PDP is one of them: without it the
+// action check of process/next and process/resume would permit everything, and the transition's writes are made
+// with the service owner's token, so Storage would not check the user's action either (review PA-2).
 func (s *Server) processReady(w http.ResponseWriter) bool {
 	switch {
 	case s.storage == nil:
@@ -138,6 +140,8 @@ func (s *Server) processReady(w http.ResponseWriter) bool {
 		s.notConfigured(w, "process definition")
 	case s.engine == nil || s.codes == nil || s.orgToken == nil:
 		s.notConfigured(w, "workflow engine")
+	case s.authz == nil:
+		s.notConfigured(w, "authorization (PDP)")
 	default:
 		return true
 	}
@@ -202,6 +206,11 @@ func (s *Server) handleProcessNext(w http.ResponseWriter, r *http.Request) {
 	language := q.Get("language")
 	if language == "" {
 		language = q.Get("lang")
+	}
+	if language != "" && !validLanguage(language) {
+		// The language rides in the callback token's actor, so it is bounded here (review PA-1).
+		badRequest(w, "language", "The language must be a language code of 2 to 16 letters and hyphens, such as nb or nb-NO.")
+		return
 	}
 
 	ref, versions, ok := s.loadInstanceVersioned(w, r)
@@ -416,8 +425,8 @@ func (s *Server) processFailed(w http.ResponseWriter, r *http.Request, err error
 
 // authorizeProcessNext is ProcessEngineAuthorizer.AuthorizeProcessNext with one change (design/process.md Q10): an
 // action that is neither in the task type's set nor declared on the task (read and write count as declared on every
-// task, as the task's actions list them) is refused before the PDP is asked. Without an Authorizer every action is
-// permitted.
+// task, as the task's actions list them) is refused before the PDP is asked. processReady has made sure there is
+// an Authorizer.
 func (s *Server) authorizeProcessNext(ctx context.Context, p *auth.Principal, in *instance.Instance, taskID, taskType, action string) (bool, error) {
 	allowed := process.AllowedActions(taskType)
 	if action != "" {
@@ -457,7 +466,7 @@ func (s *Server) taskDeclares(taskID, action string) bool {
 // as in .NET.
 func (s *Server) permits(ctx context.Context, p *auth.Principal, in *instance.Instance, taskID, action string) (bool, error) {
 	if s.authz == nil {
-		return true, nil
+		return false, errors.New("no PDP: the process action cannot be authorized")
 	}
 	party, _ := strconv.Atoi(in.InstanceOwner.PartyID)
 	d, err := s.authz.Authorize(ctx, p, authorization.Request{Org: s.files.Org(), App: s.files.App(), Action: action,
@@ -516,6 +525,22 @@ func (s *Server) processIdle(w http.ResponseWriter, r *http.Request, in *instanc
 			map[string]any{"processStatus": string(st)})
 	}
 	return false
+}
+
+// validLanguage reports whether a requested language is a language code this runtime passes on: 2 to 16 ASCII
+// letters and hyphens, starting with a letter (nb, en, nb-NO, zh-Hant). .NET takes any string.
+func validLanguage(s string) bool {
+	if len(s) < 2 || len(s) > 16 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		letter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+		if !letter && (c != '-' || i == 0) {
+			return false
+		}
+	}
+	return true
 }
 
 // actorOf is the actor of the request (ProcessNextRequestFactory.cs:631-667): the user with the national identity

@@ -337,6 +337,8 @@ func processClients(pc *platformClients, cfg config.Config, org string, log *slo
 			return fmt.Errorf("authorization client: %w", err)
 		}
 		pc.authorizer = authorization.NewService(c)
+	} else if pc.engine != nil {
+		log.Warn("the workflow engine is configured but PlatformSettings__ApiAuthorizationEndpoint is not: process next and resume are disabled (501)")
 	}
 	return nil
 }

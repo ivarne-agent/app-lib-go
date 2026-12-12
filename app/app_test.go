@@ -324,3 +324,20 @@ func TestNewFailsOnBadAccessTokenSettings(t *testing.T) {
 		t.Fatal("expected a configuration error")
 	}
 }
+
+// TestNewWarnsWithoutAuthorizer (review PA-2): an app with the workflow engine but no PDP says at startup that the
+// process routes are disabled; with a PDP it does not.
+func TestNewWarnsWithoutAuthorizer(t *testing.T) {
+	t.Setenv("PlatformSettings__ApiWorkflowEngineEndpoint", "http://workflow-engine.test/api/v1/")
+	const warning = "PlatformSettings__ApiAuthorizationEndpoint"
+	for _, pdp := range []string{"", "http://platform.test/authorization/api/v1/"} {
+		t.Setenv("PlatformSettings__ApiAuthorizationEndpoint", pdp)
+		var logs strings.Builder
+		if _, err := app.New(app.WithLogger(slog.New(slog.NewTextHandler(&logs, nil))), app.WithFiles(os.DirFS("../internal/testdata"), "App")); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(logs.String(), warning); got != (pdp == "") {
+			t.Errorf("PDP %q: warning logged = %v\n%s", pdp, got, logs.String())
+		}
+	}
+}

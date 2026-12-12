@@ -98,6 +98,12 @@ func TestMintTokenRefuses(t *testing.T) {
 		"not a guid":    func() error { _, err := MintToken(codes, "530001/x", userActor(), []string{"A"}, t0); return err },
 		"no commands":   func() error { _, err := MintToken(codes, routeGUID, userActor(), nil, t0); return err },
 		"empty command": func() error { _, err := MintToken(codes, routeGUID, userActor(), []string{""}, t0); return err },
+		"oversized": func() error { // review PA-1: a token ValidateToken would refuse is not minted
+			a := userActor()
+			a.Language = strings.Repeat("<", 1300)
+			_, err := MintToken(codes, routeGUID, a, []string{"A"}, t0)
+			return err
+		},
 		"expired codes": func() error {
 			_, err := MintToken(StaticCodes(AppCode{ID: "x", Code: devCode.Code, ExpiresAt: t0}), routeGUID, userActor(), []string{"A"}, t0)
 			return err

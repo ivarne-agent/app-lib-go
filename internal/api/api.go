@@ -61,7 +61,7 @@ type Deps struct {
 	// PDF renders the pdf service task. Nil fails that step (retried by the engine).
 	PDF PDFGenerator
 	// Authorizer is the PDP for the action check of process next and the task flags (design/process.md D4). Nil
-	// assumes every action is permitted, as the task flags did before M3.
+	// makes process/next and process/resume answer 501; the task flags then assume every action is permitted.
 	Authorizer authorization.Authorizer
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time

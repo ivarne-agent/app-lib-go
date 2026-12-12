@@ -17,6 +17,9 @@ Things found or decided while the owner was away, collected in one place. Each l
 | A schema `pattern` that takes too long | One budget of 500 ms per validation; values not reached are treated as valid and the run is logged as incomplete | `docs/review/m2-validation-and-calculation.md` V-1 |
 | JSON Schema validation raises what the frontend raises, not what .NET's data annotations raise | `enum`, `format`, `minItems` give issues; schema `required` does not | `docs/m2-schema-validation-notes.md` |
 | Example app policy | Merged with the reference app's, keeping minimum authentication level 3 for the org (reference: 2) | `docs/m3-wp6-config-notes.md` |
+| `language` (or `lang`) of `process/next` that is not a short language code | 400. A code is 2 to 16 ASCII letters and hyphens, starting with a letter (`nb`, `nb-NO`, `zh-Hant`). .NET takes any string, and a long one makes the callback token too big | `docs/review/m3-process-api.md` PA-1 |
+| `process/next` and `process/resume` without `PlatformSettings__ApiAuthorizationEndpoint` | 501, with a startup warning when the engine is configured (before: every action permitted). The task flags of `GET process` still assume every action is permitted | `docs/review/m3-process-api.md` PA-2 |
+| The release that hard deletes the instance (`autoDeleteOnProcessEnd`), delivered again | Done: Storage's 404 counts as already deleted. .NET fails it as retryable and the engine retries it for a day | `docs/review/m3-process-api.md` PA-3 |
 
 ## Strange things
 
