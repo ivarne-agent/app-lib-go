@@ -3,7 +3,7 @@
 What does it take to write a Go runtime for Altinn apps, a Go counterpart to `Altinn.App.Core` and `Altinn.App.Api`?
 
 Research written by the Altinn Studio agent (`ivarne-agent`) on 2026-12-08, from reading `Altinn/altinn-studio` at
-commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the runtime ([M0](#m0-skeleton), [M1](#m1-instances-and-form-data), [M2](#m2-expressions-and-validation)) came after. Apart from the measurements in
+commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the runtime ([M0](#m0-skeleton), [M1](#m1-instances-and-form-data), [M2](#m2-expressions-and-validation), [M3](#m3-the-process)) came after. Apart from the measurements in
 report 05, nothing was built or run, and each report ends with a "Not verified" section.
 
 ## Scope
@@ -197,9 +197,44 @@ What M2 says about the research claims:
 Behaviour of the .NET implementation that looked odd while porting, with whether a shared test enforces it:
 [`docs/dotnet-oddities.md`](docs/dotnet-oddities.md).
 
+## M3: the process
+
+Done 2026-12-12. Contract: [`design/process.md`](design/process.md). A .NET app recorded through the whole process
+for comparison: [`docs/m3-reference/`](docs/m3-reference/). Result and evidence:
+[`docs/m3-result.md`](docs/m3-result.md).
+
+| What | Result |
+| --- | --- |
+| Process of the example app | Data task → gateway → confirmation task with confirm and reject → gateway → PDF service task → end, the same as the recorded .NET app |
+| `process/next` through the real workflow engine and real Storage | Works: submit to the end with the PDF in about 170 ms, reject back and confirm, the validation 409. `scripts/smoke-m3.sh`: 28 checks pass |
+| Engine records of a Go run against the .NET capture | The same workflows, steps, operation ids, key formats and labels |
+| Standard v9 frontend in Chromium | Submit, confirmation page, reject, confirm, receipt with the PDF link and download; no console message, no failed request |
+
+What M3 says about the research claims:
+
+- "The workflow engine does not make the app thin" holds. The app side is about 10,000 lines of Go with tests, not counting the Storage additions: the
+  BPMN model and step plan, the engine client, the callback token and sealed state, Storage mutations with version
+  fences, nine commands and the wait for the chain.
+- "Inside callbacks there is no user, so Storage calls need a service owner token" holds. On localtest the token
+  comes from the front door. Outside localtest it needs Maskinporten, which is not built, so the process works on
+  localtest only.
+- The engine and Storage contracts could be implemented from recorded traffic and source, without help from the
+  teams that own them. They are preview contracts with .NET as the only other client, and nothing tells this
+  runtime when they change (open question 1).
+- Not verified: every failure, retry and replay path against the real services (nothing failed), a rendered PDF
+  (the localtest PDF service returns a fixed file), and a PDP that denies (the localtest one permits everything).
+
+Decisions taken by default while the owner was away, and strange things to look at:
+[`docs/to-discuss.md`](docs/to-discuss.md).
+
 ## Suggested next step
 
-M3: the process. Read the BPMN beyond the first task, `process/next` with validation as the gate, hidden-data removal
-at task end, gateways with expressions, and the workflow engine (enqueue client, callback route, callback token).
-It depends on open question 1. A smaller step that does not: `process/next` for a single data task straight to the
-end event against Storage, without the engine, to see the frontend's submit and receipt work.
+M4, the typical form app in a test environment. In order of what blocks most:
+
+1. A service owner token outside localtest (Maskinporten), without which the process does not run in any real
+   environment.
+2. The failure paths of the process against the real engine: a failing step, a retry, a replay and
+   `process/resume`, provoked on purpose.
+3. A rendered PDF: the full localtest stack with the real PDF service, and the app serving its PDF view to it.
+4. Attachments (upload, file validation), which the form app still lacks.
+5. A PDP that denies: the full localtest stack with real authorization, and the policy of the example app.
