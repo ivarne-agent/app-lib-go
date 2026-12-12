@@ -115,6 +115,10 @@ func (s *Server) handleInstantiate(w http.ResponseWriter, r *http.Request) {
 		s.partyLookupFailed(w, r, err)
 		return
 	}
+	if body, ok := s.instantiateStepUp(r, p, party.PartyID); ok {
+		writeBytes(w, http.StatusForbidden, "application/json; charset=utf-8", body)
+		return
+	}
 	if !accessmanagement.IsPartyAllowedToInstantiate(party, partyTypes(s.files)) {
 		writeText(w, http.StatusForbidden, fmt.Sprintf("Party %d is not allowed to instantiate this application %s/%s", party.PartyID, org, app))
 		return

@@ -47,11 +47,43 @@ func queryBool(r *http.Request, name string) bool {
 	return false
 }
 
+// orgDetails is Authenticated.Org/ServiceOwner.LoadDetails for the caller of the request: the Register party of the
+// organisation number in the token. A failure is answered here (.NET lets the exception through, a 500).
+func (s *Server) orgDetails(w http.ResponseWriter, r *http.Request, p *auth.Principal) (*register.Party, bool) {
+	party, err := s.lookupOrgParty(r.Context(), p)
+	switch {
+	case errors.Is(err, errNoPlatform):
+		s.unavailable(w, "register")
+	case err != nil:
+		if r.Context().Err() == nil {
+			s.log.ErrorContext(r.Context(), "looking up the party of the organisation failed", "orgNumber", p.OrgNumber, "error", err)
+			writeProblem(w, http.StatusInternalServerError, "The party of the organisation could not be loaded.", nil)
+		}
+	default:
+		return party, true
+	}
+	return nil, false
+}
+
+// isOrgCaller reports whether the caller acts as an organisation: an organisation token or a service owner token,
+// both of which .NET answers with the organisation's own party.
+func isOrgCaller(p *auth.Principal) bool {
+	return p.Kind == auth.KindOrganisation || p.Kind == auth.KindServiceOwner
+}
+
 // handleParties is PartiesController.Get. Users get the parties they can represent (or those that may instantiate
-// with allowedtoinstantiatefilter=true), masked. Other kinds of callers are not supported.
+// with allowedtoinstantiatefilter=true), masked. An organisation or a service owner gets its own party, with or
+// without the filter (the PDF generator's browser asks this as the service owner).
 func (s *Server) handleParties(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.needAuth(w, r)
 	if !ok {
+		return
+	}
+	if isOrgCaller(p) {
+		party, ok := s.orgDetails(w, r, p)
+		if ok {
+			writeJSON(w, http.StatusOK, maskAll([]register.Party{*party}))
+		}
 		return
 	}
 	if p.Kind != auth.KindUser {
@@ -79,6 +111,23 @@ func (s *Server) handleSelectParty(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("partyId"))
 	if err != nil {
 		badRequest(w, "partyId", "The value '"+r.PathValue("partyId")+"' is not valid.")
+		return
+	}
+	if isOrgCaller(p) {
+		party, ok := s.orgDetails(w, r, p)
+		if !ok {
+			return
+		}
+		if party.PartyID != id {
+			who := "Org " + p.OrgNumber
+			if p.Kind == auth.KindServiceOwner {
+				who = "Service owner " + p.Org
+			}
+			writeText(w, http.StatusBadRequest, fmt.Sprintf("%s cannot represent party %d.", who, id))
+			return
+		}
+		s.setPartyCookie(w, id)
+		writeText(w, http.StatusOK, "Party successfully updated")
 		return
 	}
 	if p.Kind != auth.KindUser {
@@ -120,15 +169,34 @@ func (s *Server) handleValidateInstantiation(w http.ResponseWriter, r *http.Requ
 		badRequest(w, "partyId", "The value is not valid.")
 		return
 	}
-	if p.Kind != auth.KindUser {
+	var v accessmanagement.InstantiationValidation
+	switch p.Kind {
+	case auth.KindServiceOwner:
+		v.Valid = true // .NET does not look anything up for a service owner
+	case auth.KindOrganisation:
+		party, ok := s.orgDetails(w, r, p)
+		if !ok {
+			return
+		}
+		valid := []register.Party{*party}
+		switch {
+		case party.PartyID != id:
+			v = accessmanagement.InstantiationValidation{Message: "The user does not represent the supplied party", ValidParties: valid}
+		case !accessmanagement.IsPartyAllowedToInstantiate(party, partyTypes(s.files)):
+			v = accessmanagement.InstantiationValidation{Message: "The supplied party is not allowed to instantiate the application", ValidParties: valid}
+		default:
+			v.Valid = true
+		}
+	case auth.KindUser:
+		d, ok := s.partyDetails(w, r, p)
+		if !ok {
+			return
+		}
+		v = d.ValidateInstantiation(id)
+	default:
 		s.notImplemented(w, "instantiation validation for "+p.Kind.String()+" callers", "later")
 		return
 	}
-	d, ok := s.partyDetails(w, r, p)
-	if !ok {
-		return
-	}
-	v := d.ValidateInstantiation(id)
 	var msg *string
 	if v.Message != "" {
 		msg = &v.Message

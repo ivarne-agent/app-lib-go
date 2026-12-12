@@ -1,0 +1,13 @@
+200 GET http://local.altinn.cloud:8000/ttd/go-form-app/instance/530001/6f12039f-8b30-4903-ba71-fe8838cebd55/Task_Pdf?pdf=1&lang=nb&task=Task_1
+200 GET http://local.altinn.cloud:8000/ttd/go-form-app/altinn-app-frontend/altinn-app-frontend.css
+200 GET https://altinncdn.no/fonts/altinn-din/altinn-din.css
+200 GET http://local.altinn.cloud:8000/ttd/go-form-app/altinn-app-frontend/altinn-app-frontend.js
+200 GET https://altinncdn.no/fonts/inter/v4.1/inter.css
+200 GET http://local.altinn.cloud:8000/ttd/go-form-app/instances/530001/6f12039f-8b30-4903-ba71-fe8838cebd55/enriched
+200 GET http://local.altinn.cloud:8000/ttd/go-form-app/api/v1/parties?allowedtoinstantiatefilter=true
+200 GET http://local.altinn.cloud:8000/ttd/go-form-app/instances/530001/6f12039f-8b30-4903-ba71-fe8838cebd55/bootstrap-form/Task_1?pdf=true&language=nb
+200 GET http://local.altinn.cloud:8000/ttd/go-form-app/altinn-app-frontend/schemas/json/layout/layout.schema.v1.json
+200 GET https://altinncdn.no/fonts/inter/v4.1/Inter-Regular.woff2
+200 GET https://altinncdn.no/fonts/inter/v4.1/Inter-Medium.woff2
+200 GET https://altinncdn.no/img/Altinn-logo-blue.svg
+200 GET https://altinncdn.no/fonts/inter/v4.1/Inter-Italic.woff2

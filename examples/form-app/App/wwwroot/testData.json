@@ -28,6 +28,30 @@
       "partyRoles": {
         "530002": [{ "type": "altinn", "value": "priv" }]
       }
+    },
+    {
+      "ssn": "01019050420",
+      "userId": 30003,
+      "partyId": 530003,
+      "firstName": "Siri",
+      "lastName": "Utenrolle",
+      "userName": "SiriUtenrolle",
+      "email": "siri.utenrolle@example.com",
+      "language": "nb",
+      "mobileNumber": "+4799530003",
+      "partyRoles": {
+        "530003": [{ "type": "altinn", "value": "seln" }]
+      }
+    }
+  ],
+  "orgs": [
+    {
+      "partyId": 500006,
+      "partyUuid": "00000000-0000-0000-0000-000000500006",
+      "orgNumber": "991825827",
+      "name": "Digitaliseringsdirektoratet",
+      "unitType": "STAT",
+      "unitStatus": "N"
     }
   ]
 }
