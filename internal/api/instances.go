@@ -249,6 +249,13 @@ func (s *Server) createInitialData(r *http.Request, in *instance.Instance, taskI
 	if err != nil {
 		return nil, internalError{fmt.Errorf("instantiated hook: %w", err)}
 	}
+	// As CommonTaskInitialization: the created elements are calculated after the hooks, so the form loads with
+	// the values it would calculate itself.
+	if len(created) > 0 {
+		if err := s.runCalculations(ctx, work, changes, &outcome); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := s.saveWork(ctx, in, changes, outcome); err != nil {
 		return nil, err
 	}
@@ -275,7 +282,8 @@ type autoCreated struct {
 // (task start), so at instantiation and at every later task start alike, for data types with IsBoundToTask(taskId)
 // (taskIds only; the v8 taskId binds nothing, here as there) and AutoCreate == true, only if no element of the type
 // exists; it then prefills, runs IInstantiationProcessor.DataCreation and the calculators and saves with the service
-// owner's token. Here nothing is prefilled or calculated, and the user's token is used.
+// owner's token. Here nothing is prefilled or calculated (createInitialData calculates after the hooks), and the
+// user's token is used.
 func (s *Server) autoCreateForTask(ctx context.Context, in *instance.Instance, taskID string) ([]autoCreated, error) {
 	var out []autoCreated
 	for _, dt := range s.files.DataTypes() {

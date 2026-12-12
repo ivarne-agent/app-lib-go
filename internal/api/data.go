@@ -526,6 +526,17 @@ func (s *Server) handlePatchData(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusInternalServerError, "", nil)
 		return
 	}
+	// The calculations come after the hooks and before the save, as the calculator is the last data write
+	// processor in .NET.
+	if err := s.runCalculations(r.Context(), work, work.Changed, &outcome); err != nil {
+		s.log.ErrorContext(r.Context(), "calculation failed", "instance", in.ID, "error", err)
+		if httpx.StatusOf(err) != 0 {
+			s.storageError(w, r, err, "calculation")
+		} else {
+			writeProblem(w, http.StatusInternalServerError, "", nil)
+		}
+		return
+	}
 	saved, err := s.saveWork(r.Context(), in, work.Changed, outcome)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "saving form data failed", "instance", in.ID, "error", err)

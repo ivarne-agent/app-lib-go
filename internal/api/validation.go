@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,9 +11,7 @@ import (
 
 	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
-	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/layout"
-	"altinn.studio/app-lib-go/internal/schemavalidation"
 	"altinn.studio/app-lib-go/internal/validate"
 	"altinn.studio/app-lib-go/validation"
 )
@@ -22,80 +19,6 @@ import (
 // sourceDataAnnotations is the source of the JSON Schema issues. .NET validates the C# model's data annotations
 // under this name, and the frontend lists it among the validators it runs itself.
 const sourceDataAnnotations = "DataAnnotations"
-
-// validators is what validation needs from the app files, built once at startup: the layout model of every ui
-// folder, and per form data type the compiled JSON Schema and the expression validations.
-type validators struct {
-	models  map[string]*layout.Model // by ui folder, which is the task id
-	schemas map[string]*schemavalidation.Validator
-	exprs   map[string]*validate.ExpressionConfig
-}
-
-// newValidators parses layouts, schemas and validation configurations. A file that cannot be used is an error that
-// names it, so the app does not start with validation that silently does less than the files say.
-func newValidators(files *appfiles.Files, log *slog.Logger) (*validators, error) {
-	v := &validators{models: map[string]*layout.Model{}, schemas: map[string]*schemavalidation.Validator{},
-		exprs: map[string]*validate.ExpressionConfig{}}
-
-	var sets []*layout.LayoutSet
-	var withLayouts []string
-	for _, folder := range files.UIFolders() {
-		pages := files.LayoutPages(folder)
-		if len(pages) == 0 {
-			continue
-		}
-		lp := make([]layout.Page, len(pages))
-		for i, p := range pages {
-			lp[i] = layout.Page{Name: p.Name, JSON: p.JSON}
-		}
-		set, err := layout.ParseLayoutSet(folder, files.DefaultDataType(folder), lp)
-		if err != nil {
-			return nil, fmt.Errorf("ui/%s: %w", folder, err)
-		}
-		sets = append(sets, set)
-		withLayouts = append(withLayouts, folder)
-	}
-	for _, folder := range withLayouts {
-		m, err := layout.NewModel(sets, folder) // every set, because a subform shows another set
-		if err != nil {
-			return nil, fmt.Errorf("ui/%s: %w", folder, err)
-		}
-		v.models[folder] = m
-	}
-
-	for _, dt := range files.DataTypes() {
-		if !dt.IsFormData() {
-			continue
-		}
-		mf := files.Model(dt.ID)
-		if mf == nil {
-			continue
-		}
-		if len(mf.JSONSchema) > 0 {
-			name := "models/" + dt.ID + ".schema.json"
-			sv, err := schemavalidation.Compile(name, mf.JSONSchema, schemavalidation.WithClassRef(dt.AppLogic.ClassRef))
-			if err != nil {
-				return nil, err
-			}
-			for _, w := range sv.Warnings() {
-				log.Warn("JSON schema is not fully checked", "file", name, "warning", w)
-			}
-			v.schemas[dt.ID] = sv
-		}
-		if len(mf.Validation) > 0 {
-			name := "models/" + dt.ID + ".validation.json"
-			cfg, err := validate.ParseExpressionConfig(mf.Validation)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", name, err)
-			}
-			for _, m := range cfg.Skipped() {
-				log.Error("expression validation is skipped", "file", name, "reason", m)
-			}
-			v.exprs[dt.ID] = cfg
-		}
-	}
-	return v, nil
-}
 
 // evalData is the layout engine's view of one instance in one request: layout.Data over the loader of the request.
 type evalData struct {
@@ -171,7 +94,7 @@ func (q validationRequest) wants(source string) bool {
 func (s *Server) runValidation(ctx context.Context, work DataWork, q validationRequest) ([]sourceIssues, error) {
 	in, taskID := work.Instance, work.TaskID
 	data := &evalData{ctx: ctx, s: s, in: in, docs: work.Loader.FormData, language: work.Language}
-	model := s.validators.models[taskID]
+	model := s.logic.models[taskID]
 	texts := layout.NewState(model, data)
 	out := []sourceIssues{}
 	add := func(source string, issues []validation.Issue) {
@@ -202,12 +125,12 @@ func (s *Server) runValidation(ctx context.Context, work DataWork, q validationR
 	}
 
 	if q.wants(validate.SourceExpression) && slices.ContainsFunc(elements, func(el instance.DataElement) bool {
-		return s.validators.exprs[el.DataType] != nil
+		return s.logic.exprs[el.DataType] != nil
 	}) {
 		state := layout.NewState(model, data)
 		var issues []validation.Issue
 		for _, el := range elements {
-			cfg := s.validators.exprs[el.DataType]
+			cfg := s.logic.exprs[el.DataType]
 			if cfg == nil {
 				continue
 			}
@@ -221,7 +144,7 @@ func (s *Server) runValidation(ctx context.Context, work DataWork, q validationR
 	}
 
 	if q.wants(sourceDataAnnotations) && slices.ContainsFunc(elements, func(el instance.DataElement) bool {
-		return s.validators.schemas[el.DataType] != nil
+		return s.logic.schemas[el.DataType] != nil
 	}) {
 		// On a copy with the hidden data removed, rows set to null so that the indexes of the issues stay those of
 		// the stored data (DataAnnotationValidator.ShouldRunAfterRemovingHiddenData, RowRemovalOption.SetToNull).
@@ -245,7 +168,7 @@ func (s *Server) runValidation(ctx context.Context, work DataWork, q validationR
 		}
 		var issues []validation.Issue
 		for _, el := range elements {
-			sv := s.validators.schemas[el.DataType]
+			sv := s.logic.schemas[el.DataType]
 			if sv == nil {
 				continue
 			}

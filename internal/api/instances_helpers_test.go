@@ -59,6 +59,8 @@ type platformOpts struct {
 	metadata func(map[string]any)
 	// files replace files of the fixture app, by path inside App/.
 	files map[string]string
+	// log receives the log of the app; nil discards it.
+	log io.Writer
 }
 
 // overlay serves the fixture app with some files replaced, by path from the testdata root.
@@ -182,12 +184,16 @@ func newPlatformEnv(t *testing.T, o platformOpts) *platformEnv {
 		ProfileSettingPreference: &profile.ProfileSettingPreference{Language: new("nb")}})
 	e.parties = accessmanagement.NewFake(*e.owner)
 
+	logOut := io.Discard
+	if o.log != nil {
+		logOut = o.log
+	}
 	var hooks api.DataHooks = e.hooks
 	if o.hooks != nil {
 		hooks = o.hooks
 	}
 	d := api.Deps{Config: cfg, Files: files, Validator: auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Hooks: hooks}
+		Log: slog.New(slog.NewTextHandler(logOut, nil)), Hooks: hooks}
 	if !o.noStorage {
 		d.Storage = e.store
 	}

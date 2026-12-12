@@ -34,6 +34,12 @@ func (s *State) Model() *Model { return s.model }
 // Data is what the state reads from.
 func (s *State) Data() Data { return s.data }
 
+// FormData is the document of a data element as the state reads it: read once through Data and kept, so a write to
+// it is seen by every later evaluation in the state.
+func (s *State) FormData(dataElementID string) (*formdata.Document, error) {
+	return s.document(dataElementID)
+}
+
 var errNoModel = errors.New("component model not loaded")
 
 // Contexts returns the page contexts of the default layout set, generated once. There are none when the instance

@@ -6,7 +6,8 @@
 # Instantiates, then checks what the backend says about the data: the initial validation in bootstrap-form, the
 # validationIssues of PATCH as the frontend sends it (its own three validators ignored) and with nothing ignored,
 # and GET validate with the required validator, the expression validations of models/skjema.validation.json, the JSON
-# schema (source DataAnnotations), the example's own validator and hidden data. The instance it creates is deleted
+# schema (source DataAnnotations), the example's own validator, hidden data and the calculation of
+# models/skjema.calculation.json. The instance it creates is deleted
 # at the end. Prints PASS/FAIL per check and exits non-zero when any check fails.
 # Environment: PLATFORM (default http://local.altinn.cloud:8000), USER_ID (30001), PARTY_ID (530001).
 # shellcheck disable=SC2015  # "A && pass || bad" is intended: pass never fails
@@ -74,6 +75,7 @@ IGN='"ignoredValidators":["DataAnnotations","Required","Expression"]'
 patch() { req "$1" PATCH "$INST/data?language=nb" 200 "{\"patches\":[{\"dataElementId\":\"$EL\",\"patch\":$2}],${3:-$IGN}}"; }
 patch "patch navn" '[{"op":"test","path":"/navn","value":null},{"op":"replace","path":"/navn","value":"Ola"}]'
 check "patch navn: no validator of the app ran" "j['validationIssues']==[]"
+check "patch navn: the calculation of models/skjema.calculation.json wrote initialer" "j['newDataModels'][0]['data']['initialer']=='O'"
 patch "patch alder 12" '[{"op":"test","path":"/alder","value":null},{"op":"replace","path":"/alder","value":12}]'
 check "patch alder 12: the app's validator asks for a comment" "$P=={'data-skjema-1': ['kommentar kommentar.mangler']}"
 check "patch alder 12: the issue has the app's text, the element and severity error" \

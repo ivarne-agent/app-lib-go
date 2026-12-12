@@ -16,6 +16,8 @@
     { "id": "vare.antall", "value": "Antall" },
     { "id": "antallTotalt.title", "value": "Antall totalt" },
     { "id": "fulltNavn.title", "value": "Fullt navn" },
+    { "id": "initialer.title", "value": "Initialer" },
+    { "id": "initialer.description", "value": "Regnes ut fra fornavn og etternavn" },
     { "id": "eier.title", "value": "Innsender (parti-id)" },
     { "id": "submit", "value": "Send inn" },
     { "id": "etternavn.likt", "value": "Etternavnet er likt fornavnet" },

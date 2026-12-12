@@ -12,7 +12,7 @@ import (
 // (more fields, a calculated summary). A file may differ from the example only when it is listed here with the reason;
 // any other difference is drift that nobody decided on.
 func TestFixtureAppFollowsTheExampleApp(t *testing.T) {
-	const reason = "the example has grown the summary fields (fulltNavn, eier, antallTotalt) that the .NET capture does not have"
+	const reason = "the example has grown the summary fields (fulltNavn, initialer, eier, antallTotalt) that the .NET capture does not have"
 	allowed := map[string]string{
 		"config/texts/resource.nb.json": reason,
 		"config/texts/resource.en.json": reason,

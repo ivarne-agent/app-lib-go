@@ -84,6 +84,13 @@
         "textResourceBindings": { "title": "fulltNavn.title" }
       },
       {
+        "id": "initialer",
+        "type": "Input",
+        "readOnly": true,
+        "dataModelBindings": { "simpleBinding": "initialer" },
+        "textResourceBindings": { "title": "initialer.title", "description": "initialer.description" }
+      },
+      {
         "id": "eier",
         "type": "Input",
         "readOnly": true,

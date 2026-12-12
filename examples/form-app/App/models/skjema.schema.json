@@ -14,6 +14,7 @@
     "harKommentar": { "type": "string", "enum": ["ja", "nei"] },
     "kommentar": { "type": "string", "maxLength": 500 },
     "fulltNavn": { "type": "string" },
+    "initialer": { "type": "string" },
     "eier": { "type": "string" },
     "antallTotalt": { "type": "integer" },
     "varer": {
