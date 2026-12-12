@@ -27,10 +27,12 @@ Things found or decided while the owner was away, collected in one place. Each l
 
 ## Strange things
 
-- [`dotnet-oddities.md`](dotnet-oddities.md): 93 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
+- [`dotnet-oddities.md`](dotnet-oddities.md): 141 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
   what the frontend does and what the Go port does. The frontend/backend differences in expressions and validation are reported as
   [altinn-studio#22545](https://github.com/Altinn/altinn-studio/issues/22545). Not reported anywhere yet: calculations (C1 to C10), the
-  process and workflow engine (P1 to P39), data annotations (S1 to S7), API and authorization (A1 to A12).
+  process and workflow engine (P1 to P56), data annotations (S1 to S8), API and authorization (A1 to A34), Maskinporten (M1 to M7) and the
+  frontend (F1). M1 looks like a real security bug (the whole Maskinporten response body, possibly with the token, goes into an exception
+  message) and should be reported first.
 - A code rotation can fail callbacks for good: a replica that has not read the new codes file answers 401, and the engine treats 401 as
   permanent (P33). The Go port behaves the same.
 - The Storage in the localtest stack is older than the source the design was read from: it accepts a process state change together with
@@ -45,3 +47,81 @@ Things found or decided while the owner was away, collected in one place. Each l
 
 - README open question 1 (may a second client use the engine's callback and Storage's mutation contracts while v9 is preview) is now a
   practical one: the Go runtime does use both, and a contract change on either side breaks it. See Q9 for contract tests.
+
+## M4 (2026-12-13)
+
+From the M4 result documents (`docs/m4-cypress-app-result.md`, `docs/m4-failure-paths-result.md`,
+`docs/m4-attachments-result.md`, `docs/m4-token-result.md`). The "oddities" they found are in
+[`dotnet-oddities.md`](dotnet-oddities.md) (A13 to A34, S8, M1 to M7, F1, P50 to P56).
+
+### Cypress app (`examples/expression-validation-test`)
+
+- **Frozen SSB lists.** The Go app ships a copy of SSB's `kjønn` and `kommuner` as of 2026-12-12. Keep that for test apps, or should the
+  runtime get a small code-list provider (an `options` hook, or a built-in SSB client like `Altinn.Codelists`)? Apps in production use
+  `AddAltinnCodelists` and expect current lists.
+- **Test users of the converted app.** The app has no `testData.json`, as the .NET app, so the localtest Register serves its whole seed
+  beside `go-form-app`'s two users while this app is registered (only when every app posts test data is the seed left out). Should the
+  Go example ship a `testData.json` with Ola Nordmann, to keep the user list small and deterministic?
+- **Keeping the frontend worktree.** `/home/agent/code/.worktrees/as-cypress` (altinn-studio at `c2519eb667`, with `node_modules` and the
+  Cypress 15.20.1 binary in `~/.cache/Cypress`) was kept for re-running the six tests. Remove it with
+  `git -C /home/agent/code/altinn-studio worktree remove --force /home/agent/code/.worktrees/as-cypress` when no longer needed.
+- **Instances left in Storage** (also from the attachments work). The Cypress runs and the manual walks created about 40 instances of
+  `ttd/expression-validation-test` for party 512345 that were not deleted (the specs do not clean up; the smoke scripts do). Harmless in
+  localtest.
+
+### Failure paths
+
+Defaults taken:
+
+| What | Default built | Where |
+| --- | --- | --- |
+| Test-only step retry settings (O3) | An app option, `app.WithTestStepOverride`, answered per instance and command, refused unless `ASPNETCORE_ENVIRONMENT=Development`; not the plan's two environment variables (one global setting cannot run F-d and F-e in one process) | `docs/m4-failure-paths-result.md`, "What was built" |
+| `APP_PROCESS_WAIT_TIMEOUT` | Go runtime variable, a Go duration; unset is 100 s. Not test-only (an operator may want it), but nothing sets it outside the smoke script | `internal/config/config.go` |
+| The fault wrapper | In the example app only, behind `FORMAPP_TEST_FAULTS=1` and Development; the control route has no authentication | `examples/form-app/faults.go` |
+| O1 | Nothing built: `process/resume` already resumes a failed acquire. Abandon-and-restart for a persistent cause proposed, not built | `docs/m4-failure-paths-result.md`, "O1" |
+| O2, O4 | Not in M4, as planned (the 202 path is covered by the wrapper's `defer`) | `design/m4.md` 1.4 |
+
+Strange things:
+
+- A persistent acquire failure has no way out short of `abandon` against the engine. The frontend offers none, and tells the user to contact
+  support. Should `process/resume` abandon and restart an acquire whose transition never committed? (P45 update)
+- `process/next` answers 500 the second time and 409 `resumeRequired` after a change, for the same stuck state (P50).
+- The front door answers 503 for an app that was killed, and 404 without the marker for an app that was unregistered; both are retried, so a
+  restart or redeploy during a chain is harmless (F-i, F-j). The `process/next` that was waiting at that moment answered 503 to the user (its
+  connection went with the app); the next `enriched` showed the ended instance.
+- After F-e, the resumed step shows `retryCount 0` and four errors (the engine resets the count on resume, P52).
+
+### Attachments
+
+- **Form data through `POST data/{type}`** (subforms): 501 now. Build it with prefill and `OnInstantiate`-like hooks, or keep subforms out of
+  scope?
+- **Locked elements**: .NET and Storage let a user delete or retag a locked element (A22). Mirror (done) or refuse in Go?
+- **Validation after upload/delete**: mirror .NET's "only with `ignoredValidators`" (done, A27), or always validate incrementally, which would
+  refresh attachment-only validators without a follow-up PATCH?
+- **Upload atomicity**: the element is created before the task hooks run; a hook error leaves it. Stage it (needs the `mutations` endpoint,
+  O8) or accept?
+- **PATCH got stricter**: it now runs the full `GetUpdateProblem` (PDF type, `allowedContributors`), as .NET does.
+- **A file validator in `go-form-app`** (A5's `kun-a4`): not added, since `examples/form-app` was owned by the concurrent process work. Add it
+  once that work is merged, with a smoke check on the real stack.
+
+### Token (Maskinporten)
+
+- **Selection order differs from the plan's wording.** T1 in the plan says "Maskinporten when the secrets file is configured, else
+  localtest". Implemented: localtest host first (.NET's order), then Maskinporten. With the plan's order, every localtest-v2 run would
+  switch to Maskinporten, because the runners always write a local client there. T2 already plans for this: it sets
+  `GeneralSettings__HostName` to something else.
+- **Settings names.** The brief asked for `maskinporten-settings.json` / `MaskinportenSettings__*`. The monorepo .NET reads neither name
+  directly, only `$RUNTIME_APP_SECRETS_DIR/$RUNTIME_APP_SECRETS_MASKINPORTEN_FILENAME`, by design. app-lib 8 reads
+  `{AppSettings:RuntimeSecretsDirectory}/maskinporten-settings.json`. Go follows the monorepo. Should Go also accept app-lib 8's layout, or
+  environment overrides for development?
+- **Unusable file stops the start.** Go mirrors .NET outside localtest. The alternative is to start with no source (501) and log an error.
+  Owner's call.
+- **Retry policy.** Go retries where .NET does not (see `docs/m4-token-result.md`). Is a retry on the grant wanted, given that Maskinporten
+  counts requests per client? Should the exchange's 500 be retried?
+- **No app-facing Maskinporten client.** .NET apps call `IMaskinportenClient` for their own APIs (scopes, `consumer_org`, `resource`, system
+  user, `UseMaskinportenAuthorisation`). `maskinporten.Client` could become that API. Not in M4. (Related: the row "Service owner token
+  outside localtest" above.)
+- **Never against real Maskinporten.** Any later step that wants evidence beyond the fakes, for example a test client in test Maskinporten,
+  needs the owner's explicit decision, a registered client and key handling. The token work did none of that.
+- **Report M1.** The .NET `MaskinportenClient` puts the whole response body, possibly the access token, in an exception message
+  (`dotnet-oddities.md` M1). Report it upstream, privately if the repository has a security policy?

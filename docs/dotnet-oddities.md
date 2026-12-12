@@ -2,8 +2,10 @@
 
 One list of behaviours of the .NET app library (Altinn.App.Core and Altinn.App.Api) that the Go port ran into and that
 look odd or wrong. It is meant for deciding, item by item, whether .NET should change. Some of these behaviours are
-mirrored in Go on purpose and some are not. Compiled on 2026-12-12 from the M0 to M2 notes and the reviews. Every item
-was checked again against the source.
+mirrored in Go on purpose and some are not. Compiled on 2026-12-12 from the M0 to M2 notes and the reviews, and extended
+on 2026-12-13 with the M4 items (A13 to A34, S8, M1 to M7, F1, P50 to P56) from `docs/m4-*-result.md` and
+`design/m4.md`. Every item was checked again against the source; where a line reference of an M4 note was wrong it was
+corrected, and "line not verified" marks the ones that could not be found.
 
 The frontend/backend disagreements of this list (E1 to E4, E6, E8 to E12, V1, R1, R2, L1) and the shared tests that are
 disabled for one side were reported on 2026-12-12 as
@@ -16,6 +18,10 @@ Sources and path conventions:
 - Frontend: paths are relative to `src/App/frontend/src/` of the same commit.
 - Designer's C# model generator: paths are relative to `src/Designer/backend/src/DataModeling/`.
 - Go: paths are relative to this repository.
+- The prefixes are E (expressions), L (layout), V (expression validation), R (required), S (schema and DataAnnotations),
+  T (texts), C (calculations), A (API and other), M (Maskinporten and the service owner token, from M4), F (the app
+  frontend, from M4) and P (process, workflow engine and Storage). The plan of M4 (`design/m4.md`) earmarked A27 and A28
+  for the Maskinporten logging and `?test=true`; they are M6 and M7 here, so A27 onwards are the later attachment items.
 - `Altinn.Common.PEP` (A2, A4, A5) is a NuGet package (5.0.0, `Directory.Packages.props:8`) and is not in the commit.
   Those items were read in a vendored copy of `Altinn.Authorization.PEP` whose exact version is not known.
 
@@ -72,6 +78,7 @@ Each item has a one-line statement and a block with these lines:
 | S5 | DataAnnotations | `totalDigits` is enforced by .NET only | n/a | yes |
 | S6 | DataAnnotations | `enum`, `const`, `maxItems`, `exclusiveMinimum`/`exclusiveMaximum`, `multipleOf` and `format*` are not enforced | n/a | no |
 | S7 | DataAnnotations | A schema `errorMessage` never reaches the attribute | n/a | no |
+| S8 | DataAnnotations | The generated C# property of `SF_validate-tags` is `SF_validatetags` | n/a | n/a |
 | T1 | Texts | A text resource whose value is null translates to its key | none | no |
 | C1 | Calculations | Any exception during evaluation is only logged, so a failed Storage read saves the write without the calculation | enforced for data errors (`errors/evaluation-error.json`, `errors/unknown-function.json`); none for Storage failures | yes |
 | C2 | Calculations | Every calculated form data element of the task is loaded and calculated on every write | none | yes |
@@ -95,6 +102,36 @@ Each item has a one-line statement and a block with these lines:
 | A10 | API/other | CSRF is checked only for the `AltinnStudioRuntime` cookie | n/a | no |
 | A11 | API/other | A binary data element without a file name is served inline with its stored content type | n/a | yes |
 | A12 | API/other | `GET validate` passes Storage's raw response body to the client when reading data fails | n/a | no |
+| A13 | API/other | The file name of an upload is never percent-decoded, so the frontend's encoded name is stored | n/a | no |
+| A14 | API/other | `application/octet-stream` in `allowedContentTypes` lets any upload through, and the submit check then refuses it | n/a | yes |
+| A15 | API/other | The built-in count, size, content type and scan checks run only for data types bound to the task | n/a | yes |
+| A16 | API/other | `maxCount` reached is a 409 problem, not an `uploadValidationIssues` 400 | n/a | yes |
+| A17 | API/other | The `maxSize` limit is `int` arithmetic and overflows from 2048 MB | n/a | no |
+| A18 | API/other | An upload without `Content-Length` is a 500 | n/a | no |
+| A19 | API/other | Misleading codes in the upload restriction check | n/a | yes |
+| A20 | API/other | A binary `PUT` skips most of what a `POST` does and answers 201 | n/a | not built |
+| A21 | API/other | The `dataType` check of `DELETE data/{dataGuid}` is dead | n/a | no |
+| A22 | API/other | Neither delete nor tags checks `locked` | n/a | yes |
+| A23 | API/other | Unknown ids in `enabledFileAnalysers` and `enabledFileValidators` are skipped silently | n/a | no |
+| A24 | API/other | An `allowedContributors` entry without `:` throws | n/a | no |
+| A25 | API/other | `AuthorizeAction` runs the app's user action authorizers, `AuthorizeActions` (`enriched`) does not | n/a | not checked |
+| A26 | API/other | `process/next`'s 403 has no `RequiredAuthenticationLevel`, instantiate's has | n/a | not checked |
+| A27 | API/other | Upload and delete validate only when `ignoredValidators` is given, which the frontend never sends for them | n/a | yes |
+| A28 | API/other | A `maxSize` of 0 blocks every upload in one check and means "no limit" in another | n/a | yes |
+| A29 | API/other | A pending file scan with `validationErrorOnPendingFileScan: false` gives no issue | n/a | yes |
+| A30 | API/other | The obsolete `allowedContributers` wins over `allowedContributors` when both are set | n/a | yes |
+| A31 | API/other | `SetTags` validates the tag names before it reads the instance | n/a | no |
+| A32 | API/other | `DELETE data/{id}` with no current task is a 500 | n/a | no |
+| A33 | API/other | Storage's `PUT data/{id}` writes `/filename` from the header; every upload's file name is URL-decoded | n/a | n/a |
+| A34 | API/other | The `ContentTypeNotAllowed` issue can come twice | n/a | yes |
+| M1 | Maskinporten | **Security:** the grant's error and parse paths put the whole response body, possibly the token, in the exception message | n/a | no |
+| M2 | Maskinporten | The JWK's `alg` and `use` are required, and then `alg` is ignored (always RS256) | n/a | yes |
+| M3 | Maskinporten | An authority without a trailing slash loses its last path segment in the well-known lookup | n/a | yes |
+| M4 | Maskinporten | The token endpoint is built from the authority, not taken from the well-known document | n/a | yes |
+| M5 | Maskinporten | `Ocp-Apim-Subscription-Key` is added to the exchange even when no key is configured | n/a | no |
+| M6 | Maskinporten | The debug lines log the cached token and the bearer of the exchange (masked) | n/a | not checked |
+| M7 | Maskinporten | `?test=true` on the exchange for the org `ttd` only, hard-coded | n/a | not checked |
+| F1 | Frontend | An empty integer field shows a minimum error when the form opens (Ajv `coerceTypes`) | n/a | same |
 | P1 | Process | A `reject` the BPMN does not list still abandons the task when `write` is permitted | n/a | no (design) |
 | P2 | Process | A custom action needs its own grant and a task type action grant | n/a | yes |
 | P3 | Process | A user action's data is saved before validation and stays when validation fails | n/a | n/a |
@@ -139,20 +176,29 @@ Each item has a one-line statement and a block with these lines:
 | P42 | Storage | `expectedProcessStatus` is matched case-insensitively | n/a | yes |
 | P43 | Process | A gateway loop recurses without bound | n/a | no |
 | P44 | Storage | Multipart part names are compared with their escapes intact | n/a | no |
-| P45 | Engine | A permanently failed acquire blocks the instance for good | n/a | yes |
+| P45 | Engine | A permanently failed acquire blocks the instance until it is resumed or abandoned | n/a | yes |
 | P46 | Process | The release that hard-deletes is not idempotent | n/a | yes |
 | P47 | Engine | The engine's read API hands out the sealed state | n/a | n/a |
 | P48 | Process | Reading an instance depends on the workflow engine | n/a | yes |
 | P49 | Process | The PDF file name depends on the host OS | n/a | yes |
+| P50 | Process | `process/next` after a failed acquire answers 500 `stepFailed`, not 409 `resumeRequired` | n/a | yes |
+| P51 | Engine | The attempt that exhausts a step's retries is recorded with `wasRetryable: false` | n/a | n/a |
+| P52 | Engine | A resume resets `retryCount` and `firstFailedAt` but keeps the `errorHistory` | n/a | n/a |
+| P53 | Engine | A step past `maxExecutionTime` is recorded with no status and the text of any cancellation | n/a | n/a |
+| P54 | Process | For a failed acquire, `workflow.targetTask` in `enriched` is the transition's target while the instance is in the old task | n/a | yes |
+| P55 | Process | `process/resume`'s failure answer carries the title of `process/next` | n/a | not checked |
+| P56 | Process | Stripping shadow fields drops every `null` of the model (JSON round trip) | n/a | no |
 
 Totals:
 
-- Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 7, Texts 1,
-  Calculations 10, API/other 12, Process and workflow engine 49. That is 103 in all. The P items were found while
+- Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 8, Texts 1,
+  Calculations 10, API/other 34, Maskinporten 7, Frontend 1, Process and workflow engine 56. That is 141 in all (103
+  before the M4 additions of 2026-12-13: A13 to A34, S8, M1 to M7, F1 and P50 to P56, whose `Go mirrors` column says
+  what the Go code does; "not checked" means the M4 notes only have the planning entry). The P items were found while
   designing M3 (2026-12-12), from the source and (P20, P24 to P27) from the .NET run recorded in
   `docs/m3-reference/`, and their `Go mirrors` column says what the design prescribes ("design") until the code
   exists. P28 to P49 were recorded by the M3 implementers (WP1 to WP5, 2026-12-12) while building the Go code, so
-  their `Go port:` lines say what the Go code does.
+  their `Go port:` lines say what the Go code does. P50 to P56 are from M4.
 - Shared tests:
   - C9 is enforced in full, as a recorded difference: the test's `expectsBackend` pins the C# default and its
     `expects` the frontend's kept value.
@@ -161,6 +207,7 @@ Totals:
   - E6 is pinned only in its error message.
   - V1 has a test that is disabled for the frontend.
   - The other expression, layout, validation and calculation items have no shared test.
+- M1 is the one item that looks like a real security bug (a credential in an exception message).
 
 ## Expressions
 
@@ -596,6 +643,17 @@ port replaces it with JSON Schema validation that follows the frontend (`docs/m2
 - `Go port:` differs. It uses `errorMessage` as `customTextKey`, as the frontend does.
 - `Assessment:` dead code in the generator. Low priority.
 
+### S8. The generated C# property of `SF_validate-tags` is `SF_validatetags`
+
+- `.NET:` the generated model of the test app, `src/test/apps/expression-validation-test/App/models/skjema.cs:88-90`,
+  has `SF_validatetags` (with a `ShouldSerialize` method), and the app's `logic/Validation/AllTagsValidator.cs:23`
+  reads `SF_validatetags`. The JSON property is `SF_validate-tags`. Which part of the Designer generator drops the
+  hyphen was not looked up (line not verified).
+- `Shared test:` n/a.
+- `Frontend:` uses the JSON name.
+- `Go port:` n/a; the Go code reads the JSON name (`examples/expression-validation-test/main.go`).
+- `Assessment:` not a bug, but app code ported from C# must translate property names.
+
 ## Texts
 
 ### T1. A text resource whose value is null translates to its key
@@ -930,6 +988,346 @@ can record a result for the backend alone, so an "enforced" test may pin a behav
   (`internal/api/validation.go:291-298`, `internal/api/instances_common.go:34-51`).
 - `Assessment:` an information leak of Storage's internal error text, the same pattern as A9
   (`docs/review/m2-validation-and-calculation.md`, V-5).
+
+The items A13 to A34 and S8 come from the M4 attachments work package (A1 to A5, 2026-12-13,
+`docs/m4-attachments-result.md`) and from the planning list in `design/m4.md`, part 3 and 5 (A13 to A26 were earmarked
+there; the plan's A27 and A28 are M6 and M7 below). Where the Go port line says "mirrors", the Go code does what .NET
+does on purpose. Storage paths use `ST/` for `src/platform/storage/src/Storage/`.
+
+### A13. The file name of an upload is never percent-decoded, so the frontend's encoded name is stored
+
+- `.NET:` the frontend sends `Content-Disposition: attachment; filename=<customEncodeURI(name)>`
+  (`frontend/src/core/queries/queries.ts:69`).
+  - `Altinn.App.Api/Helpers/RequestHandling/DataRestrictionValidation.cs:152-165` (`GetFileNameFromHeader`) and
+    `184-190` (`TryGetFileNameFromHeader`) take `FileNameStar ?? FileName`, trim quotes and call `AsFileName(false)`.
+    Nothing decodes.
+  - The name goes into the mutation's `Filename` (`Altinn.App.Core/Internal/Data/InstanceDataUnitOfWork.cs:956`), so
+    "Mitt vedlegg æ.pdf" is stored as `Mitt%20vedlegg%20%C3%A6.pdf`. From reading the code, not from a .NET run.
+  - Storage's legacy routes decode instead (`ST/Helpers/DataElementHelper.cs:117`, `ST/Controllers/DataController.cs:780`),
+    so the same header gives a different name by the route. See also P37 and A33.
+- `Shared test:` n/a.
+- `Frontend:` sends the encoded name (`customEncodeURI`) and shows the name the instance has.
+- `Go port:` differs. It decodes (`filename*` before `filename`, quotes trimmed, `url.PathUnescape`, the raw value when
+  it does not decode, then `/` and NUL replaced), so "Mitt vedlegg æ.pdf" is stored decoded (checked in Storage by
+  `scripts/smoke-m4-attachments.sh`). No shared test.
+- `Assessment:` probably a bug: a user sees `%20` in the file name. Not run against .NET.
+
+### A14. `application/octet-stream` in `allowedContentTypes` lets any upload through, and the submit check then refuses it
+
+- `.NET:` `Altinn.App.Api/Helpers/RequestHandling/DataRestrictionValidation.cs:128-131` accepts any content type when
+  the list contains `application/octet-stream`.
+  - `Altinn.App.Core/Features/Validation/Default/DefaultDataElementValidator.cs:36-57` compares the stored content type
+    (parameters after `;` cut off) with the list entries, case-insensitively, and has no octet-stream rule. Such an
+    element fails `ContentTypeNotAllowed` at submit.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors both (`internal/api/attachments.go`, `internal/validate/datacount.go`).
+- `Assessment:` a bug: the two checks disagree about what the list means.
+
+### A15. The built-in count, size, content type and scan checks run only for data types bound to the task
+
+- `.NET:` `Altinn.App.Core/Features/Validation/Default/DefaultTaskValidator.cs:32` loops over
+  `DataTypes.Where(et => et.IsBoundToTask(taskId))`, and `Altinn.App.Core/Features/IInstanceDataAccessor.cs:324-337`
+  (`GetDataElementsForTask`) does the same for the element checks. An attachment type with no `taskIds` gets no
+  `maxCount`, `minCount`, size or scan check from the backend.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/validate/datacount.go`; design question O11 at its default).
+- `Assessment:` a quirk. The upload route itself still enforces `maxCount` at upload time (A16).
+
+### A16. `maxCount` reached is a 409 problem, not an `uploadValidationIssues` 400
+
+- `.NET:` `Altinn.App.Core/Internal/Data/DataElementAccessChecker.cs:181-190` returns a `ProblemDetails` "Max Count
+  Exceeded" with status 409. The other upload refusals are a 400 with `uploadValidationIssues`.
+- `Shared test:` n/a.
+- `Frontend:` shows only its generic upload error for the 409.
+- `Go port:` mirrors (`internal/api/attachments.go`; the 11th upload in the smoke script gives 409).
+- `Assessment:` a quirk with a UX cost: the user is not told that the limit is reached.
+
+### A17. The `maxSize` limit is `int` arithmetic and overflows from 2048 MB
+
+- `.NET:` `Altinn.App.Api/Controllers/DataController.cs:323` and `1058` compute `dataType.MaxSize * 1024 * 1024` with
+  `MaxSize` an `int?`, before the result is widened to `long`. From 2048 MB the product wraps (not run). The
+  restriction check casts first (`Helpers/RequestHandling/DataRestrictionValidation.cs:43`,
+  `(long?)dataType?.MaxSize * 1024 * 1024`), and `DefaultDataElementValidator.cs:63` too, so the three disagree.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. The product is `int64` (`internal/appfiles/model.go:72`).
+- `Assessment:` a bug for a limit of 2 GB or more, which Storage probably refuses anyway.
+
+### A18. An upload without `Content-Length` is a 500
+
+- `.NET:` `Altinn.App.Core/Extensions/HttpContextExtensions.cs:48-49` throws
+  `InvalidOperationException("Content-Length header is missing")` in `ReadBodyAsByteArray`, used by the upload at
+  `DataController.cs:323` and the binary PUT at `1057`. A chunked body therefore gives 500.
+- `Shared test:` n/a.
+- `Frontend:` always sends a length.
+- `Go port:` differs. It reads up to the limit and answers 413 above it
+  (`scripts/smoke-m4-attachments.sh`, "chunked over the limit 413").
+- `Assessment:` a bug (a client error answered as a server error).
+
+### A19. Misleading codes in the upload restriction check
+
+- `.NET:` `Altinn.App.Api/Helpers/RequestHandling/DataRestrictionValidation.cs`:
+  - a missing `Content-Disposition` has code `ContentTypeNotAllowed` (34);
+  - a missing `Content-Type` and a `Content-Type` that does not match the extension's MIME type have code
+    `InvalidFileNameFormat` (102, 117; the comparison is at 112);
+  - a `Content-Type` with parameters (`application/pdf; x=y`) never matches the MIME map.
+- `Shared test:` n/a.
+- `Frontend:` shows the description text, which is right.
+- `Go port:` mirrors (`TestUploadRefusals`).
+- `Assessment:` a quirk. A client that switches on `code` is misled.
+
+### A20. A binary `PUT` skips most of what a `POST` does and answers 201
+
+- `.NET:` `Altinn.App.Api/Controllers/DataController.cs:1021-1097` (`PutBinaryData`) has no `filename*`
+  handling and no `AsFileName` sanitizing (`1087` uses `contentDispositionHeader.FileName`), and, from the planning
+  list and not re-checked, no 0-byte check, does not use the unit of
+  work or the data processors, and returns `Created` (1096) for a replace.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` not built. There is no binary `PUT data/{id}` route; only `PUT data/{id}/tags` exists
+  (`internal/api/attachments.go:33`).
+- `Assessment:` a quirk, probably a bug (201 for an update; no sanitizing).
+
+### A21. The `dataType` check of `DELETE data/{dataGuid}` is dead
+
+- `.NET:` `Altinn.App.Api/Controllers/DataController.cs:750` has the route `{dataGuid:guid}` only, and `765` takes
+  `[FromRoute] string? dataType = null`, which no route segment fills. The mismatch check at `779` never fires.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. The route has only `dataGuid` and there is no check.
+- `Assessment:` dead code.
+
+### A22. Neither delete nor tags checks `locked`
+
+- `.NET:` `Altinn.App.Core/Internal/Data/DataElementAccessChecker.cs:236-271` (`GetDeleteProblem`) never reads
+  `Locked`. Storage ignores the lock for both: `ST/Controllers/DataController.cs:239` (delete,
+  `IgnoreLock: true`) and `1320` (`Update`, which the tags use, `IgnoreLock = true`).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors.
+- `Assessment:` a bug if `locked` is meant to protect an element from users. Whether it is meant to is the question
+  (to-discuss, M4 attachments).
+
+### A23. Unknown ids in `enabledFileAnalysers` and `enabledFileValidators` are skipped silently
+
+- `.NET:` `Altinn.App.Core/Features/FileAnalysis/FileAnalyzerFactory.cs:27` and
+  `Altinn.App.Core/Internal/Validation/FileValidatorFactory.cs:29` filter the registered implementations by the listed
+  ids, so a misspelt id is no check at all. `Altinn.App.Core/Internal/Files/FileService.cs:25-41` runs the validators
+  with an empty analysis list when the data type enables validators but no analysers.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. An id a data type lists that nobody registered stops the start.
+- `Assessment:` a quirk: a security check can be silently off.
+
+### A24. An `allowedContributors` entry without `:` throws
+
+- `.NET:` `Altinn.App.Core/Helpers/AllowedContributorsHelper.cs:36-37`: `item.IndexOf(':')` gives -1 and
+  `item.AsSpan(0, -1)` throws `ArgumentOutOfRangeException`, which is a 500 on every request that reaches the check.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. The start is refused for an entry without `kind:`.
+- `Assessment:` a quirk of the same pattern as L2 and V4.
+
+### A25. `AuthorizeAction` runs the app's `IUserActionAuthorizerProvider`s, `AuthorizeActions` does not
+
+- `.NET:` `Altinn.App.Core/Internal/Auth/AuthorizationService.cs:84-98` (`AuthorizeAction`) runs the registered user
+  action authorizers after the PDP. `104-132` (`AuthorizeActions`, used for the `enriched` state) does not. `enriched`
+  can therefore say `authorized: true` for an action `process/next` then refuses.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` not checked in the M4 notes (the planning list only).
+- `Assessment:` an inconsistency, probably a bug.
+
+### A26. `process/next`'s 403 has no `RequiredAuthenticationLevel`, instantiate's has
+
+- `.NET:` `Altinn.App.Api/Controllers/ProcessController.cs:443-452` builds a `ProblemDetails` from the error message.
+  `Altinn.App.Api/Controllers/InstancesController.cs:2207-2214` (`Forbidden`) returns the failed obligations, where the
+  required level is. Step-up authentication therefore works at instantiation only.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` not checked in the M4 notes (the planning list only).
+- `Assessment:` an inconsistency.
+
+### A27. Upload and delete validate only when `ignoredValidators` is given, and the frontend never gives it
+
+- `.NET:` `Altinn.App.Api/Controllers/DataController.cs:379` (upload) and `818` (delete) run an incremental validation
+  only `if (ignoredValidators is not null)`. The frontend sends the parameter for tags but not for an upload or a
+  delete, so `validationIssues` is always `[]` there. A validator that depends on attachments refreshes only through the
+  frontend's follow-up PATCH, and not at all when the component has no data model binding.
+- `Shared test:` n/a.
+- `Frontend:` see above.
+- `Go port:` mirrors (`internal/api/attachments.go:430`).
+- `Assessment:` a quirk, probably unintended: the response field exists and is always empty.
+
+### A28. A `maxSize` of 0 blocks every upload in one check and means "no limit" in another
+
+- `.NET:` `Altinn.App.Api/Helpers/RequestHandling/DataRestrictionValidation.cs:43-44` gives `maxSize = 0` and refuses
+  any request with `ContentLength > 0`, and `Altinn.App.Api/Controllers/DataController.cs:323` reads at most 0 bytes.
+  `Altinn.App.Core/Features/Validation/Default/DefaultDataElementValidator.cs:61-63` treats 0 as no limit.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors both.
+- `Assessment:` a quirk.
+
+### A29. A pending file scan with `validationErrorOnPendingFileScan: false` gives no issue at all
+
+- `.NET:` `Altinn.App.Core/Features/Validation/Default/DefaultDataElementValidator.cs:87-97` adds `FileScanPending` only
+  when the flag is true; with false the element passes, not even as a warning.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (unit tested only; no file scan on localtest).
+- `Assessment:` a quirk. The name of the flag suggests an error versus a warning.
+
+### A30. The obsolete `allowedContributers` wins over `allowedContributors` when both are set
+
+- `.NET:` `Altinn.App.Core/Helpers/AllowedContributorsHelper.cs:12-19` reads the misspelt list first and the correct
+  one only when it is empty.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/appfiles/model.go:75`).
+- `Assessment:` a quirk. Someone who adds the correct list and leaves the old one keeps the old behaviour.
+
+### A31. `SetTags` validates the tag names before it reads the instance
+
+- `.NET:` `Altinn.App.Api/Controllers/DataTagsController.cs:267` checks the names and `276` then checks access. A
+  caller without access to the instance learns whether a tag name is valid (400 versus 403 or 404).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It reads the instance first (design/authorization.md).
+- `Assessment:` a small information leak, no practical weight.
+
+### A32. `DELETE data/{id}` with no current task is a 500
+
+- `.NET:` `Altinn.App.Api/Controllers/DataController.cs:797-799` throws `InvalidOperationException("Instance have no
+  process")`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It answers 409 "No current task".
+- `Assessment:` a bug (a state error answered as a server error).
+
+### A33. Storage's `PUT data/{id}` writes `/filename` from the header, and URL-decodes every upload's file name
+
+- `.NET (Storage):` `ST/Controllers/DataController.cs:1061` writes `/filename` as
+  `HttpUtility.UrlDecode(contentFileName)` on every replace, so a replace without a `Content-Disposition` clears the
+  file name. `ST/Helpers/DataElementHelper.cs:117` and `ST/Controllers/DataController.cs:780` decode the name of every
+  upload, so a client that sends a raw `a+b.pdf` gets `a b.pdf`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` the Go client sends the name percent-encoded (`storage.ContentDisposition`), checked against the localtest
+  Storage: `my file+æ.pdf` round-trips. The Go runtime has no binary replace.
+- `Assessment:` a quirk of the same kind as P37.
+
+### A34. The `ContentTypeNotAllowed` issue can come twice
+
+- `.NET:` `Altinn.App.Core/Features/Validation/Default/BuiltInValidationIssues.cs:46-51` documents that
+  `MimeTypeValidator` in `Altinn.FileAnalyzers` raises the same code and text key, for the content type it detects in
+  the file. An element can therefore get two issues with one code and key.
+- `Shared test:` n/a.
+- `Frontend:` shows both messages.
+- `Go port:` mirrors; the Go runtime has no `MimeTypeValidator`.
+- `Assessment:` a quirk.
+
+## Maskinporten and service owner token
+
+Found while porting the Maskinporten client (M4 token work package, 2026-12-13, `docs/m4-token-result.md`). Paths are
+relative to `src/App/backend/src/Altinn.App.Core/` unless they start with `src/`. The Go code is in
+`internal/platform/maskinporten/`. None of this was run against a real Maskinporten. The plan's items A27 and A28
+(`design/m4.md`) are M6 and M7 here.
+
+### M1. SECURITY: the error and parse paths of the grant put the whole response body in the exception message
+
+- `.NET:` `Features/Maskinporten/MaskinportenClient.cs:446-448` (a non-2xx answer) builds
+  `Maskinporten authentication failed with status code ...: {content}`, and `456-459` (a body that does not
+  deserialize) builds `Maskinporten replied with invalid JSON formatting: {content}`, where `content` is the whole
+  response body read at `440`.
+  - `MaskinportenTokenResponse` (`Features/Maskinporten/Models/MaskinportenTokenResponse.cs:14-35`) has `required`
+    `access_token`, `token_type`, `expires_in` and `scope`. A 2xx answer with a valid token and, for example, no
+    `scope` fails the deserialization with a `JsonException`, and the catch at `454` puts the body, including the
+    access token in clear, in the exception message. The message ends up in whatever logs the exception.
+  - The only mask is `JwtToken.ToString` (`Models/JwtToken.cs:103`), which is not used on a raw string.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It keeps the status, the OAuth `error` and a clipped `error_description`, never the body
+  (`TestBadResponsesDoNotLeak`).
+- `Assessment:` looks like a real security bug: a credential in the logs (compare the information leaks A9 and A12). It needs a malformed answer from Maskinporten, so the
+  likelihood is low and the impact is a valid token (short lived, typically 120 s) in a log.
+
+### M2. The JWK's `alg` and `use` are required, and then `alg` is ignored
+
+- `.NET:` `Features/Maskinporten/Models/MaskinportenSettings.cs:172-194` (`Validate`) refuses a JWK with an empty
+  `use` or `alg` (all twelve members are required), but `Features/Maskinporten/MaskinportenClient.cs:403` always signs
+  with `SecurityAlgorithms.RsaSha256`. Captured: a JWK with `"alg":"RS512"` gives a header with `RS256`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors both (`internal/platform/maskinporten/settings.go:52`, RS256 always, `client.go:209`).
+- `Assessment:` a quirk. The required `alg` suggests a choice that does not exist.
+
+### M3. An authority without a trailing slash loses its last path segment in the well-known lookup
+
+- `.NET:` `Features/Maskinporten/MaskinportenClient.cs:635`:
+  `new Uri(new Uri(authority), ".well-known/oauth-authorization-server")`. `https://host/maskinporten` resolves to
+  `https://host/.well-known/...`, the fetch fails, and the fallback (`GetAuthorityFallback`, `621-625`) adds the
+  slash. The token URL uses `Settings.Authority.Trim('/') + "/token"` (`247`), so the two disagree about what the
+  authority is. The token notes cite `LT/CONVENTIONS.md:444` (localtest) for a warning that "the trailing slash
+  matters"; that file was not opened (line not verified).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`TestAuthorityWithoutTrailingSlash`).
+- `Assessment:` a quirk that gives a wrong `aud` whenever the issuer is not the authority.
+
+### M4. The token endpoint is built from the authority, not taken from the well-known document
+
+- `.NET:` `Features/Maskinporten/MaskinportenClient.cs:247` builds `{authority}/token`, although the document it
+  fetches for `aud` carries `token_endpoint`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/platform/maskinporten/client.go:179`).
+- `Assessment:` a quirk. It works for Maskinporten's own layout and for localtest's fake.
+
+### M5. `Ocp-Apim-Subscription-Key` is added to the exchange even when no key is configured
+
+- `.NET:` `Features/Maskinporten/MaskinportenClient.cs:302-305` calls `TryAddWithoutValidation` with
+  `_platformSettings.SubscriptionKey` unconditionally. Whether a null or empty value sends an empty header was not
+  verified at runtime.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. The header is sent only when set, as by the other Go platform clients.
+- `Assessment:` probably harmless; inconsistent with the other clients.
+
+### M6. The debug lines log the cached token and the bearer of the exchange (masked)
+
+- `.NET:` `Features/Maskinporten/MaskinportenClient.cs:216` logs the cached token, `245` the grant assertion
+  (`Mask(jwtGrant)`), and `288-291` the Maskinporten bearer. All are `JwtToken` values, whose `ToString`
+  (`Models/JwtToken.cs:103`) prints header and payload and `<masked>` for the signature; `MaskinportenTokenResponse.ToString`
+  (`Models/MaskinportenTokenResponse.cs:39-42`) goes through the same masking. The token cannot be used from the log,
+  but its claims are readable. M1 is the real leak. (The plan's A27.)
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` not checked for logging.
+- `Assessment:` a quirk; settled as far as the source shows.
+
+### M7. `?test=true` on the exchange for the org `ttd` only, hard-coded
+
+- `.NET:` `Features/Maskinporten/MaskinportenClient.cs:294-297` adds `?test=true` when `IsTestOrg` (`379`), which is
+  `string.Equals(org, "ttd", OrdinalIgnoreCase)`. (The plan's A28.)
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` not checked in the result notes (the planning list only).
+- `Assessment:` a quirk. Another test org gets production exchange.
+
+## Frontend
+
+### F1. An empty integer field shows a minimum error when the form opens
+
+- `.NET:` n/a. The data from the backend has `"alder": null`, in both runtimes. The frontend's schema validation runs
+  Ajv with `coerceTypes: true` (`frontend/src/features/validation/schemaValidation/schemaValidationUtils.ts:17`),
+  which turns `null` into `0` for `type: integer`.
+- `Shared test:` n/a (outside expressions); the Cypress tests only look at the field after typing, so they pass.
+- `Frontend:` the untouched "Alder" field is marked invalid with "Minste gyldig tall er 15" as soon as the form opens.
+- `Go port:` the same as .NET: it sends `null` (`docs/m4-cypress-app-result.md`).
+- `Assessment:` a frontend bug or quirk with a user-visible effect. It does not depend on the backend.
 
 ## Process and workflow engine
 
@@ -1431,7 +1829,7 @@ but are part of the same contract.
   escaped name (PP-3).
 - `Assessment:` a quirk; only a part name with a quote or backslash is affected.
 
-### P45. A permanently failed acquire blocks the instance for good
+### P45. A permanently failed acquire blocks the instance until it is resumed or abandoned
 
 - `.NET:` the acquire workflow uses the default `DependsOnHeads = true`
   (`Internal/WorkflowEngine/Models/Engine/WorkflowRequest.cs:64`, built at
@@ -1443,6 +1841,12 @@ but are part of the same contract.
 - `Frontend:` -
 - `Go port:` mirrors; PA-1 is one way to trigger it.
 - `Assessment:` a quirk of the design; recovery needs an explicit resume.
+- `Update (M4):` measured on 2026-12-13 (F-c and F-c2 of `docs/m4-failure-paths-result.md`), the instance is not blocked
+  for good. `process/resume` reruns the failed acquire and recovers when the cause is gone
+  (`Internal/Process/ProcessEngine.cs:242-330`, which resumes the failed workflow whatever it is). It stays blocked
+  only when the cause is in what was enqueued (token, state, payload). `cancel` refuses a `Failed` workflow;
+  `abandon` releases the idempotency key (`src/Runtime/workflow-engine/src/WorkflowEngine.Data/Repository/EngineRepository.Writes.cs:2264-2293`),
+  so the next `process/next` from the same version starts afresh. The planning item P41 of `design/m4.md` is this one.
 
 ### P46. The release that hard-deletes is not idempotent
 
@@ -1484,6 +1888,90 @@ but are part of the same contract.
 - `Frontend:` -
 - `Go port:` replaces `/` and NUL, as on Linux.
 - `Assessment:` a quirk; the same instance can get another file name on another OS.
+
+The items P50 to P56 come from the M4 failure-path work package (`docs/m4-failure-paths-result.md`, P50 to P54), from
+the planning list (`design/m4.md`, P55) and from the converted test app (`docs/m4-cypress-app-result.md`, P56). Engine
+and Storage paths are repository-relative as above; `NET/` is `src/App/backend/src/Altinn.App.Core/`.
+
+### P50. `process/next` after a failed acquire answers 500 `stepFailed`, not 409 `resumeRequired`
+
+- `.NET:` `Internal/Process/ProcessEngine.cs:420-430` reads the blocking status from Storage only, and
+  `1244-1269` (`CreateProcessStatusBlockedResult`) asks the engine for the task status. After a failed acquire the
+  instance is still `idle` in Storage, so the gate lets the call through, the same enqueue key gets the failed
+  workflow back (P45), and the answer is 500 `stepFailed`. After any other failure it is 409 `resumeRequired`.
+  Measured in F-c.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`processIdle`).
+- `Assessment:` an inconsistency: the same stuck state gives 500 the second time and 409 after a change.
+
+### P51. The attempt that exhausts a step's retries is recorded with `wasRetryable: false`
+
+- `.NET:` `src/Runtime/workflow-engine/src/WorkflowEngine.Core/WorkflowHandler.cs:414-423` (no more retries) records
+  `WasRetryable: false` although the step failed with a retryable status (500). Compare `363-372` (a critical error,
+  also false) and `402-404` (a retry, true). F-e shows `[(500,True)]*3 + [(500,False)]`. A reader cannot tell "the
+  app said permanent" from "the retries ran out" from the last entry.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a (the engine is shared).
+- `Assessment:` a quirk that hides the cause.
+
+### P52. A resume resets `retryCount` and `firstFailedAt` of the steps but keeps their `errorHistory`
+
+- `.NET:` `src/Runtime/workflow-engine/src/WorkflowEngine.Data/Repository/EngineRepository.Writes.cs:2040-2052` resets
+  `requeue_count`, `first_failed_at` and the defer columns of every non-completed step, and nothing resets the error
+  history. After F-e's resume the step reads `retryCount 0` with four errors.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a (the engine is shared).
+- `Assessment:` a quirk.
+
+### P53. A step that runs past `maxExecutionTime` is recorded with no status and the text of any cancellation
+
+- `.NET:` `src/Runtime/workflow-engine/src/WorkflowEngine.Core/WorkflowExecutor.cs:306-315` cancels a linked token
+  after the timeout. The engine's own token is not cancelled, so the `OperationCanceledException` falls to the
+  generic catch at `177-181`, which returns `RetryableError(e)`: `httpStatusCode: null` and "The operation was
+  canceled." (F-g), the same as any other cancellation. The notes cited `61-67`, which is the check for an invalid
+  timeout value; corrected here.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a (the engine is shared).
+- `Assessment:` a quirk; a timeout cannot be told from a cancellation.
+
+### P54. For a failed acquire, `workflow.targetTask` in `enriched` is the transition's target while the instance is still in the old task
+
+- `.NET:` `Internal/WorkflowEngine/WorkflowEngineService.cs:201` (`ResolveWorkflowTaskStatus`), `306-307` and
+  `726-742` (`ExtractTargetTask`, the failed head's `processNextTargetTask` label) give `Task_Pdf` while the instance
+  is in `Task_1`. The frontend correctly treats the task as not owned by the current task, but the field reads as if the
+  instance were there.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`resolveWorkflowStatus`).
+- `Assessment:` a quirk.
+
+### P55. `process/resume`'s failure answer carries the title of `process/next`
+
+- `.NET:` `Altinn.App.Api/Controllers/ProcessController.cs:403` (`GetResultForError`) writes the fixed title
+  "Something went wrong while moving to the next task.", and `ResumeCurrentTask` uses the same function (`291`). The
+  planning list gave line 401; the title is on 403.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` not checked in the M4 notes (planning list only).
+- `Assessment:` a quirk. Planning item P40 of `design/m4.md` is this one; its P41 is P45 above.
+
+### P56. Stripping shadow fields drops every `null` of the model, and is done by a JSON round trip
+
+- `.NET:` `Altinn.App.Core/Helpers/JsonSerializerIgnorePrefix.cs:31` serializes with
+  `DefaultIgnoreCondition = WhenWritingNull` and deserializes back. For a C# model the nulls come back as nulls, so it
+  is a no-op for them. The caller's comment says "TODO: Use reflection or code generation instead of JsonSerializer"
+  (`Altinn.App.Core/Internal/WorkflowEngine/Commands/ProcessNext/TaskEnd/CommonTaskFinalization.cs:127`). A
+  port that strips on JSON must not copy the null dropping by accident, or must when stored JSON is compared. See also
+  P9.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It sets every property with the prefix to null at any depth
+  (`formdata.Document.RemovePrefixed`), which keeps the stored shape complete.
+- `Assessment:` a quirk.
 
 ## Dropped candidates
 
