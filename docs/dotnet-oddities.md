@@ -122,14 +122,27 @@ Each item has a one-line statement and a block with these lines:
 | P25 | Process | An action no task declares is accepted when the PDP permits it and `write` (captured) | n/a | no (design) |
 | P26 | Process | Localtest: a new service owner token before every call (captured) | n/a | no (design) |
 | P27 | Storage | `process/history` shows only the last visit of each task, `occured` = process start (captured) | n/a | yes (design) |
+| P28 | Process | `processTasks` lists user tasks first, then service tasks, whatever the file order | n/a | yes |
+| P29 | Process | A `reject` action with surrounding whitespace in the BPMN is not recognised | n/a | no |
+| P30 | Process | A gateway `default` that names no outgoing flow is silently no default | n/a | no |
+| P31 | Process | A flow to a non-existent element is dropped, and the transition then fails with a 500 | n/a | no |
+| P32 | Process | A gateway without conditions and without outgoing flows yields nothing instead of failing | n/a | no |
+| P33 | Process | A code rotation can fail callbacks permanently across replicas | n/a | yes |
+| P34 | Process | A broken reloaded app codes file makes every mint and callback throw (500), not 401 (from code, not run) | n/a | no |
+| P35 | Process | `ListWorkflows` fetches every workflow with its full state | n/a | no |
+| P36 | Process | The callback token and the callback state are signed with the same key, without domain separation | n/a | yes |
+| P37 | Storage | Storage URL-decodes a multipart part's file name | n/a | n/a |
+| P38 | Storage | `PUT datavalues` bypasses the processing lock and the versions | n/a | yes |
+| P39 | Storage | A mutation's instance events may omit `instanceId`; `PUT process/instanceandevents` requires it | n/a | no |
 
 Totals:
 
 - Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 7, Texts 1,
-  Calculations 10, API/other 12, Process and workflow engine 27. That is 81 in all. The P items were found while
+  Calculations 10, API/other 12, Process and workflow engine 39. That is 93 in all. The P items were found while
   designing M3 (2026-12-12), from the source and (P20, P24 to P27) from the .NET run recorded in
   `docs/m3-reference/`, and their `Go mirrors` column says what the design prescribes ("design") until the code
-  exists.
+  exists. P28 to P39 were recorded by the M3 implementers (WP1 to WP3, 2026-12-12) while building the Go code, so
+  their `Go port:` lines say what the Go code does.
 - Shared tests:
   - C9 is enforced in full, as a recorded difference: the test's `expectsBackend` pins the C# default and its
     `expects` the frontend's kept value.
@@ -1209,6 +1222,144 @@ but are part of the same contract.
 - `Frontend:` does not call it.
 - `Go port:` mirrors (pass-through).
 - `Assessment:` looks like a bug in Storage's mapping; the helper was not read.
+
+### P28. `processTasks` is ordered by element type, not by file order
+
+- `.NET:` `Internal/Process/ProcessReader.cs:65` returns `[.. Tasks, .. ServiceTasks]`, so a service task that comes
+  before a user task in the file is listed after it.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors.
+- `Assessment:` a quirk; it matters only where something reads the list as the order of the process.
+
+### P29. A `reject` action with surrounding whitespace is not recognised
+
+- `.NET:` `Internal/Process/ProcessReaderExtensions.cs:22` compares the raw XML text of `<altinn:action>` with the
+  action; `<altinn:action> reject </altinn:action>` does not allow reject. Found by reading the code, not by a run.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: action ids are trimmed (existing `appfiles` behaviour).
+- `Assessment:` a quirk that a hand-edited BPMN file can hit.
+
+### P30. A gateway `default` that names no outgoing flow is silently no default
+
+- `.NET:` `Internal/Process/ProcessNavigator.cs:92` finds no flow for the id and goes on without a default; the gateway
+  fails only when no condition holds (`:136-141`). `ProcessTaskConfigurationValidationService.cs`
+  `ValidateExclusiveGateways` uses the same lookup (`:251`) and does not report it.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: startup refuses it.
+- `Assessment:` a quirk: a typo in `default` is found only on the request where it matters.
+
+### P31. A flow to a non-existent element is dropped, and the transition then fails with a 500
+
+- `.NET:` `Internal/Process/ProcessReader.cs:176-179` adds nothing for a `targetRef` that matches no element. When that
+  leaves no next element, `ProcessEngine.cs:862-864` throws "Next process element was unexpectedly null".
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: startup refuses it.
+- `Assessment:` a quirk: a broken BPMN file is found at the first transition, with a message that does not name the flow.
+
+### P32. A gateway without conditions and without outgoing flows yields nothing instead of failing
+
+- `.NET:` `Internal/Process/ProcessNavigator.cs:136-141` throws for an empty choice only when a gateway filter ran; a
+  gateway that has no filter and no flows takes no flow (`:142-145`). The caller ends in the same "unexpectedly null"
+  as P31.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: the error names the gateway.
+- `Assessment:` a quirk of the same kind as P31.
+
+### P33. A code rotation can fail callbacks permanently across replicas
+
+- `.NET:` `Internal/WorkflowEngine/Authentication/WorkflowCallbackSecretProvider.cs:31-45` signs with the first
+  unexpired code in file order; `AppCode.IssuedAt` (`Infrastructure/Clients/Secrets/AppCodesSettings.cs:14`) is read
+  nowhere. The secret file is polled, so replicas see a rotation at different times. A token minted by a pod with the
+  new code whose callback lands on a pod without it fails the `secret_id` lookup and gets 401
+  (`WorkflowCallbackTokenValidator.cs:97-105`), and the engine treats a 401 as permanent
+  (`src/Runtime/workflow-engine-app/src/WorkflowEngine.App/Commands/AppCommand/AppCommand.cs:219-224`, `CriticalError`).
+  Only a rotation that adds the new code below the old one first and moves it up later is safe; nothing in the code
+  says so. From reading the code, not from a run.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (file order, `IssuedAt` unused).
+- `Assessment:` a quirk with a failure mode that is likely only during a rotation, and the rule is undocumented.
+
+### P34. A broken reloaded app codes file makes every mint and callback throw, not answer 401
+
+- `.NET:` the validator is `IValidateOptions<AppCodesSettings>` with `ValidateOnStart`
+  (`Internal/WorkflowEngine/DependencyInjection/ServiceCollectionExtensions.cs:45-47`), and the file reloads on change
+  (`Internal/ProvisionedSecrets/ProvisionedSecrets.cs:107-108`). After a reload that fails validation,
+  `IOptionsMonitor.CurrentValue` throws `OptionsValidationException`. The token validator
+  (`WorkflowCallbackTokenValidator.cs:67`) and the state signer (`Internal/WorkflowEngine/WorkflowStateSigner.cs:83`)
+  catch only `WorkflowCallbackSecretNotFoundException`, so callbacks answer 500 (retried for a day) and `process/next`
+  fails when it enqueues. From reading the code, not from a run.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: it keeps the last valid codes and reports the reload error.
+- `Assessment:` looks like a bug: startup validation is fail-fast, but a reload has no fallback.
+
+### P35. `ListWorkflows` fetches every workflow with its full state
+
+- `.NET:` `Internal/WorkflowEngine/Http/WorkflowEngineClient.cs:415-450` (`BuildListWorkflowsUrl`) never sends
+  `includeState`, and the engine defaults it to true
+  (`src/Runtime/workflow-engine/src/WorkflowEngine.Core/Endpoints/EngineEndpoints.cs:550`). Every
+  `GET workflows?collectionKey=` after a `process/next` therefore carries the `initialState` of every workflow and the
+  `stateOut` of every step of the instance's history. In the capture the answers were 18 KB after instantiation and 53
+  KB and 84 KB later (raw log seq 37, 117, 156; sizes from the notes, not measured again), and they grow with every
+  transition. The app reads only the statuses.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: it sends `includeState=false`.
+- `Assessment:` a performance quirk that grows with the history of the instance.
+
+### P36. The callback token and the callback state are signed with the same key, without domain separation
+
+- `.NET:` the token is HMAC-SHA256 under the raw code bytes (`WorkflowCallbackTokenGenerator.cs:48-49`); the
+  callback-state signature uses the same key, because its domain has no tag "so old state blobs still verify"
+  (`Internal/WorkflowEngine/WorkflowStateSigner.cs:128-135`). A JWT signing input cannot parse as a state payload (JSON)
+  or the reverse, so it is not exploitable today.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors, for compatibility.
+- `Assessment:` a quirk: the mailbox domain already has the separation, and the callback state does not.
+
+### P37. Storage URL-decodes a multipart part's file name
+
+- `Storage:` `src/platform/storage/src/Storage/Controllers/InstanceMutationsController.cs:1601` applies
+  `HttpUtility.UrlDecode` to `ContentDispositionHeaderValue.GetFilename()`, which has already decoded `filename*` (the
+  latter from the notes; not checked in the framework). A part named `a+b%41.pdf` without a `filename` in the JSON is
+  stored as `a bA.pdf` (run against Storage, `TestIntegrationPartFileNameIsURLDecoded`). The vendored copy has it at
+  `:1634`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: the Go commands put the file name in the JSON create, which wins
+  (`FirstNonEmpty(create.Filename, staged.FileName)`, `:1075`), as .NET's saves do.
+- `Assessment:` latent in .NET, whose saves send the file name in the JSON; a client that relies on the part header
+  gets a changed name.
+
+### P38. `PUT datavalues` bypasses the processing lock and the versions
+
+- `Storage:` `src/platform/storage/src/Storage/Controllers/InstancesController.cs:1073` (the doc comment of the action
+  at `:1085`): it "applies only the supplied keys, including while the process is processing, without advancing either
+  storage version". The notes say every other single-purpose write is refused during `processing` and that a
+  mutation's `dataValues` moves the instance version; both are from the notes and the run, and the refusals were not
+  read again.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors, in the fake Storage: `UpdateDataValues` works while processing and counts no version.
+- `Assessment:` a quirk that is documented in the code: a data value written by another caller during a transition is
+  invisible to the version fences.
+
+### P39. A mutation's instance events may omit `instanceId`; `PUT process/instanceandevents` requires it
+
+- `Storage:` `src/platform/storage/src/Storage/Controllers/InstanceMutationsController.cs:395-396` compares the
+  `instanceId` of an event only when it is not null; `ProcessController.cs:334-336` answers 400 "Missing instance ID in
+  InstanceEvent" when it is empty.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: the client sets `instanceId` on both paths.
+- `Assessment:` a quirk: two Storage endpoints that take the same event type disagree on what is required.
 
 ## Dropped candidates
 
