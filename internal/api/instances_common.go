@@ -12,6 +12,7 @@ import (
 	"altinn.studio/app-lib-go/instance"
 	"altinn.studio/app-lib-go/internal/auth"
 	"altinn.studio/app-lib-go/internal/httpx"
+	"altinn.studio/app-lib-go/internal/platform/storage"
 )
 
 // needAuth returns the caller or answers 401 (the controllers are [Authorize]d).
@@ -77,17 +78,31 @@ func writeInstanceNotFound(w http.ResponseWriter, what string) {
 // when Storage does not know the guid; answering 403 instead would tell a caller that a guid exists under another
 // party or app, which nothing needs. Everything after this call uses the fetched instance's id.
 func (s *Server) loadInstance(w http.ResponseWriter, r *http.Request) (instanceRef, bool) {
+	ref, _, ok := s.loadInstanceWith(w, r, func(ctx context.Context, id string) (*instance.Instance, storage.Versions, error) {
+		in, err := s.storage.GetInstance(ctx, id)
+		return in, storage.Versions{}, err
+	})
+	return ref, ok
+}
+
+// loadInstanceVersioned is loadInstance with Storage's version headers, which fence the process transition.
+func (s *Server) loadInstanceVersioned(w http.ResponseWriter, r *http.Request) (instanceRef, storage.Versions, bool) {
+	return s.loadInstanceWith(w, r, s.storage.GetInstanceVersioned)
+}
+
+func (s *Server) loadInstanceWith(w http.ResponseWriter, r *http.Request,
+	get func(ctx context.Context, id string) (*instance.Instance, storage.Versions, error)) (instanceRef, storage.Versions, bool) {
 	partyID, err := strconv.Atoi(r.PathValue("partyId"))
 	instanceGUID := r.PathValue("instanceGuid")
 	if err != nil || !guid.Valid(instanceGUID) {
 		writeProblem(w, http.StatusNotFound, "", nil)
-		return instanceRef{}, false
+		return instanceRef{}, storage.Versions{}, false
 	}
 	pathID := strconv.Itoa(partyID) + "/" + instanceGUID
-	in, err := s.storage.GetInstance(r.Context(), pathID)
+	in, versions, err := get(r.Context(), pathID)
 	if err != nil {
 		s.storageError(w, r, fmt.Errorf("reading instance %s: %w", pathID, err), "instance "+pathID)
-		return instanceRef{}, false
+		return instanceRef{}, storage.Versions{}, false
 	}
 	idParty, idGUID, idErr := instance.SplitID(in.ID)
 	ownerParty, ownerErr := strconv.Atoi(in.InstanceOwner.PartyID)
@@ -95,7 +110,7 @@ func (s *Server) loadInstance(w http.ResponseWriter, r *http.Request) (instanceR
 		in.AppID != s.files.Org()+"/"+s.files.App() {
 		s.log.InfoContext(r.Context(), "instance does not belong to the path", "path", pathID, "instance", in.ID)
 		writeInstanceNotFound(w, "instance "+pathID)
-		return instanceRef{}, false
+		return instanceRef{}, storage.Versions{}, false
 	}
-	return instanceRef{PartyID: ownerParty, GUID: idGUID, Inst: in}, true
+	return instanceRef{PartyID: ownerParty, GUID: idGUID, Inst: in}, versions, true
 }

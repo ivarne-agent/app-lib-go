@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -14,11 +15,17 @@ import (
 
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/authorization"
 	"altinn.studio/app-lib-go/internal/config"
 	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
+	"altinn.studio/app-lib-go/internal/platform/orgtoken"
+	"altinn.studio/app-lib-go/internal/platform/pdf"
 	"altinn.studio/app-lib-go/internal/platform/profile"
 	"altinn.studio/app-lib-go/internal/platform/register"
 	"altinn.studio/app-lib-go/internal/platform/storage"
+	"altinn.studio/app-lib-go/internal/platform/workflowengine"
+	"altinn.studio/app-lib-go/internal/process"
+	"altinn.studio/app-lib-go/internal/workflow"
 )
 
 // Deps is everything the handlers need. Frontend and Refresher are optional.
@@ -33,8 +40,8 @@ type Deps struct {
 	// Refresher exchanges tokens for keepAlive; defaults to platform Authentication.
 	Refresher TokenRefresher
 
-	// Platform clients. Every call acts with the token of the current request; the runtime never calls the PDP
-	// (design/authorization.md). Nil clients make the routes that need them answer 501.
+	// Platform clients. Every call from a user request acts with the token of that request; the workflow engine
+	// callbacks act with the service owner token of OrgToken. Nil clients make the routes that need them answer 501.
 	Storage  storage.API
 	Register register.Client
 	Profile  profile.Client
@@ -43,6 +50,28 @@ type Deps struct {
 	Hooks DataHooks
 	// Orgs supplies orgName and orgLogoUrl of the global data. Nil leaves both out.
 	Orgs OrgDirectory
+
+	// Process is the checked process definition. Nil builds it from Files.
+	Process *process.Model
+	// Engine is the workflow engine; Codes are the WorkflowEngineCallback codes; OrgToken gives the service owner
+	// token of the callbacks and the gateway reads. The process routes answer 501 without all three.
+	Engine   workflowengine.API
+	Codes    workflow.Codes
+	OrgToken orgtoken.Source
+	// PDF renders the pdf service task. Nil fails that step (retried by the engine).
+	PDF PDFGenerator
+	// Authorizer is the PDP for the action check of process next and the task flags (design/process.md D4). Nil
+	// assumes every action is permitted, as the task flags did before M3.
+	Authorizer authorization.Authorizer
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
+	// WaitTimeout bounds the wait for a workflow chain (default 100 s, as .NET).
+	WaitTimeout time.Duration
+}
+
+// PDFGenerator is the PDF generator client (*pdf.Client).
+type PDFGenerator interface {
+	Generate(ctx context.Context, r pdf.Request) ([]byte, error)
 }
 
 // Server holds the dependencies; it has no state of its own besides the CSRF key.
@@ -65,6 +94,15 @@ type Server struct {
 
 	logic *formLogic
 
+	process     *process.Model
+	engine      workflowengine.API
+	codes       workflow.Codes
+	orgToken    orgtoken.Source
+	pdf         PDFGenerator
+	authz       authorization.Authorizer
+	now         func() time.Time
+	waitTimeout time.Duration
+
 	reported sync.Map // form data reports already logged, by data type and message
 }
 
@@ -79,9 +117,24 @@ func New(d Deps) (http.Handler, error) {
 		return nil, fmt.Errorf("parsing index template: %w", err)
 	}
 	s := &Server{cfg: d.Config, files: d.Files, log: d.Log, frontend: d.Frontend, refresher: d.Refresher, csrf: c, index: idx,
-		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks, orgs: d.Orgs}
+		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks, orgs: d.Orgs,
+		process: d.Process, engine: d.Engine, codes: d.Codes, orgToken: d.OrgToken, pdf: d.PDF, authz: d.Authorizer,
+		now: d.Now, waitTimeout: d.WaitTimeout}
 	if s.logic, err = newFormLogic(d.Files, d.Log); err != nil {
 		return nil, fmt.Errorf("app files: %w", err)
+	}
+	if s.process == nil && d.Files.Process() != nil {
+		// app.New refuses to start with a process.bpmn that fails the checks; a handler built without it serves
+		// everything but the process routes.
+		if s.process, err = NewProcessModel(d.Files); err != nil {
+			s.log.Error("config/process/process.bpmn fails the process checks: the process routes are disabled", "error", err)
+		}
+	}
+	if s.now == nil {
+		s.now = time.Now
+	}
+	if s.waitTimeout <= 0 {
+		s.waitTimeout = defaultWaitTimeout
 	}
 	if s.hooks == nil {
 		s.hooks = noHooks{}
@@ -149,6 +202,8 @@ func (s *Server) routes(mux router) {
 
 	// Instances, data and parties.
 	s.instanceRoutes(mux, p)
+	// The process and the workflow engine's callbacks.
+	s.processRoutes(mux, p)
 
 	for _, st := range stubs {
 		method, path, _ := cutSpace(st.pattern)

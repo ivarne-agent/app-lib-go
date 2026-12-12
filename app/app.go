@@ -24,20 +24,29 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"altinn.studio/app-lib-go/internal/api"
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/authorization"
 	"altinn.studio/app-lib-go/internal/config"
+	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
 	"altinn.studio/app-lib-go/internal/platform/accesstoken"
+	"altinn.studio/app-lib-go/internal/platform/orgtoken"
+	"altinn.studio/app-lib-go/internal/platform/pdf"
 	"altinn.studio/app-lib-go/internal/platform/profile"
 	"altinn.studio/app-lib-go/internal/platform/register"
 	"altinn.studio/app-lib-go/internal/platform/storage"
+	"altinn.studio/app-lib-go/internal/platform/workflowengine"
+	"altinn.studio/app-lib-go/internal/process"
+	"altinn.studio/app-lib-go/internal/workflow"
 )
 
 // shutdownTimeout is the .NET app's graceful shutdown timeout (ConfigureGracefulShutdown).
@@ -119,6 +128,13 @@ func New(opts ...Option) (*App, error) {
 		frontend = os.DirFS(cfg.FrontendDist)
 	}
 
+	var model *process.Model
+	if files.Process() != nil {
+		if model, err = api.NewProcessModel(files); err != nil {
+			return nil, fmt.Errorf("config/process/process.bpmn: %w", err)
+		}
+	}
+
 	pc, err := newPlatformClients(cfg, files, log)
 	if err != nil {
 		return nil, err
@@ -132,17 +148,23 @@ func New(opts ...Option) (*App, error) {
 		o.platform(&pc)
 	}
 	h, err := api.New(api.Deps{
-		Config:    cfg,
-		Files:     files,
-		Validator: auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
-		Log:       log,
-		Frontend:  frontend,
-		Storage:   pc.storage,
-		Register:  pc.register,
-		Profile:   pc.profile,
-		Parties:   pc.parties,
-		Orgs:      api.NewCDNOrgs(files.Org(), cfg.OrgListURL),
-		Hooks:     a.registry(),
+		Config:     cfg,
+		Files:      files,
+		Validator:  auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
+		Log:        log,
+		Frontend:   frontend,
+		Storage:    pc.storage,
+		Register:   pc.register,
+		Profile:    pc.profile,
+		Parties:    pc.parties,
+		Orgs:       api.NewCDNOrgs(files.Org(), cfg.OrgListURL),
+		Hooks:      a.registry(),
+		Engine:     pc.engine,
+		Codes:      pc.codes,
+		OrgToken:   pc.orgToken,
+		PDF:        pc.pdf,
+		Authorizer: pc.authorizer,
+		Process:    model,
 	})
 	if err != nil {
 		return nil, err
@@ -218,12 +240,18 @@ func (a *App) Run(ctx context.Context) error {
 	return nil
 }
 
-// platformClients are the clients of the Altinn platform that the handlers use.
+// platformClients are the clients of the Altinn platform that the handlers use. The process clients are nil when
+// their configuration is missing; the process routes then answer 501.
 type platformClients struct {
-	storage  storage.API
-	register register.Client
-	profile  profile.Client
-	parties  accessmanagement.Client
+	storage    storage.API
+	register   register.Client
+	profile    profile.Client
+	parties    accessmanagement.Client
+	engine     workflowengine.API
+	codes      workflow.Codes
+	orgToken   orgtoken.Source
+	pdf        api.PDFGenerator
+	authorizer authorization.Authorizer
 }
 
 // newPlatformClients builds the clients from the configuration. Storage takes the token of the request from the
@@ -257,7 +285,60 @@ func newPlatformClients(cfg config.Config, files interface {
 	if err != nil {
 		return platformClients{}, fmt.Errorf("access management client: %w", err)
 	}
-	return platformClients{storage: st, register: reg, profile: profile.NewCached(prof, cfg.Cache.ProfileCacheLifetime), parties: am}, nil
+	pc := platformClients{storage: st, register: reg, profile: profile.NewCached(prof, cfg.Cache.ProfileCacheLifetime), parties: am}
+	if err := processClients(&pc, cfg, files.Org(), log); err != nil {
+		return platformClients{}, err
+	}
+	return pc, nil
+}
+
+// processClients adds the clients of the process (design/process.md 3): the workflow engine, the callback codes,
+// the service owner token, the PDF generator and the PDP. The app codes file is required as soon as its variables
+// are set, as in .NET; a file that cannot be used stops the start.
+func processClients(pc *platformClients, cfg config.Config, org string, log *slog.Logger) error {
+	if cfg.Platform.WorkflowEngine != "" {
+		e, err := workflowengine.New(workflowengine.Options{BaseURL: cfg.Platform.WorkflowEngine})
+		if err != nil {
+			return fmt.Errorf("workflow engine client: %w", err)
+		}
+		pc.engine = e
+	}
+	switch {
+	case cfg.AppSecretsDir != "" || cfg.AppCodesFile != "":
+		codes, err := workflow.LoadCodes(cfg.AppSecretsDir, cfg.AppCodesFile)
+		if err != nil {
+			return fmt.Errorf("workflow engine callback codes (RUNTIME_APP_SECRETS_DIR, RUNTIME_APP_SECRETS_APPCODES_FILENAME): %w", err)
+		}
+		pc.codes = codes
+	case pc.engine != nil:
+		log.Warn("the workflow engine is configured but RUNTIME_APP_SECRETS_DIR is not: process next is disabled")
+	}
+	// The service owner token: in localtest from its GetTestOrgToken endpoint on the platform origin of Storage.
+	// Maskinporten for other environments is not built yet (design/process.md 7).
+	if u, err := url.Parse(cfg.Platform.Storage); err == nil && strings.EqualFold(cfg.HostName, "local.altinn.cloud") && u.Host != "" {
+		src, err := orgtoken.NewLocaltest(u.Scheme+"://"+u.Host+"/", org, nil)
+		if err != nil {
+			return fmt.Errorf("service owner token: %w", err)
+		}
+		pc.orgToken = src
+	} else if pc.engine != nil {
+		log.Warn("no service owner token source outside localtest: process next is disabled")
+	}
+	if cfg.Platform.PDF != "" {
+		c, err := pdf.New(cfg.Platform.PDF, httpx.WithTimeout(5*time.Minute))
+		if err != nil {
+			return fmt.Errorf("pdf generator client: %w", err)
+		}
+		pc.pdf = c
+	}
+	if cfg.Platform.Authorization != "" {
+		c, err := authorization.NewClient(authorization.Config{BaseURL: cfg.Platform.Authorization, SubscriptionKey: cfg.Platform.SubscriptionKey})
+		if err != nil {
+			return fmt.Errorf("authorization client: %w", err)
+		}
+		pc.authorizer = authorization.NewService(c)
+	}
+	return nil
 }
 
 // platformAccessToken returns the PlatformAccessToken source, or nil when no signing certificate can be used. A

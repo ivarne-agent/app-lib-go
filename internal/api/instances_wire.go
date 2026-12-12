@@ -123,15 +123,11 @@ type wireProcessTask struct {
 	ElementType    string `json:"elementType"`
 }
 
-type wireWorkflow struct {
-	Status string `json:"status"`
-}
-
 // wireEnrichedProcess is the process state of GET enriched. The order is the one of the capture.
 type wireEnrichedProcess struct {
 	CurrentTask  *wireTaskInfo     `json:"currentTask"`
 	ProcessTasks []wireProcessTask `json:"processTasks"`
-	Workflow     *wireWorkflow     `json:"workflow,omitempty"`
+	Workflow     *workflowStatus   `json:"workflow,omitempty"`
 	Status       string            `json:"status"`
 	Started      *time.Time        `json:"started"`
 	StartEvent   string            `json:"startEvent"`

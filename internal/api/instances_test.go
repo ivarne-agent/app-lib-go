@@ -317,6 +317,9 @@ func TestInstanceRoutesDoNotServeAnInstanceUnderAnotherParty(t *testing.T) {
 		if !strings.Contains(path, "/instances/{partyId}/{instanceGuid}") { // not the SPA shell routes under /instance/
 			continue
 		}
+		if strings.Contains(path, "/workflow-engine-callbacks/") {
+			continue // the engine's callbacks: the token and the state name the instance (callbacks_test.go)
+		}
 		n++
 		path = strings.TrimPrefix(repl.Replace(path), "/{org}/{app}")
 		t.Run(pattern, func(t *testing.T) {

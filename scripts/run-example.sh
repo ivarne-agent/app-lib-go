@@ -120,8 +120,9 @@ export RUNTIME_APP_SECRETS_APPCODES_FILENAME=app-codes.json
 LT_CERT=${LOCALTEST_CERT:-/home/agent/m0-home/data/infra/localtest-v2/certs/localtest-accesstoken.pfx}
 if [[ -f "$LT_CERT" ]]; then
   export AccessTokenSettings__AccessTokenSigningCertificateFullPath="$LT_CERT"
-  export AccessTokenSettings__AccessTokenSigningKeysFolder="$(dirname "$LT_CERT")/"
-  export AccessTokenSettings__AccessTokenSigningCertificateFileName="$(basename "$LT_CERT")"
+  AccessTokenSettings__AccessTokenSigningKeysFolder="$(dirname "$LT_CERT")/"
+  AccessTokenSettings__AccessTokenSigningCertificateFileName="$(basename "$LT_CERT")"
+  export AccessTokenSettings__AccessTokenSigningKeysFolder AccessTokenSettings__AccessTokenSigningCertificateFileName
 fi
 # Not part of studioctl: the Go runtime reads the frontend bundle directory from APP_FRONTEND_DIST (org and app come from the metadata).
 export APP_FRONTEND_DIST=$FRONTEND_DIST

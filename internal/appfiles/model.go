@@ -23,6 +23,8 @@ type AppLogic struct {
 	ClassRef                  string `json:"classRef"`
 	AutoCreate                bool   `json:"autoCreate"`
 	AllowAnonymousOnStateless bool   `json:"allowAnonymousOnStateless"`
+	// AutoDeleteOnProcessEnd deletes the elements of the type when the process ends.
+	AutoDeleteOnProcessEnd bool `json:"autoDeleteOnProcessEnd"`
 }
 
 // IsFormData is the one rule for a data type whose elements are form data the app reads, patches and runs hooks on:
@@ -55,6 +57,8 @@ type application struct {
 	disallowUser      bool
 	promptForParty    string
 	onEntryShow       string
+	autoDelete        bool
+	confirmOnEnd      bool
 }
 
 func decodeApplication(m map[string]json.RawMessage) (*application, error) {
@@ -62,12 +66,16 @@ func decodeApplication(m map[string]json.RawMessage) (*application, error) {
 	var onEntry *struct {
 		Show string `json:"show"`
 	}
+	var onEnd *struct {
+		Confirm bool `json:"confirm"`
+	}
 	for _, f := range []struct {
 		key string
 		dst any
 	}{
 		{"dataTypes", &a.dataTypes}, {"partyTypesAllowed", &a.partyTypesAllowed},
 		{"disallowUserInstantiation", &a.disallowUser}, {"promptForParty", &a.promptForParty}, {"onEntry", &onEntry},
+		{"autoDeleteOnProcessEnd", &a.autoDelete}, {"onProcessEnd", &onEnd},
 	} {
 		if v, ok := m[f.key]; ok && !isNull(v) {
 			if err := json.Unmarshal(v, f.dst); err != nil {
@@ -77,6 +85,9 @@ func decodeApplication(m map[string]json.RawMessage) (*application, error) {
 	}
 	if onEntry != nil {
 		a.onEntryShow = onEntry.Show
+	}
+	if onEnd != nil {
+		a.confirmOnEnd = onEnd.Confirm
 	}
 	for i, d := range a.dataTypes {
 		if d == nil || d.ID == "" {
@@ -104,6 +115,14 @@ func (f *Files) PartyTypesAllowed() *PartyTypesAllowed { return f.app.partyTypes
 
 // DisallowUserInstantiation is applicationMetadata.disallowUserInstantiation.
 func (f *Files) DisallowUserInstantiation() bool { return f.app.disallowUser }
+
+// AutoDeleteOnProcessEnd is applicationMetadata.autoDeleteOnProcessEnd: the instance is hard deleted when its
+// process ends.
+func (f *Files) AutoDeleteOnProcessEnd() bool { return f.app.autoDelete }
+
+// ConfirmOnProcessEnd is applicationMetadata.onProcessEnd.confirm: the service owner confirms the instance complete
+// when its process ends.
+func (f *Files) ConfirmOnProcessEnd() bool { return f.app.confirmOnEnd }
 
 // PromptForParty is applicationMetadata.promptForParty, empty when absent.
 func (f *Files) PromptForParty() string { return f.app.promptForParty }

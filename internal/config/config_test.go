@@ -195,3 +195,36 @@ func TestStrictFormData(t *testing.T) {
 		t.Error("invalid value accepted")
 	}
 }
+
+func TestProcessSettings(t *testing.T) {
+	c, err := FromEnv(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.RemoveHiddenData || c.AppSecretsDir != "" || c.AppCodesFile != "" || c.Platform.PDF != "" || c.Platform.Authorization != "" {
+		t.Fatalf("process defaults = %+v", c)
+	}
+	if got := c.FormattedExternalAppBaseURL("ttd", "go-form-app"); got != "http://local.altinn.cloud/ttd/go-form-app/" {
+		t.Errorf("default external app base url = %q", got)
+	}
+	c, err = FromEnv([]string{
+		"AppSettings__RemoveHiddenData=false",
+		"RUNTIME_APP_SECRETS_DIR=/run/secrets", "RUNTIME_APP_SECRETS_APPCODES_FILENAME=app-codes.json",
+		"PlatformSettings__ApiPdf2Endpoint=http://pdf.local.altinn.cloud:8000/pdf",
+		"PlatformSettings__ApiAuthorizationEndpoint=http://local.altinn.cloud:8000/authorization/api/v1",
+		"GeneralSettings__ExternalAppBaseUrl=http://Local.Altinn.Cloud:8000/{Org}/{App}/",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.RemoveHiddenData || c.AppSecretsDir != "/run/secrets" || c.AppCodesFile != "app-codes.json" ||
+		c.Platform.PDF != "http://pdf.local.altinn.cloud:8000/pdf" || c.Platform.Authorization != "http://local.altinn.cloud:8000/authorization/api/v1/" {
+		t.Fatalf("process settings = %+v", c)
+	}
+	if got := c.FormattedExternalAppBaseURL("ttd", "go-form-app"); got != "http://local.altinn.cloud:8000/ttd/go-form-app/" {
+		t.Errorf("external app base url = %q", got)
+	}
+	if _, err := FromEnv([]string{"AppSettings__RemoveHiddenData=maybe"}); err == nil {
+		t.Error("an invalid RemoveHiddenData was accepted")
+	}
+}

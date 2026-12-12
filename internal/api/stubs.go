@@ -13,8 +13,6 @@ type stub struct {
 
 var stubs = []stub{
 	{"POST /instances/create", "simplified instantiation", "later"},
-	{"PUT /instances/{partyId}/{instanceGuid}/process/next", "process next", "M3"},
-	{"POST /instances/{partyId}/{instanceGuid}/process/resume", "process resume", "M3"},
 }
 
 // notConfigured is the 501 for a route whose platform client the app was started without.

@@ -118,7 +118,8 @@ func TestValidateInstantiation(t *testing.T) {
 	}
 }
 
-func TestStubsThatRemain(t *testing.T) {
+// TestProcessRoutesWithoutEngine: without a workflow engine the process routes answer 501.
+func TestProcessRoutesWithoutEngine(t *testing.T) {
 	e := newPlatformEnv(t, platformOpts{})
 	guid, _ := e.instantiate()
 	for _, c := range []call{

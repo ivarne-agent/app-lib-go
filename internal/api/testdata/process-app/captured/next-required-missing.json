@@ -1,0 +1,26 @@
+{
+  "title": "Validation failed for task",
+  "status": 409,
+  "detail": "1 validation errors found for task Task_1",
+  "validationIssues": [
+    {
+      "severity": 1,
+      "dataElementId": "537cb878-856a-47f5-8073-c37ed9c64828",
+      "field": "navn",
+      "componentId": "navn",
+      "code": "required",
+      "description": "Feltet er påkrevd",
+      "source": "Required",
+      "customTextKey": "validation_errors.required",
+      "customTextParameters": {
+        "field": "navn",
+        "layoutId": "Task_1",
+        "pageId": "Side1",
+        "componentId": "navn",
+        "bindingName": "simpleBinding",
+        "pageName": "Side1",
+        "componentTitle": "Fornavn"
+      }
+    }
+  ]
+}

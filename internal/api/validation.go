@@ -27,6 +27,8 @@ type evalData struct {
 	in       *instance.Instance
 	docs     func(ctx context.Context, id string) (*formdata.Document, error)
 	language string
+	// action is ["gatewayAction"]: the action of the process/next whose gateways are evaluated.
+	action string
 }
 
 func (d *evalData) Instance() *instance.Instance { return d.in }
@@ -49,7 +51,7 @@ func (d *evalData) TextResources(language string) ([]layout.TextResource, error)
 
 func (d *evalData) FrontendSettings() map[string]string { return d.s.cfg.FrontEndSettings }
 func (d *evalData) Language() string                    { return d.language }
-func (d *evalData) GatewayAction() string               { return "" }
+func (d *evalData) GatewayAction() string               { return d.action }
 func (d *evalData) TimeZone() *time.Location            { return nil }
 
 // sourceIssues is ValidationSourcePair: the issues of one validator. In the response of a write, a pair with no

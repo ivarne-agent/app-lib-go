@@ -1,0 +1,110 @@
+{
+  "$schema": "https://altinn.studio/designer/app-dist/9.0.0-preview.10/schemas/json/text-resources/text-resources.schema.v1.json",
+  "language": "nb",
+  "resources": [
+    {
+      "id": "appName",
+      "value": "Dotnet prosessapp"
+    },
+    {
+      "id": "page.title",
+      "value": "Registrering"
+    },
+    {
+      "id": "navn.title",
+      "value": "Fornavn"
+    },
+    {
+      "id": "etternavn.title",
+      "value": "Etternavn"
+    },
+    {
+      "id": "alder.title",
+      "value": "Alder"
+    },
+    {
+      "id": "status.title",
+      "value": "Har du kommentar?"
+    },
+    {
+      "id": "kommentar.title",
+      "value": "Kommentar"
+    },
+    {
+      "id": "kommentar.description",
+      "value": "Vises bare når du svarer ja"
+    },
+    {
+      "id": "varer.title",
+      "value": "Varer"
+    },
+    {
+      "id": "varer.add",
+      "value": "Legg til vare"
+    },
+    {
+      "id": "vare.navn",
+      "value": "Varenavn"
+    },
+    {
+      "id": "vare.antall",
+      "value": "Antall"
+    },
+    {
+      "id": "antallTotalt.title",
+      "value": "Antall totalt"
+    },
+    {
+      "id": "fulltNavn.title",
+      "value": "Fullt navn"
+    },
+    {
+      "id": "initialer.title",
+      "value": "Initialer"
+    },
+    {
+      "id": "initialer.description",
+      "value": "Regnes ut fra fornavn og etternavn"
+    },
+    {
+      "id": "eier.title",
+      "value": "Innsender (parti-id)"
+    },
+    {
+      "id": "submit",
+      "value": "Send inn"
+    },
+    {
+      "id": "etternavn.likt",
+      "value": "Etternavnet er likt fornavnet"
+    },
+    {
+      "id": "vare.forbudt",
+      "value": "Denne varen kan ikke registreres"
+    },
+    {
+      "id": "kommentar.mangler",
+      "value": "Skriv en kommentar når alderen er under 18 år"
+    },
+    {
+      "id": "pdf.filename",
+      "value": "Kvittering"
+    },
+    {
+      "id": "task2.title",
+      "value": "Bekreft innsendingen"
+    },
+    {
+      "id": "task2.body",
+      "value": "Du svarte at du har en kommentar. Bekreft eller avvis."
+    },
+    {
+      "id": "task2.confirm",
+      "value": "Bekreft"
+    },
+    {
+      "id": "task2.reject",
+      "value": "Avvis"
+    }
+  ]
+}

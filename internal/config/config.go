@@ -46,6 +46,16 @@ type Config struct {
 	// AppFrontendAssetBaseURL, when set, replaces /{org}/{app}/altinn-app-frontend as the base of the bundle URLs.
 	AppFrontendAssetBaseURL string
 
+	// ExternalAppBaseURL is GeneralSettings__ExternalAppBaseUrl, the base of the page the PDF generator opens, with
+	// the placeholders {hostName}, {org} and {app} (default "http://{hostName}/{org}/{app}/").
+	ExternalAppBaseURL string
+	// RemoveHiddenData is AppSettings__RemoveHiddenData (default true): hidden data is removed when a task ends.
+	RemoveHiddenData bool
+	// AppSecretsDir and AppCodesFile are RUNTIME_APP_SECRETS_DIR and RUNTIME_APP_SECRETS_APPCODES_FILENAME, where the
+	// WorkflowEngineCallback codes are. Both empty means the process cannot run through the workflow engine.
+	AppSecretsDir string
+	AppCodesFile  string
+
 	Platform         Platform
 	PlatformFrontend PlatformFrontend
 	AccessToken      AccessToken
@@ -65,8 +75,13 @@ type Platform struct {
 	Authentication string
 	// AccessManagement is PlatformSettings__ApiAccessManagementEndpoint, the source of the authorized parties.
 	AccessManagement string
-	// WorkflowEngine is PlatformSettings__ApiWorkflowEngineEndpoint. Empty when unset; nothing reads it until the process runs through the workflow engine.
+	// WorkflowEngine is PlatformSettings__ApiWorkflowEngineEndpoint. Empty when unset: the process routes then answer 501.
 	WorkflowEngine string
+	// Authorization is PlatformSettings__ApiAuthorizationEndpoint, the PDP. Empty when unset: process next then
+	// assumes the user may perform the action (as the task flags of enriched do).
+	Authorization string
+	// PDF is PlatformSettings__ApiPdf2Endpoint, the full URL of the PDF generator. Empty when unset.
+	PDF string
 	// SubscriptionKey is PlatformSettings__SubscriptionKey, sent as Ocp-Apim-Subscription-Key when not empty.
 	SubscriptionKey string
 }
@@ -142,6 +157,9 @@ func FromEnv(environ []string) (Config, error) {
 		AppFrontendAssetBaseURL: strings.TrimRight(strings.TrimSpace(get("AppSettings__AppFrontendAssetBaseUrl", "")), "/"),
 		FrontendDist:            get("APP_FRONTEND_DIST", ""),
 		OrgListURL:              get("APP_ORG_LIST_URL", ""),
+		ExternalAppBaseURL:      get("GeneralSettings__ExternalAppBaseUrl", "http://{hostName}/{org}/{app}/"),
+		AppSecretsDir:           get("RUNTIME_APP_SECRETS_DIR", ""),
+		AppCodesFile:            get("RUNTIME_APP_SECRETS_APPCODES_FILENAME", ""),
 		FrontEndSettings:        section(env, "frontendsettings__"),
 		FeatureToggles:          map[string]bool{},
 	}
@@ -152,6 +170,9 @@ func FromEnv(environ []string) (Config, error) {
 	}
 	if cfg.DisableCSRFCheck, err = boolValue(get("AppSettings__DisableCsrfCheck", "false")); err != nil {
 		return Config{}, fmt.Errorf("AppSettings__DisableCsrfCheck: %w", err)
+	}
+	if cfg.RemoveHiddenData, err = boolValue(get("AppSettings__RemoveHiddenData", "true")); err != nil {
+		return Config{}, fmt.Errorf("AppSettings__RemoveHiddenData: %w", err)
 	}
 
 	cfg.OpenIDWellKnownEndpoint = withTrailingSlash(cfg.OpenIDWellKnownEndpoint)
@@ -166,6 +187,8 @@ func FromEnv(environ []string) (Config, error) {
 
 		AccessManagement: withTrailingSlash(get("PlatformSettings__ApiAccessManagementEndpoint", base+"/accessmanagement/api/v1/")),
 		WorkflowEngine:   withTrailingSlash(get("PlatformSettings__ApiWorkflowEngineEndpoint", "")),
+		Authorization:    withTrailingSlash(get("PlatformSettings__ApiAuthorizationEndpoint", "")),
+		PDF:              get("PlatformSettings__ApiPdf2Endpoint", ""),
 		SubscriptionKey:  get("PlatformSettings__SubscriptionKey", ""),
 	}
 
@@ -233,6 +256,13 @@ func (c Config) FrontEndSettingsCamelCase() map[string]string {
 		out[camelCase(k)] = v
 	}
 	return out
+}
+
+// FormattedExternalAppBaseURL is GeneralSettings.FormattedExternalAppBaseUrl: the base URL lower-cased, then the
+// placeholders replaced.
+func (c Config) FormattedExternalAppBaseURL(org, app string) string {
+	r := strings.NewReplacer("{hostname}", c.HostName, "{org}", org, "{app}", app)
+	return r.Replace(strings.ToLower(c.ExternalAppBaseURL))
 }
 
 // IsDevelopment reports whether the runner marked this as a local development run.

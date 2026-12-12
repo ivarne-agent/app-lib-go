@@ -13,12 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"altinn.studio/app-lib-go/formdata"
 	"altinn.studio/app-lib-go/instance"
 	"altinn.studio/app-lib-go/internal/auth"
 	"altinn.studio/app-lib-go/internal/platform/accessmanagement"
 	"altinn.studio/app-lib-go/internal/platform/register"
-	"altinn.studio/app-lib-go/internal/platform/storage"
 )
 
 // instanceRoutes registers the routes of instances, form data, bootstrap and parties. The routes not registered
@@ -266,41 +264,6 @@ func (s *Server) createInitialData(r *http.Request, in *instance.Instance, taskI
 	return final, nil
 }
 
-type autoCreated struct {
-	el  instance.DataElement
-	doc *formdata.Document
-}
-
-// autoCreateForTask is what happens to the data when the instance enters a task: for every data type with
-// appLogic.autoCreate whose taskIds include the task, a form data element
-// is created in Storage with the initial document (every schema property null, row ids), unless the instance
-// already has an element of that data type. It is idempotent: a second call for the same task creates nothing.
-// Instantiation calls it for the first task; process next will call it for later tasks. The elements are added to
-// in.Data. Prefill and the hooks are not run here (the Instantiated hooks run afterwards, on what is returned).
-//
-// .NET: at instantiation the v9 library does this in the workflow engine's CommonTaskInitialization callback
-// (task start), so at instantiation and at every later task start alike, for data types with IsBoundToTask(taskId)
-// (taskIds only; the v8 taskId binds nothing, here as there) and AutoCreate == true, only if no element of the type
-// exists; it then prefills, runs IInstantiationProcessor.DataCreation and the calculators and saves with the service
-// owner's token. Here nothing is prefilled or calculated (createInitialData calculates after the hooks), and the
-// user's token is used.
-func (s *Server) autoCreateForTask(ctx context.Context, in *instance.Instance, taskID string) ([]autoCreated, error) {
-	var out []autoCreated
-	for _, dt := range s.files.DataTypes() {
-		if !autoCreatedIn(dt, taskID) || len(in.DataElementsOfType(dt.ID)) > 0 {
-			continue
-		}
-		doc := formdata.New(s.docOptions(dt.ID)...)
-		el, err := s.storage.CreateData(ctx, in.ID, dt.ID, jsonContentType, doc.Bytes(), storage.DataOptions{})
-		if err != nil {
-			return nil, fmt.Errorf("creating data element of type %s: %w", dt.ID, err)
-		}
-		in.Data = append(in.Data, *el)
-		out = append(out, autoCreated{el: *el, doc: doc})
-	}
-	return out, nil
-}
-
 // handleEnriched is InstancesController.GetEnriched.
 func (s *Server) handleEnriched(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.needAuth(w, r)
@@ -316,8 +279,7 @@ func (s *Server) handleEnriched(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := ref.Inst
-	process := s.files.Process()
-	if process == nil {
+	if s.files.Process() == nil {
 		s.log.ErrorContext(r.Context(), "the app has no config/process/process.bpmn")
 		writeProblem(w, http.StatusInternalServerError, "", nil)
 		return
@@ -329,23 +291,12 @@ func (s *Server) handleEnriched(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusBadGateway, "The instance owner could not be looked up.", nil)
 		return
 	}
-	perms := s.taskPermissions(in)
-	ep := wireEnrichedProcess{Status: "", ProcessTasks: []wireProcessTask{}}
-	if in.Process != nil {
-		ep.Status, ep.Started, ep.StartEvent, ep.Ended, ep.EndEvent = string(in.Process.Status), in.Process.Started, in.Process.StartEvent, in.Process.Ended, optString(in.Process.EndEvent)
-		ep.CurrentTask = taskInfo(in.Process.CurrentTask)
-	}
-	for _, t := range process.Tasks {
-		ep.ProcessTasks = append(ep.ProcessTasks, wireProcessTask{AltinnTaskType: t.Type, ElementID: t.ID, ElementType: "Task"})
-	}
-	if t := process.Task(currentTaskID(in)); t != nil && ep.CurrentTask != nil {
-		ep.CurrentTask.Actions, ep.CurrentTask.UserActions = perms.actionsMap(), perms.Actions
-		ep.CurrentTask.Read, ep.CurrentTask.Write = &perms.Read, &perms.Write
-		ep.CurrentTask.ElementType = "Task"
-	}
-	if v := r.URL.Query().Get("includeWorkflowStatus"); !strings.EqualFold(v, "false") {
-		// There is no workflow engine, so the process is never being processed.
-		ep.Workflow = &wireWorkflow{Status: "idle"}
+	include := !strings.EqualFold(r.URL.Query().Get("includeWorkflowStatus"), "false")
+	ep, err := s.enrichedProcess(r.Context(), p, in, include)
+	if err != nil {
+		s.log.ErrorContext(r.Context(), "enriching the process state failed", "instance", in.ID, "error", err)
+		writeProblem(w, http.StatusInternalServerError, "", nil)
+		return
 	}
 	writeJSON(w, http.StatusOK, instanceResponse(r, in, ep, party))
 }

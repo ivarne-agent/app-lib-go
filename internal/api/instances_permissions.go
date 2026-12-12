@@ -1,6 +1,13 @@
 package api
 
-import "altinn.studio/app-lib-go/instance"
+import (
+	"context"
+	"slices"
+
+	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/auth"
+	"altinn.studio/app-lib-go/internal/authorization"
+)
 
 // taskPermissions is what the frontend is told the user may do in the current task: the flags process.currentTask.read
 // and .write, and the user actions with their authorization.
@@ -10,32 +17,51 @@ type taskPermissions struct {
 }
 
 // taskPermissions is the ONE place that decides the authorization flags of the current task. Every handler that
-// emits read, write, actions or userActions calls it.
+// emits read, write, actions or userActions calls it. The actions are read, write and the actions the task declares
+// in process.bpmn (ProcessStateEnricher.Enrich).
 //
-// The runtime never calls the PDP (design/authorization.md, "State of the code"), and Storage cannot yet authorize a
-// set of actions on the instance read. So the flags are assumed from the successful Storage read that every instance
-// endpoint starts with: read and write are true, and the actions are read, write and the actions the task declares in
-// process.bpmn, all authorized. That is wrong for a user who may read but not write.
-//
-// To be replaced by the actions returned from Storage's instance read (planned shape: an option on GetInstance such as
-// storage.AuthorizeActions("read", "write", "confirm") that returns the permitted actions with the instance). Then the
-// signature gains the error of that call.
-func (s *Server) taskPermissions(in *instance.Instance) taskPermissions {
-	p := taskPermissions{Read: true, Write: true,
-		Actions: []wireUserAction{{ID: "read", Authorized: true, Type: "ProcessAction"}, {ID: "write", Authorized: true, Type: "ProcessAction"}}}
-	process := s.files.Process()
-	if process == nil {
-		return p
-	}
-	if t := process.Task(currentTaskID(in)); t != nil {
+// With an Authorizer they are asked of the PDP in one multi decision request (AuthorizationClient.AuthorizeActions,
+// design/process.md D4). Without one, the flags are assumed from the successful Storage read that every instance
+// endpoint starts with: all actions authorized, which is wrong for a user who may read but not write.
+func (s *Server) taskPermissions(ctx context.Context, p *auth.Principal, in *instance.Instance) (taskPermissions, error) {
+	actions := []wireUserAction{{ID: "read", Type: "ProcessAction"}, {ID: "write", Type: "ProcessAction"}}
+	if t := s.taskOf(currentTaskID(in)); t != nil {
 		for _, a := range t.Actions {
-			if a.ID == "" || a.ID == "read" || a.ID == "write" {
+			if a.ID == "" || slices.ContainsFunc(actions, func(x wireUserAction) bool { return x.ID == a.ID }) {
 				continue
 			}
-			p.Actions = append(p.Actions, wireUserAction{ID: a.ID, Authorized: true, Type: a.Type})
+			actions = append(actions, wireUserAction{ID: a.ID, Type: a.Type})
 		}
 	}
-	return p
+	decided := map[string]bool{}
+	if s.authz != nil && p != nil {
+		ids := make([]string, len(actions))
+		for i, a := range actions {
+			ids[i] = a.ID
+		}
+		var endEvent string
+		if in.Process != nil {
+			endEvent = in.Process.EndEvent
+		}
+		var err error
+		decided, err = s.authz.AuthorizeActions(ctx, p, authorization.InstanceRef{ID: in.ID, AppID: in.AppID,
+			OwnerPartyID: in.InstanceOwner.PartyID, Task: currentTaskID(in), EndEvent: endEvent}, ids)
+		if err != nil {
+			return taskPermissions{}, err
+		}
+	}
+	out := taskPermissions{}
+	for _, a := range actions {
+		a.Authorized = s.authz == nil || p == nil || decided[a.ID]
+		out.Actions = append(out.Actions, a)
+		switch a.ID {
+		case "read":
+			out.Read = a.Authorized
+		case "write":
+			out.Write = a.Authorized
+		}
+	}
+	return out, nil
 }
 
 // actionsMap is process.currentTask.actions: the process actions by id.
