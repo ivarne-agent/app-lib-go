@@ -5,6 +5,11 @@ look odd or wrong. It is meant for deciding, item by item, whether .NET should c
 mirrored in Go on purpose and some are not. Compiled on 2026-12-12 from the M0 to M2 notes and the reviews. Every item
 was checked again against the source.
 
+The frontend/backend disagreements of this list (E1 to E4, E6, E8 to E12, V1, R1, R2, L1) and the shared tests that are
+disabled for one side were reported on 2026-12-12 as
+[altinn-studio#22545](https://github.com/Altinn/altinn-studio/issues/22545). The thousands separator of `round` (E1)
+already had [altinn-studio#22396](https://github.com/Altinn/altinn-studio/issues/22396).
+
 Sources and path conventions:
 
 - .NET: `Altinn/altinn-studio` at `c2519eb667`. Paths are relative to `src/App/backend/src/`.
