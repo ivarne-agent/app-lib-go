@@ -5,7 +5,11 @@
       {
         "message": "etternavn.likt",
         "severity": "warning",
-        "condition": ["equals", ["lowerCase", ["dataModel", ["argv", 0]]], ["lowerCase", ["dataModel", "navn"]]]
+        "condition": [
+          "and",
+          ["notEquals", ["dataModel", ["argv", 0]], null],
+          ["equals", ["lowerCase", ["dataModel", ["argv", 0]]], ["lowerCase", ["dataModel", "navn"]]]
+        ]
       }
     ],
     "varer.navn": ["ikke-sprit"]
