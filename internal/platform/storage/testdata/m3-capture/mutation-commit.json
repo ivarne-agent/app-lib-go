@@ -1,0 +1,21 @@
+{
+ "source": "docs/m3-reference/raw/proxy-logs.jsonl.gz seq 614, authorization and trace headers left out",
+ "method": "POST",
+ "url": "/storage/api/v1/instances/530001/36d311dc-e87e-40bf-be5d-04977d3edb73/mutations",
+ "target": "http://local.altinn.cloud:8000",
+ "reqHeaders": {
+  "accept": "application/json, application/xml",
+  "content-type": "application/json; charset=utf-8",
+  "idempotency-key": "01a26c27-276c-7475-bfff-c31ec93a2395",
+  "if-instance-version-match": "10",
+  "if-process-state-version-match": "5"
+ },
+ "reqBody": "{\"expectedProcessStatus\":\"processing\",\"createDataElements\":[],\"updateDataElements\":[],\"deleteDataElements\":[],\"deleteInstance\":null,\"dataValues\":{},\"presentationTexts\":{},\"addCompleteConfirmation\":false,\"processState\":{\"state\":{\"status\":\"processing\",\"started\":\"2026-12-12T21:27:04.426863Z\",\"startEvent\":\"StartEvent_1\",\"currentTask\":{\"flow\":3,\"started\":\"2026-12-12T21:27:15.033906Z\",\"elementId\":\"Task_Pdf\",\"name\":\"PDF\",\"altinnTaskType\":\"pdf\",\"flowType\":\"CompleteCurrentMoveToNext\"}},\"events\":[{\"instanceId\":\"530001/36d311dc-e87e-40bf-be5d-04977d3edb73\",\"created\":\"2026-12-12T21:27:15.033906Z\",\"eventType\":\"process_EndTask\",\"instanceOwnerPartyId\":\"530001\",\"user\":{\"userId\":30001,\"authenticationLevel\":3,\"nationalIdentityNumber\":\"01019050188\"},\"processInfo\":{\"started\":\"2026-12-12T21:27:04.426863Z\",\"startEvent\":\"StartEvent_1\",\"currentTask\":{\"flow\":2,\"started\":\"2026-12-12T21:27:04.427955Z\",\"elementId\":\"Task_1\",\"name\":\"Utfylling\",\"altinnTaskType\":\"data\",\"flowType\":\"CompleteCurrentMoveToNext\"}}},{\"instanceId\":\"530001/36d311dc-e87e-40bf-be5d-04977d3edb73\",\"created\":\"2026-12-12T21:27:15.033906Z\",\"eventType\":\"process_StartTask\",\"instanceOwnerPartyId\":\"530001\",\"user\":{\"userId\":30001,\"authenticationLevel\":3,\"nationalIdentityNumber\":\"01019050188\"},\"processInfo\":{\"started\":\"2026-12-12T21:27:04.426863Z\",\"startEvent\":\"StartEvent_1\",\"currentTask\":{\"flow\":3,\"started\":\"2026-12-12T21:27:15.033906Z\",\"elementId\":\"Task_Pdf\",\"name\":\"PDF\",\"altinnTaskType\":\"pdf\",\"flowType\":\"CompleteCurrentMoveToNext\"}}}]}}",
+ "status": 200,
+ "resHeaders": {
+  "content-type": "application/json; charset=utf-8",
+  "instance-version": "11",
+  "process-state-version": "6"
+ },
+ "resBody": "{\"instance\":{\"id\":\"530001/36d311dc-e87e-40bf-be5d-04977d3edb73\",\"instanceOwner\":{\"partyId\":\"530001\",\"personNumber\":\"01019050188\"},\"appId\":\"ttd/dotnet-process-app\",\"org\":\"ttd\",\"selfLinks\":{\"platform\":\"https://platform.local.altinn.cloud/storage/api/v1/instances/530001/36d311dc-e87e-40bf-be5d-04977d3edb73\"},\"visibleAfter\":\"2026-12-12T21:27:04.4306314Z\",\"process\":{\"status\":\"processing\",\"started\":\"2026-12-12T21:27:04.426863Z\",\"startEvent\":\"StartEvent_1\",\"currentTask\":{\"flow\":3,\"started\":\"2026-12-12T21:27:15.033906Z\",\"elementId\":\"Task_Pdf\",\"name\":\"PDF\",\"altinnTaskType\":\"pdf\",\"flowType\":\"CompleteCurrentMoveToNext\"}},\"status\":{\"isArchived\":false,\"isSoftDeleted\":false,\"isHardDeleted\":false,\"readStatus\":\"Read\"},\"data\":[{\"id\":\"2c8eaf96-1cac-499f-80a4-42bbba315ed4\",\"instanceGuid\":\"36d311dc-e87e-40bf-be5d-04977d3edb73\",\"dataType\":\"skjema\",\"contentType\":\"application/json\",\"blobStoragePath\":\"ttd/dotnet-process-app/36d311dc-e87e-40bf-be5d-04977d3edb73/data-elements/AaJsJyGRekGYHyWTzx8RJQ\",\"selfLinks\":{\"platform\":\"https://platform.local.altinn.cloud/storage/api/v1/instances/530001/36d311dc-e87e-40bf-be5d-04977d3edb73/data/2c8eaf96-1cac-499f-80a4-42bbba315ed4\"},\"size\":165,\"blobVersionId\":\"AaJsJyGRekGYHyWTzx8RJQ\",\"locked\":false,\"isRead\":true,\"tags\":[],\"fileScanResult\":\"NotApplicable\",\"references\":[],\"created\":\"2026-12-12T21:27:04.466502Z\",\"createdBy\":\"991825827\",\"lastChanged\":\"2026-12-12T21:27:13.553438Z\",\"lastChangedBy\":\"30001\"}],\"created\":\"2026-12-12T21:27:04.4306314Z\",\"createdBy\":\"30001\",\"lastChanged\":\"2026-12-12T21:27:15.075856Z\",\"lastChangedBy\":\"991825827\"},\"createdDataElementIds\":[],\"replayed\":false}"
+}

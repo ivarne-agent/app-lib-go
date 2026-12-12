@@ -1,23 +1,97 @@
 package appfiles
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"strings"
 )
 
-// Process is what the runtime needs of config/process/process.bpmn: the start event, the tasks with their Altinn
-// extension elements, and the task the process enters first. It is not a process engine.
+// Process is config/process/process.bpmn as read: the elements of the bpmn:process with their Altinn extension
+// elements, and the sequence flows. Reading is lenient (any element whose name ends in Task is a task, unknown
+// elements are kept as KindOther); internal/process checks the graph at startup and navigates it.
 type Process struct {
+	// ID is the id of the bpmn:process element.
+	ID string
 	// StartEvent is the id of the first start event.
 	StartEvent string
 	// Tasks are the task elements of the process in file order: task, userTask, serviceTask and the other
 	// elements whose name ends in Task.
 	Tasks []Task
+	// Elements are the flow elements by id: events, tasks, gateways and any other element with an id, except
+	// sequence flows. When ids repeat, the first element wins and the id is in DuplicateIDs.
+	Elements map[string]Element
+	// Flows are the sequence flows in file order.
+	Flows []SequenceFlow
+	// Gateways are the exclusive gateways in file order.
+	Gateways []Gateway
+	// EndEvents are the ids of the end events in file order.
+	EndEvents []string
+	// DuplicateIDs lists ids used by more than one element or flow, in file order.
+	DuplicateIDs []string
 
 	first    *Task
 	firstErr error
+}
+
+// ElementKind is the BPMN element type of an Element.
+type ElementKind uint8
+
+// Element kinds.
+const (
+	KindStartEvent ElementKind = iota + 1
+	KindEndEvent
+	KindTask        // bpmn:task
+	KindServiceTask // bpmn:serviceTask
+	KindExclusiveGateway
+	KindOther // any other element; startup rejects it when a flow reaches it
+)
+
+func (k ElementKind) String() string {
+	switch k {
+	case KindStartEvent:
+		return "startEvent"
+	case KindEndEvent:
+		return "endEvent"
+	case KindTask:
+		return "task"
+	case KindServiceTask:
+		return "serviceTask"
+	case KindExclusiveGateway:
+		return "exclusiveGateway"
+	}
+	return "other"
+}
+
+// Element is one flow element of the process.
+type Element struct {
+	ID, Name string
+	Kind     ElementKind
+	// Tag is the local XML name, such as "task" or "userTask".
+	Tag      string
+	Incoming []string // flow ids from <incoming>
+	Outgoing []string // flow ids from <outgoing>
+}
+
+// SequenceFlow is one bpmn:sequenceFlow.
+type SequenceFlow struct {
+	ID, Source, Target string
+	// Condition is the conditionExpression text, trimmed; nil when the element is absent, empty when it is blank.
+	Condition json.RawMessage
+}
+
+// Gateway is one bpmn:exclusiveGateway.
+type Gateway struct {
+	ID, Name            string
+	Default             string // flow id, "" when none
+	ConnectedDataTypeID string
+}
+
+// PDFConfig is altinn:pdfConfig of a task.
+type PDFConfig struct {
+	FilenameTextResourceKey string
+	AutoPDFTaskIDs          []string
 }
 
 // Task is one task element.
@@ -28,6 +102,10 @@ type Task struct {
 	// task has none.
 	Type    string
 	Actions []Action
+	// Kind is KindTask for bpmn:task, KindServiceTask for bpmn:serviceTask and KindOther for other task elements.
+	Kind ElementKind
+	// PDF is the task's pdfConfig, nil when absent.
+	PDF *PDFConfig
 }
 
 // Action is an action a task declares in its extension element.
@@ -56,16 +134,51 @@ func (p *Process) TaskIDs() []string {
 }
 
 // FirstTask is the task the start event leads to. A gateway directly after the start event is an error, because the
-// runtime does not evaluate gateways yet; so is a start event that leads to anything but a task.
+// runtime does not evaluate gateways at instantiation; so is a start event that leads to anything but a task.
 func (p *Process) FirstTask() (*Task, error) { return p.first, p.firstErr }
 
+// Element returns the flow element with the id.
+func (p *Process) Element(id string) (Element, bool) {
+	e, ok := p.Elements[id]
+	return e, ok
+}
+
+// Gateway returns the exclusive gateway with the id, or nil.
+func (p *Process) Gateway(id string) *Gateway {
+	for i := range p.Gateways {
+		if p.Gateways[i].ID == id {
+			return &p.Gateways[i]
+		}
+	}
+	return nil
+}
+
+// FlowsFrom returns the sequence flows whose sourceRef is id, in file order.
+func (p *Process) FlowsFrom(id string) []SequenceFlow {
+	var out []SequenceFlow
+	for _, f := range p.Flows {
+		if f.Source == id {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+type bpmnText struct {
+	Text string `xml:",chardata"`
+}
+
 type bpmnElement struct {
-	XMLName xml.Name
-	ID      string `xml:"id,attr"`
-	Name    string `xml:"name,attr"`
-	Source  string `xml:"sourceRef,attr"`
-	Target  string `xml:"targetRef,attr"`
-	Ext     struct {
+	XMLName   xml.Name
+	ID        string    `xml:"id,attr"`
+	Name      string    `xml:"name,attr"`
+	Source    string    `xml:"sourceRef,attr"`
+	Target    string    `xml:"targetRef,attr"`
+	Default   string    `xml:"default,attr"`
+	Incoming  []string  `xml:"incoming"`
+	Outgoing  []string  `xml:"outgoing"`
+	Condition *bpmnText `xml:"conditionExpression"`
+	Ext       struct {
 		TaskExt struct {
 			TaskType string `xml:"taskType"`
 			Actions  struct {
@@ -74,38 +187,107 @@ type bpmnElement struct {
 					Type  string `xml:"type,attr"`
 				} `xml:"action"`
 			} `xml:"actions"`
+			PDF *struct {
+				FilenameTextResourceKey string `xml:"filenameTextResourceKey"`
+				AutoPDFTaskIDs          struct {
+					TaskID []string `xml:"taskId"`
+				} `xml:"autoPdfTaskIds"`
+			} `xml:"pdfConfig"`
 		} `xml:"taskExtension"`
+		GatewayExt struct {
+			ConnectedDataTypeID string `xml:"connectedDataTypeId"`
+		} `xml:"gatewayExtension"`
 	} `xml:"extensionElements"`
 }
 
 type bpmnDefinitions struct {
 	Process struct {
+		ID       string        `xml:"id,attr"`
 		Elements []bpmnElement `xml:",any"`
 	} `xml:"process"`
 }
 
 func isTaskElement(name string) bool { return name == "task" || strings.HasSuffix(name, "Task") }
 
+func elementKind(name string) ElementKind {
+	switch name {
+	case "startEvent":
+		return KindStartEvent
+	case "endEvent":
+		return KindEndEvent
+	case "task":
+		return KindTask
+	case "serviceTask":
+		return KindServiceTask
+	case "exclusiveGateway":
+		return KindExclusiveGateway
+	}
+	return KindOther
+}
+
+func trimAll(s []string) []string {
+	if len(s) == 0 {
+		return nil
+	}
+	out := make([]string, len(s))
+	for i, v := range s {
+		out[i] = strings.TrimSpace(v)
+	}
+	return out
+}
+
+// ParseProcess reads a process.bpmn. Load does this for config/process/process.bpmn; it is exported for tests and
+// tools that have only the file.
+func ParseProcess(data []byte) (*Process, error) { return parseProcess(data) }
+
 func parseProcess(data []byte) (*Process, error) {
 	var defs bpmnDefinitions
 	if err := xml.Unmarshal(data, &defs); err != nil {
 		return nil, err
 	}
-	p := &Process{}
-	var flows []bpmnElement
-	kinds := map[string]string{} // element id -> element name
+	p := &Process{ID: defs.Process.ID, Elements: map[string]Element{}}
+	seen := map[string]bool{}
 	for _, e := range defs.Process.Elements {
 		name := e.XMLName.Local
-		kinds[e.ID] = name
+		if e.ID != "" {
+			if seen[e.ID] {
+				p.DuplicateIDs = append(p.DuplicateIDs, e.ID)
+			}
+			seen[e.ID] = true
+		}
+		if name == "sequenceFlow" {
+			f := SequenceFlow{ID: e.ID, Source: strings.TrimSpace(e.Source), Target: strings.TrimSpace(e.Target)}
+			if e.Condition != nil {
+				f.Condition = json.RawMessage(strings.TrimSpace(e.Condition.Text))
+			}
+			p.Flows = append(p.Flows, f)
+			continue
+		}
+		kind := elementKind(name)
+		if e.ID != "" {
+			if _, dup := p.Elements[e.ID]; !dup {
+				p.Elements[e.ID] = Element{ID: e.ID, Name: e.Name, Kind: kind, Tag: name,
+					Incoming: trimAll(e.Incoming), Outgoing: trimAll(e.Outgoing)}
+			}
+		}
 		switch {
-		case name == "startEvent" && p.StartEvent == "":
-			p.StartEvent = e.ID
-		case name == "sequenceFlow":
-			flows = append(flows, e)
+		case kind == KindStartEvent:
+			if p.StartEvent == "" {
+				p.StartEvent = e.ID
+			}
+		case kind == KindEndEvent:
+			p.EndEvents = append(p.EndEvents, e.ID)
+		case kind == KindExclusiveGateway:
+			p.Gateways = append(p.Gateways, Gateway{ID: e.ID, Name: e.Name, Default: strings.TrimSpace(e.Default),
+				ConnectedDataTypeID: strings.TrimSpace(e.Ext.GatewayExt.ConnectedDataTypeID)})
 		case isTaskElement(name):
-			t := Task{ID: e.ID, Name: e.Name, Type: strings.TrimSpace(e.Ext.TaskExt.TaskType)}
+			t := Task{ID: e.ID, Name: e.Name, Type: strings.TrimSpace(e.Ext.TaskExt.TaskType), Kind: kind}
 			for _, a := range e.Ext.TaskExt.Actions.Action {
 				t.Actions = append(t.Actions, Action{ID: strings.TrimSpace(a.Value), Type: actionType(a.Type)})
+			}
+			if pc := e.Ext.TaskExt.PDF; pc != nil {
+				t.PDF = &PDFConfig{FilenameTextResourceKey: strings.TrimSpace(pc.FilenameTextResourceKey),
+					AutoPDFTaskIDs: trimAll(pc.AutoPDFTaskIDs.TaskID)}
 			}
 			p.Tasks = append(p.Tasks, t)
 		}
@@ -115,7 +297,7 @@ func parseProcess(data []byte) (*Process, error) {
 	}
 
 	var targets []string
-	for _, f := range flows {
+	for _, f := range p.Flows {
 		if f.Source == p.StartEvent {
 			targets = append(targets, f.Target)
 		}
@@ -125,11 +307,11 @@ func parseProcess(data []byte) (*Process, error) {
 		p.firstErr = errors.New("process.bpmn: nothing follows the start event")
 	case len(targets) > 1:
 		p.firstErr = errors.New("process.bpmn: the start event has several outgoing flows")
-	case isTaskElement(kinds[targets[0]]):
+	case isTaskElement(p.Elements[targets[0]].Tag):
 		p.first = p.Task(targets[0])
-	case strings.HasSuffix(kinds[targets[0]], "Gateway"):
+	case p.Elements[targets[0]].Kind == KindExclusiveGateway || strings.HasSuffix(p.Elements[targets[0]].Tag, "Gateway"):
 		p.firstErr = fmt.Errorf("process.bpmn: %s %q directly after the start event is not supported yet, gateways are not evaluated",
-			kinds[targets[0]], targets[0])
+			p.Elements[targets[0]].Tag, targets[0])
 	default:
 		p.firstErr = fmt.Errorf("process.bpmn: the start event leads to %q, which is not a task", targets[0])
 	}

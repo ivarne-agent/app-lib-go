@@ -22,8 +22,10 @@ import (
 	"time"
 
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/guid"
 	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/accesstoken"
+	"altinn.studio/app-lib-go/internal/platform/orgtoken"
 	"altinn.studio/app-lib-go/internal/platform/storage"
 	"altinn.studio/app-lib-go/internal/platform/storage/storagetest"
 )
@@ -309,5 +311,111 @@ func logJSON(t *testing.T, what string, v any) {
 	if os.Getenv("DUMP_DIR") != "" {
 		name := strings.ReplaceAll(what, " ", "-") + ".json"
 		_ = os.WriteFile(filepath.Join(os.Getenv("DUMP_DIR"), name), b, 0o644)
+	}
+}
+
+// orgCtx authenticates with a service owner token from orgtoken's localtest source, as the callbacks will.
+func (e *env) orgCtx(t *testing.T) context.Context {
+	t.Helper()
+	src, err := orgtoken.NewLocaltest(e.origin, org, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, err := src.Token(context.Background())
+	if err != nil {
+		t.Fatalf("org token: %v", err)
+	}
+	return storage.WithUserToken(context.Background(), tok)
+}
+
+// The saves of a transition through the mutation endpoint, with the token orgtoken gets: the same contract the
+// fake passes.
+func TestIntegrationMutationContract(t *testing.T) {
+	e := setup(t)
+	storagetest.ContractMutations(t, e.orgCtx(t), e.client, storagetest.MutationContractConfig{
+		Org: org, App: app, PartyID: e.partyID, TaskID: taskID, PDFDataType: "ref-data-as-pdf",
+	})
+}
+
+// Every write moves Instance-Version; only process writes move Process-State-Version. A user's data save
+// through the mutation endpoint (what .NET's PATCH does) replays by key like the service owner's.
+func TestIntegrationVersionsAndUserDataMutationReplay(t *testing.T) {
+	e := setup(t)
+	ctx := e.userCtx()
+	created, err := e.client.CreateInstance(ctx, org, app, e.template(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.cleanup(t, created.ID)
+	_, v0, err := e.client.GetInstanceVersioned(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("versions after create: %+v", v0)
+	el, err := e.client.CreateData(ctx, created.ID, dataType, "application/json", []byte(`{"navn":"Ola"}`), storage.DataOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, v1, err := e.client.GetInstanceVersioned(ctx, created.ID)
+	if err != nil || v1.Instance != v0.Instance+1 || v1.ProcessState != v0.ProcessState {
+		t.Errorf("after POST data: %+v, %v (before %+v)", v1, err, v0)
+	}
+
+	m := storage.Mutation{UpdateDataElements: []storage.UpdateDataElement{{
+		DataElementID: el.ID, ContentPartName: "update-" + strings.ReplaceAll(el.ID, "-", ""), ExpectedCurrentBlobVersion: el.BlobVersionID,
+	}}}
+	parts := []storage.MutationPart{{Name: m.UpdateDataElements[0].ContentPartName, ContentType: "application/json", Content: []byte(`{"navn":"Kari"}`)}}
+	o := storage.MutationOptions{IfInstanceVersion: v1.Instance, IdempotencyKey: guid.New()}
+	r, err := e.client.Mutate(ctx, created.ID, m, parts, o)
+	if err != nil {
+		t.Fatalf("data mutation: %v", err)
+	}
+	if r.Replayed || r.Versions != (storage.Versions{Instance: v1.Instance + 1, ProcessState: v1.ProcessState}) {
+		t.Errorf("data mutation = %+v", r.Versions)
+	}
+	again, err := e.client.Mutate(ctx, created.ID, m, parts, o)
+	if err != nil || !again.Replayed || again.Versions != r.Versions {
+		t.Errorf("replay = %+v, %v", again, err)
+	}
+	if c, err := e.client.GetData(ctx, created.ID, el.ID); err != nil || string(c.Bytes) != `{"navn":"Kari"}` {
+		t.Errorf("content = %+v, %v", c, err)
+	}
+	// The blob version of the element moved: the same update again, unkeyed, is a 412 with a plain-text body.
+	_, err = e.client.Mutate(ctx, created.ID, m, parts, storage.MutationOptions{})
+	if !httpx.IsStatus(err, 412) || storage.ProblemType(err) != "" {
+		t.Errorf("stale blob version: %v (type %q)", err, storage.ProblemType(err))
+	} else if v, ok := storage.ErrorVersions(err); !ok || v != r.Versions {
+		t.Errorf("versions with the blob 412 = %+v, %v", v, ok)
+	}
+
+	raw, err := e.client.ProcessHistory(ctx, created.ID)
+	if err != nil || !json.Valid(raw) || !strings.HasPrefix(string(raw), `{"processHistory":`) {
+		t.Errorf("history = %s, %v", raw, err)
+	}
+}
+
+// Storage URL-decodes a multipart part's file name: without a filename in the JSON, "a+b.pdf" is stored as
+// "a b.pdf" (ST InstanceMutationsController StreamFilePartsAndStageBlobs, HttpUtility.UrlDecode).
+func TestIntegrationPartFileNameIsURLDecoded(t *testing.T) {
+	e := setup(t)
+	ctx := e.orgCtx(t)
+	created, err := e.client.CreateInstance(ctx, org, app, e.template(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.cleanup(t, created.ID)
+	r, err := e.client.Mutate(ctx, created.ID, storage.Mutation{
+		CreateDataElements: []storage.CreateDataElement{{DataType: "ref-data-as-pdf", ContentPartName: "create-0"}},
+	}, []storage.MutationPart{{Name: "create-0", ContentType: "application/pdf", Filename: "a+b%41.pdf", Content: []byte("%PDF-1.4")}}, storage.MutationOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range r.Instance.Data {
+		if d.ID == r.CreatedDataElementIDs[0] {
+			t.Logf("part file name %q stored as %q", "a+b%41.pdf", d.Filename)
+			if d.Filename != "a bA.pdf" {
+				t.Errorf("filename = %q", d.Filename)
+			}
+		}
 	}
 }

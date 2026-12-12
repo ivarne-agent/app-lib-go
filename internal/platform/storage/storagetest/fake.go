@@ -3,8 +3,9 @@
 //
 // The fake is deliberately simple. It does what Storage does visibly (ids, owner and app from the template,
 // created and last-changed times, status defaults, data element metadata, versioned blobs, soft/hard delete of
-// instances) and none of what needs the platform: no authorization, no application metadata, so no data
-// type, content type or task checks.
+// instances, instance and process state versions, the mutation endpoint's rules, process events and history,
+// the refusal of other writes while the process is "processing") and none of what needs the platform: no
+// authorization, no application metadata, so no data type, content type or task binding checks.
 package storagetest
 
 import (
@@ -31,6 +32,9 @@ type Fake struct {
 	now       func() time.Time
 	instances map[string]*instance.Instance // by instance id
 	blobs     map[string]*blob              // by instance id + "/" + data id
+	versions  map[string]*storage.Versions  // by instance key
+	events    map[string][]instance.InstanceEvent
+	replays   map[string]replayRecord // by lower-case idempotency key
 	// Fail, when set, is asked before every call with the operation name ("CreateInstance", "GetData", ...)
 	// and its error is returned instead of performing the call. Use httpx.Error values to mimic Storage.
 	Fail func(op string) error
@@ -79,7 +83,10 @@ var _ storage.API = (*Fake)(nil)
 
 // New returns an empty fake.
 func New() *Fake {
-	return &Fake{now: time.Now, instances: map[string]*instance.Instance{}, blobs: map[string]*blob{}}
+	return &Fake{
+		now: time.Now, instances: map[string]*instance.Instance{}, blobs: map[string]*blob{},
+		versions: map[string]*storage.Versions{}, events: map[string][]instance.InstanceEvent{}, replays: map[string]replayRecord{},
+	}
 }
 
 // enter records the call and applies the token rule and Fail. The caller holds f.mu.
@@ -142,6 +149,7 @@ func (f *Fake) CreateInstance(ctx context.Context, org, app string, tmpl instanc
 	}
 	in.SelfLinks = &instance.ResourceLinks{Platform: "http://fake/storage/api/v1/instances/" + in.ID}
 	f.instances[strings.ToLower(in.GUID())] = &in
+	f.versions[strings.ToLower(in.GUID())] = &storage.Versions{Instance: 1, ProcessState: 1}
 	out := clone(in)
 	return &out, nil
 }
@@ -270,15 +278,16 @@ func (f *Fake) DeleteInstance(ctx context.Context, id string, hard bool) (*insta
 	if err := f.enter(ctx, "DeleteInstance", id); err != nil {
 		return nil, err
 	}
-	in, err := f.get(id)
+	in, err := f.writable(id)
 	if err != nil {
 		return nil, err
 	}
 	now := f.now().UTC()
 	in.Status.IsSoftDeleted, in.Status.SoftDeleted = true, &now
+	f.bump(in, false)
 	if hard {
 		in.Status.IsHardDeleted, in.Status.HardDeleted = true, &now
-		delete(f.instances, strings.ToLower(in.GUID()))
+		f.remove(in)
 	}
 	out := clone(*in)
 	return &out, nil
@@ -287,6 +296,50 @@ func (f *Fake) DeleteInstance(ctx context.Context, id string, hard bool) (*insta
 func (f *Fake) touch(in *instance.Instance) {
 	now := f.now().UTC()
 	in.LastChanged = &now
+	f.bump(in, false)
+}
+
+// bump counts a write in the instance's versions; process is true for a write of the process state.
+func (f *Fake) bump(in *instance.Instance, process bool) {
+	v := f.versions[strings.ToLower(in.GUID())]
+	if v == nil {
+		v = &storage.Versions{Instance: 1, ProcessState: 1}
+		f.versions[strings.ToLower(in.GUID())] = v
+	}
+	v.Instance++
+	if process {
+		v.ProcessState++
+	}
+}
+
+// remove forgets a hard deleted instance. Its idempotency records stay, as in Storage.
+func (f *Fake) remove(in *instance.Instance) {
+	k := strings.ToLower(in.GUID())
+	delete(f.instances, k)
+	delete(f.versions, k)
+	delete(f.events, k)
+}
+
+// processStatus is the stored process status; absent counts as idle.
+func processStatus(in *instance.Instance) instance.ProcessStatus {
+	if in.Process == nil || in.Process.Status == "" {
+		return instance.ProcessStatusIdle
+	}
+	return in.Process.Status
+}
+
+// writable returns the instance for a write outside the mutation endpoint, which Storage refuses with 409 while
+// the process is not idle (ProcessStatusHelper.EnsureExpectedStatus).
+func (f *Fake) writable(id string) (*instance.Instance, error) {
+	in, err := f.get(id)
+	if err != nil {
+		return nil, err
+	}
+	if s := processStatus(in); s != instance.ProcessStatusIdle {
+		return nil, &httpx.Error{Method: "PUT", URL: "instances/" + id, Status: http.StatusConflict,
+			BodyExcerpt: "Process status did not match expected status. Current status: '" + string(s) + "'."}
+	}
+	return in, nil
 }
 
 // UpdateProcess implements storage.API.
@@ -296,18 +349,17 @@ func (f *Fake) UpdateProcess(ctx context.Context, id string, state instance.Proc
 	if err := f.enter(ctx, "UpdateProcess", id); err != nil {
 		return nil, err
 	}
-	in, err := f.get(id)
+	in, err := f.writable(id)
 	if err != nil {
 		return nil, err
 	}
-	s := clone(state)
-	in.Process = &s
+	f.setProcess(in, clone(state))
 	f.touch(in)
 	out := clone(*in)
 	return &out, nil
 }
 
-// UpdateProcessAndEvents implements storage.API. The events are not kept.
+// UpdateProcessAndEvents implements storage.API. The events are kept for ProcessHistory.
 func (f *Fake) UpdateProcessAndEvents(ctx context.Context, id string, u instance.ProcessStateUpdate) (*instance.Instance, error) {
 	if u.State == nil {
 		return nil, &httpx.Error{Method: "PUT", URL: id, Status: http.StatusBadRequest, BodyExcerpt: "Invalid instance state"}
@@ -317,12 +369,12 @@ func (f *Fake) UpdateProcessAndEvents(ctx context.Context, id string, u instance
 	if err := f.enter(ctx, "UpdateProcessAndEvents", id); err != nil {
 		return nil, err
 	}
-	in, err := f.get(id)
+	in, err := f.writable(id)
 	if err != nil {
 		return nil, err
 	}
-	s := clone(*u.State)
-	in.Process = &s
+	f.setProcess(in, clone(*u.State))
+	f.addEvents(in, id, u.Events)
 	f.touch(in)
 	out := clone(*in)
 	return &out, nil
@@ -345,7 +397,8 @@ func merge(dst map[string]string, src map[string]string) map[string]string {
 	return dst
 }
 
-// UpdateDataValues implements storage.API.
+// UpdateDataValues implements storage.API. Unlike the other writes it is accepted while processing and moves no
+// version, as in Storage (InstancesController.UpdateDataValues).
 func (f *Fake) UpdateDataValues(ctx context.Context, id string, values map[string]string) (*instance.Instance, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -356,8 +409,9 @@ func (f *Fake) UpdateDataValues(ctx context.Context, id string, values map[strin
 	if err != nil {
 		return nil, err
 	}
+	// Storage takes data values while the process is processing and counts no version for them.
 	in.DataValues = merge(in.DataValues, values)
-	f.touch(in)
+	in.LastChanged = ptr(f.now().UTC())
 	out := clone(*in)
 	return &out, nil
 }
@@ -369,7 +423,7 @@ func (f *Fake) UpdatePresentationTexts(ctx context.Context, id string, texts map
 	if err := f.enter(ctx, "UpdatePresentationTexts", id); err != nil {
 		return nil, err
 	}
-	in, err := f.get(id)
+	in, err := f.writable(id)
 	if err != nil {
 		return nil, err
 	}
@@ -404,7 +458,7 @@ func (f *Fake) CreateData(ctx context.Context, id, dataType, contentType string,
 	if err := f.enter(ctx, "CreateData", id); err != nil {
 		return nil, err
 	}
-	in, err := f.get(id)
+	in, err := f.writable(id)
 	if err != nil {
 		return nil, err
 	}
@@ -451,7 +505,7 @@ func (f *Fake) ReplaceData(ctx context.Context, id, dataID, contentType string, 
 	if err := f.enter(ctx, "ReplaceData", id); err != nil {
 		return nil, err
 	}
-	in, err := f.get(id)
+	in, err := f.writable(id)
 	if err != nil {
 		return nil, err
 	}
@@ -481,7 +535,7 @@ func (f *Fake) DeleteData(ctx context.Context, id, dataID string, _ bool) error 
 	if err := f.enter(ctx, "DeleteData", id); err != nil {
 		return err
 	}
-	in, err := f.get(id)
+	in, err := f.writable(id)
 	if err != nil {
 		return err
 	}

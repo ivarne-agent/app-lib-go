@@ -1,0 +1,13 @@
+{
+ "source": "docs/m3-reference/raw/proxy-logs.jsonl.gz seq 608, authorization and trace headers left out",
+ "method": "GET",
+ "url": "/Home/GetTestOrgToken?org=ttd&orgNumber=991825827&authenticationLevel=3&scopes=altinn%3Aserviceowner%20altinn%3Aserviceowner%2Finstances.read%20altinn%3Aserviceowner%2Finstances.write",
+ "target": "http://local.altinn.cloud:8000",
+ "reqHeaders": {},
+ "reqBody": "",
+ "status": 200,
+ "resHeaders": {
+  "content-type": "text/plain; charset=utf-8"
+ },
+ "resBody": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjMwNjJFOEI0MDA3QTEwMjJBMTk5MDU5MkZDM0U1RjRGQzBERUJFNTMiLCJ4NXQiOiJNR0xvdEFCNkVDS2htUVdTX0Q1ZlQ4RGV2bE0ifQ.eyJzY29wZSI6ImFsdGlubjpzZXJ2aWNlb3duZXIgYWx0aW5uOnNlcnZpY2Vvd25lci9pbnN0YW5jZXMucmVhZCBhbHRpbm46c2VydmljZW93bmVyL2luc3RhbmNlcy53cml0ZSIsImNsaWVudF9pZCI6ImxvY2FsdGVzdCIsInRva2VuX3R5cGUiOiJCZWFyZXIiLCJqdGkiOiIyNTJmZGMwNDY3OGNmYjM5ZGRkZDhhOTMxMjY4ZjlkMiIsImNvbnN1bWVyIjp7ImF1dGhvcml0eSI6ImlzbzY1MjMtYWN0b3JpZC11cGlzIiwiSUQiOiIwMTkyOjk5MTgyNTgyNyJ9LCJ1cm46YWx0aW5uOm9yZ051bWJlciI6Ijk5MTgyNTgyNyIsInVybjphbHRpbm46YXV0aGVudGljYXRlbWV0aG9kIjoibWFza2lucG9ydGVuIiwidXJuOmFsdGlubjphdXRobGV2ZWwiOjMsInVybjphbHRpbm46b3JnIjoidHRkIiwiaXNzIjoiaHR0cDovL2xvY2FsLmFsdGlubi5jbG91ZDo4MDAwL2F1dGhlbnRpY2F0aW9uL2FwaS92MS9vcGVuaWQvIiwic2lkIjoiMDIxMGJhZTAtMWM2ZC00YmNkLTg5ZWQtN2ZkY2MyNDc2OWFjIiwibmJmIjoxNzk3MTEwODM1LCJleHAiOjE3OTcxMTI2MzUsImlhdCI6MTc5NzExMDgzNX0.<sig>"
+}

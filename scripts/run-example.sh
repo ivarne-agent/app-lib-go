@@ -13,6 +13,7 @@
 #   RUN_DIR          pid file, log and the built binary           (default scripts/.run)
 #   FRONTEND_DIST    directory with altinn-app-frontend.{js,css}  (default: see resolve_frontend_dist)
 #   APP_CMD          command to run instead of building the Go binary (used to test with a stub; the build is skipped)
+#   LOCALTEST_CERT   localtest-accesstoken.pfx, when it exists    (default /home/agent/m0-home/data/infra/localtest-v2/certs/...)
 #   FRONT_DOOR_URL   how the front door reaches the app           (default http://host.docker.internal:$PORT)
 # See docs/m0-localtest-runbook.md for what each variable means.
 set -euo pipefail
@@ -104,6 +105,24 @@ export PlatformSettings__ApiPdf2Endpoint="${PLATFORM%%://*}://pdf.${PLATFORM#*:/
 export PlatformSettings__ApiWorkflowEngineEndpoint="${PLATFORM%%://*}://workflow-engine.${PLATFORM#*://}/api/v1/"
 export PlatformFrontendSettings__ArbeidsflateInboxUrl="$PLATFORM/"
 export PlatformFrontendSettings__LogoutUrl="$PLATFORM/authentication/api/v1/logout"
+# Workflow engine callbacks: the app codes file as studioctl run provisions it (docs/m3-reference/run-dotnet-reference.sh, design/process.md 2.6).
+# The code is the localtest one (src/cli/internal/appsecrets/appcodes.go); the file is rewritten at every start.
+SECRETS_DIR=$RUN_DIR/secrets
+mkdir -p "$SECRETS_DIR"
+cat >"$SECRETS_DIR/app-codes.json" <<'JSON'
+{"AppCodes":{"WorkflowEngineCallback":[{"Id":"local-dev","Code":"LOCAL-DEV-ONLY-workflow-engine-callback-secret","IssuedAt":"2020-01-01T00:00:00Z","ExpiresAt":"2999-01-01T00:00:00Z"}]}}
+JSON
+export AppSettings__RuntimeSecretsDirectory="$SECRETS_DIR"
+export RUNTIME_APP_SECRETS_DIR="$SECRETS_DIR"
+export RUNTIME_APP_SECRETS_APPCODES_FILENAME=app-codes.json
+# The platform access token key (Register and Profile calls); the service owner token needs nothing: in localtest the app
+# fetches it from {front door}/Home/GetTestOrgToken, derived from PlatformSettings__ApiStorageEndpoint and GeneralSettings__HostName.
+LT_CERT=${LOCALTEST_CERT:-/home/agent/m0-home/data/infra/localtest-v2/certs/localtest-accesstoken.pfx}
+if [[ -f "$LT_CERT" ]]; then
+  export AccessTokenSettings__AccessTokenSigningCertificateFullPath="$LT_CERT"
+  export AccessTokenSettings__AccessTokenSigningKeysFolder="$(dirname "$LT_CERT")/"
+  export AccessTokenSettings__AccessTokenSigningCertificateFileName="$(basename "$LT_CERT")"
+fi
 # Not part of studioctl: the Go runtime reads the frontend bundle directory from APP_FRONTEND_DIST (org and app come from the metadata).
 export APP_FRONTEND_DIST=$FRONTEND_DIST
 # Local runs are strict: a form data path the data model does not have, or a typed read that does not fit the schema type, is an error.

@@ -1,0 +1,17 @@
+{
+ "source": "docs/m3-reference/raw/proxy-logs.jsonl.gz seq 599, authorization and trace headers left out",
+ "method": "GET",
+ "url": "/storage/api/v1/instances/530001/36d311dc-e87e-40bf-be5d-04977d3edb73",
+ "target": "http://local.altinn.cloud:8000",
+ "reqHeaders": {
+  "accept": "application/json, application/xml"
+ },
+ "reqBody": "",
+ "status": 200,
+ "resHeaders": {
+  "content-type": "application/json; charset=utf-8",
+  "instance-version": "9",
+  "process-state-version": "4"
+ },
+ "resBody": "{\"id\":\"530001/36d311dc-e87e-40bf-be5d-04977d3edb73\",\"instanceOwner\":{\"partyId\":\"530001\",\"personNumber\":\"01019050188\"},\"appId\":\"ttd/dotnet-process-app\",\"org\":\"ttd\",\"selfLinks\":{\"platform\":\"https://platform.local.altinn.cloud/storage/api/v1/instances/530001/36d311dc-e87e-40bf-be5d-04977d3edb73\"},\"visibleAfter\":\"2026-12-12T21:27:04.4306314Z\",\"process\":{\"status\":\"idle\",\"started\":\"2026-12-12T21:27:04.426863Z\",\"startEvent\":\"StartEvent_1\",\"currentTask\":{\"flow\":2,\"started\":\"2026-12-12T21:27:04.427955Z\",\"elementId\":\"Task_1\",\"name\":\"Utfylling\",\"altinnTaskType\":\"data\",\"flowType\":\"CompleteCurrentMoveToNext\"}},\"status\":{\"isArchived\":false,\"isSoftDeleted\":false,\"isHardDeleted\":false,\"readStatus\":\"Read\"},\"data\":[{\"id\":\"2c8eaf96-1cac-499f-80a4-42bbba315ed4\",\"instanceGuid\":\"36d311dc-e87e-40bf-be5d-04977d3edb73\",\"dataType\":\"skjema\",\"contentType\":\"application/json\",\"blobStoragePath\":\"ttd/dotnet-process-app/36d311dc-e87e-40bf-be5d-04977d3edb73/data-elements/AaJsJyGRekGYHyWTzx8RJQ\",\"selfLinks\":{\"platform\":\"https://platform.local.altinn.cloud/storage/api/v1/instances/530001/36d311dc-e87e-40bf-be5d-04977d3edb73/data/2c8eaf96-1cac-499f-80a4-42bbba315ed4\"},\"size\":165,\"blobVersionId\":\"AaJsJyGRekGYHyWTzx8RJQ\",\"locked\":false,\"isRead\":true,\"tags\":[],\"fileScanResult\":\"NotApplicable\",\"references\":[],\"created\":\"2026-12-12T21:27:04.466502Z\",\"createdBy\":\"991825827\",\"lastChanged\":\"2026-12-12T21:27:13.553438Z\",\"lastChangedBy\":\"30001\"}],\"created\":\"2026-12-12T21:27:04.4306314Z\",\"createdBy\":\"30001\",\"lastChanged\":\"2026-12-12T21:27:13.553438Z\",\"lastChangedBy\":\"30001\"}"
+}

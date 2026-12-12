@@ -13,11 +13,16 @@ import (
 // any other difference is drift that nobody decided on.
 func TestFixtureAppFollowsTheExampleApp(t *testing.T) {
 	const reason = "the example has grown the summary fields (fulltNavn, initialer, eier, antallTotalt) that the .NET capture does not have"
+	const processReason = "the example has the M3 reference process (Task_2, Task_Pdf, ref-data-as-pdf, confirm and reject in the policy)"
 	allowed := map[string]string{
 		"config/texts/resource.nb.json": reason,
 		"config/texts/resource.en.json": reason,
 		"models/skjema.schema.json":     reason,
 		"ui/Task_1/layouts/Side1.json":  reason,
+		// The example got the process of docs/m3-reference (WP6): the fixture keeps the single data task of the M1/M2 captures.
+		"config/process/process.bpmn":     processReason,
+		"config/authorization/policy.xml": processReason,
+		"config/applicationmetadata.json": processReason,
 	}
 	fixture, example := os.DirFS("testdata/form-app/App"), os.DirFS("../../examples/form-app/App")
 	seen := map[string]bool{}

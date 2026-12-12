@@ -1,0 +1,15 @@
+{
+ "source": "docs/m3-reference/raw/proxy-logs.jsonl.gz seq 768, authorization and trace headers left out",
+ "method": "GET",
+ "url": "/storage/api/v1/instances/530001/10b7d229-4ee0-41e2-a824-bcd0de231282/process/history",
+ "target": "http://local.altinn.cloud:8000",
+ "reqHeaders": {
+  "accept": "application/json, application/xml"
+ },
+ "reqBody": "",
+ "status": 200,
+ "resHeaders": {
+  "content-type": "application/json; charset=utf-8"
+ },
+ "resBody": "{\"processHistory\":[{\"eventType\":\"process_StartEvent\",\"elementId\":\"StartEvent_1\",\"occured\":\"2026-12-12T21:27:46.909399Z\",\"performedBy\":\"01019050188\"},{\"eventType\":\"process_StartTask\",\"elementId\":\"Task_1\",\"occured\":\"2026-12-12T21:27:46.909399Z\",\"started\":\"2026-12-12T21:27:46.909399Z\",\"performedBy\":\"01019050188\"}]}"
+}

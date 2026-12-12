@@ -13,6 +13,7 @@ package storage
 import (
 	"altinn.studio/app-lib-go/internal/guid"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"mime"
@@ -66,6 +67,15 @@ type API interface {
 	// DeleteData deletes a data element. delay=true asks for delayed deletion at process end, which only
 	// data types with appLogic.autoDeleteOnProcessEnd support.
 	DeleteData(ctx context.Context, instanceID, dataID string, delay bool) error
+
+	// GetInstanceVersioned is GetInstance plus the Instance-Version and Process-State-Version headers.
+	GetInstanceVersioned(ctx context.Context, instanceID string) (*instance.Instance, Versions, error)
+	// Mutate commits a batch of changes in one call (POST instances/{id}/mutations): JSON when parts is empty,
+	// multipart (first part "mutation") otherwise. It is not retried. Errors are *httpx.Error; ProblemType
+	// gives the problem type ("process_status_conflict", ...).
+	Mutate(ctx context.Context, instanceID string, m Mutation, parts []MutationPart, o MutationOptions) (*MutationResult, error)
+	// ProcessHistory is GET instances/{id}/process/history, returned as Storage sent it.
+	ProcessHistory(ctx context.Context, instanceID string) (json.RawMessage, error)
 }
 
 // DataOptions are the optional parts of a data upload.

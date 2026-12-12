@@ -22,6 +22,11 @@
     { "id": "submit", "value": "Send inn" },
     { "id": "etternavn.likt", "value": "Etternavnet er likt fornavnet" },
     { "id": "vare.forbudt", "value": "Denne varen kan ikke registreres" },
-    { "id": "kommentar.mangler", "value": "Skriv en kommentar når alderen er under 18 år" }
+    { "id": "kommentar.mangler", "value": "Skriv en kommentar når alderen er under 18 år" },
+    { "id": "pdf.filename", "value": "Kvittering" },
+    { "id": "task2.title", "value": "Bekreft innsendingen" },
+    { "id": "task2.body", "value": "Du svarte at du har en kommentar. Bekreft eller avvis." },
+    { "id": "task2.confirm", "value": "Bekreft" },
+    { "id": "task2.reject", "value": "Avvis" }
   ]
 }

@@ -22,6 +22,11 @@
     { "id": "submit", "value": "Submit" },
     { "id": "etternavn.likt", "value": "The last name is the same as the first name" },
     { "id": "vare.forbudt", "value": "This item cannot be registered" },
-    { "id": "kommentar.mangler", "value": "Write a comment when the age is below 18" }
+    { "id": "kommentar.mangler", "value": "Write a comment when the age is below 18" },
+    { "id": "pdf.filename", "value": "Receipt" },
+    { "id": "task2.title", "value": "Confirm the submission" },
+    { "id": "task2.body", "value": "You said you have a comment. Confirm or reject." },
+    { "id": "task2.confirm", "value": "Confirm" },
+    { "id": "task2.reject", "value": "Reject" }
   ]
 }

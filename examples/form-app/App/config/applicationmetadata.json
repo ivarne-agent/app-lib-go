@@ -5,6 +5,16 @@
   "title": { "nb": "Go skjemaapp", "en": "Go form app" },
   "dataTypes": [
     {
+      "id": "ref-data-as-pdf",
+      "allowedContentTypes": ["application/pdf"],
+      "maxCount": 0,
+      "minCount": 0,
+      "enableFileScan": false,
+      "validationErrorOnPendingFileScan": false,
+      "enabledFileAnalysers": [],
+      "enabledFileValidators": []
+    },
+    {
       "id": "skjema",
       "allowedContentTypes": ["application/json"],
       "appLogic": {
