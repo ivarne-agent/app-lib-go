@@ -1,0 +1,789 @@
+{
+  "valid-minimal": {
+    "raw": [],
+    "frontend": []
+  },
+  "valid-orid-as-number": {
+    "raw": [
+      {
+        "instancePath": "/Innledning-grp-9309",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "Kontaktinformasjon-grp-9311": {
+            "MelderEpost-datadef-34739": {
+              "orid": 34739,
+              "value": "a@b.no"
+            },
+            "MelderArkivDato-datadef-34741": {
+              "orid": 34741,
+              "value": "2024-01-31"
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "MelderEpost-datadef-34739": {
+            "orid": 34739,
+            "value": "a@b.no"
+          },
+          "MelderArkivDato-datadef-34741": {
+            "orid": 34741,
+            "value": "2024-01-31"
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderArkivDato-datadef-34741/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34741"
+        },
+        "data": 34741,
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderEpost-datadef-34739/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34739"
+        },
+        "data": 34739,
+        "schemaPath": "#/properties/orid/const"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderArkivDato-datadef-34741.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34741",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderEpost-datadef-34739.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34739",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "valid-orid-as-string": {
+    "raw": [
+      {
+        "instancePath": "/Innledning-grp-9309",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "Kontaktinformasjon-grp-9311": {
+            "MelderEpost-datadef-34739": {
+              "orid": 34739,
+              "value": "a@b.no"
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "MelderEpost-datadef-34739": {
+            "orid": 34739,
+            "value": "a@b.no"
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderEpost-datadef-34739/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34739"
+        },
+        "data": 34739,
+        "schemaPath": "#/properties/orid/const"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderEpost-datadef-34739.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34739",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "empty-object": {
+    "raw": [],
+    "frontend": []
+  },
+  "errormessage-via-ref-pattern-client": {
+    "raw": [
+      {
+        "instancePath": "/Innledning-grp-9309",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "Kontaktinformasjon-grp-9311": {
+            "MelderEpost-datadef-34739": {
+              "orid": 34739,
+              "value": "my client text"
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "MelderEpost-datadef-34739": {
+            "orid": 34739,
+            "value": "my client text"
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderEpost-datadef-34739/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34739"
+        },
+        "data": 34739,
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderEpost-datadef-34739/value",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^((?!client).)*$"
+        },
+        "data": "my client text",
+        "schemaPath": "#/definitions/Tekst50-repformat-70/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderEpost-datadef-34739.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34739",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderEpost-datadef-34739.value",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^((?!client).)*$",
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "client side validering"
+      }
+    ]
+  },
+  "errormessage-via-ref-too-long": {
+    "raw": [
+      {
+        "instancePath": "/Innledning-grp-9309",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "Kontaktinformasjon-grp-9311": {
+            "MelderEpost-datadef-34739": {
+              "orid": 34739,
+              "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "MelderEpost-datadef-34739": {
+            "orid": 34739,
+            "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderEpost-datadef-34739/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34739"
+        },
+        "data": 34739,
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderEpost-datadef-34739/value",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 50
+        },
+        "data": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schemaPath": "#/definitions/Tekst50-repformat-70/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderEpost-datadef-34739.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34739",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderEpost-datadef-34739.value",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 50,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "client side validering"
+      }
+    ]
+  },
+  "errormessage-ref-with-sibling-maxLength-4": {
+    "raw": [
+      {
+        "instancePath": "/NyttNavn-grp-9313",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "NyttNavn-grp-9314": {
+            "PersonFornavnNytt-datadef-34758": {
+              "orid": 34758,
+              "value": "Abcdefg"
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "PersonFornavnNytt-datadef-34758": {
+            "orid": 34758,
+            "value": "Abcdefg"
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonFornavnNytt-datadef-34758/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34758"
+        },
+        "data": 34758,
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonFornavnNytt-datadef-34758/value",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 4
+        },
+        "data": "Abcdefg",
+        "schemaPath": "#/properties/value/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "NyttNavn-grp-9313.NyttNavn-grp-9314.PersonFornavnNytt-datadef-34758.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34758",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "NyttNavn-grp-9313.NyttNavn-grp-9314.PersonFornavnNytt-datadef-34758.value",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 4,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "errormessage-empty-and-null-values": {
+    "raw": [
+      {
+        "instancePath": "/NyttNavn-grp-9313",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "NyttNavn-grp-9314": {
+            "PersonFornavnNytt-datadef-34758": {
+              "orid": 34758,
+              "value": ""
+            },
+            "PersonEtternavnNytt-datadef-34757": {
+              "orid": 34757,
+              "value": ""
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "PersonFornavnNytt-datadef-34758": {
+            "orid": 34758,
+            "value": ""
+          },
+          "PersonEtternavnNytt-datadef-34757": {
+            "orid": 34757,
+            "value": ""
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonEtternavnNytt-datadef-34757/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34757"
+        },
+        "data": 34757,
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonEtternavnNytt-datadef-34757/value",
+        "keyword": "minLength",
+        "params": {
+          "limit": 1
+        },
+        "data": "",
+        "schemaPath": "#/definitions/Tekst50-repformat-70/minLength"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonFornavnNytt-datadef-34758/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34758"
+        },
+        "data": 34758,
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonFornavnNytt-datadef-34758/value",
+        "keyword": "minLength",
+        "params": {
+          "limit": 1
+        },
+        "data": "",
+        "schemaPath": "#/definitions/Tekst50-repformat-70/minLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "NyttNavn-grp-9313.NyttNavn-grp-9314.PersonEtternavnNytt-datadef-34757.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34757",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "NyttNavn-grp-9313.NyttNavn-grp-9314.PersonFornavnNytt-datadef-34758.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34758",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "missing-value-required": {
+    "raw": [
+      {
+        "instancePath": "/NyttNavn-grp-9313",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "NyttNavn-grp-9314": {
+            "PersonFornavnNytt-datadef-34758": {
+              "orid": 34758
+            },
+            "PersonEtternavnNytt-datadef-34757": {}
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "PersonFornavnNytt-datadef-34758": {
+            "orid": 34758
+          },
+          "PersonEtternavnNytt-datadef-34757": {}
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonEtternavnNytt-datadef-34757",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "orid"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonEtternavnNytt-datadef-34757",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "value"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonFornavnNytt-datadef-34758",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "value"
+        },
+        "data": {
+          "orid": 34758
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/NyttNavn-grp-9313/NyttNavn-grp-9314/PersonFornavnNytt-datadef-34758/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34758"
+        },
+        "data": 34758,
+        "schemaPath": "#/properties/orid/const"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "NyttNavn-grp-9313.NyttNavn-grp-9314.PersonFornavnNytt-datadef-34758.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34758",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "date-format-via-ref": {
+    "raw": [
+      {
+        "instancePath": "/Innledning-grp-9309",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "Kontaktinformasjon-grp-9311": {
+            "MelderArkivDato-datadef-34741": {
+              "orid": 34741,
+              "value": "31.01.2024"
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "MelderArkivDato-datadef-34741": {
+            "orid": 34741,
+            "value": "31.01.2024"
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderArkivDato-datadef-34741/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34741"
+        },
+        "data": 34741,
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderArkivDato-datadef-34741/value",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "31.01.2024",
+        "schemaPath": "#/definitions/Dato-repformat-5/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderArkivDato-datadef-34741.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34741",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderArkivDato-datadef-34741.value",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "orid-wrong-const-and-garbage": {
+    "raw": [
+      {
+        "instancePath": "/Innledning-grp-9309",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "Kontaktinformasjon-grp-9311": {
+            "MelderEpost-datadef-34739": {
+              "orid": 1,
+              "value": "a"
+            },
+            "MelderArkivDato-datadef-34741": {
+              "orid": "abc",
+              "value": "a"
+            }
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "gruppeid"
+        },
+        "data": {
+          "MelderEpost-datadef-34739": {
+            "orid": 1,
+            "value": "a"
+          },
+          "MelderArkivDato-datadef-34741": {
+            "orid": "abc",
+            "value": "a"
+          }
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderArkivDato-datadef-34741/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34741"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/orid/const"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderArkivDato-datadef-34741/orid",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/orid/type"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderArkivDato-datadef-34741/value",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "a",
+        "schemaPath": "#/definitions/Dato-repformat-5/format"
+      },
+      {
+        "instancePath": "/Innledning-grp-9309/Kontaktinformasjon-grp-9311/MelderEpost-datadef-34739/orid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "34739"
+        },
+        "data": 1,
+        "schemaPath": "#/properties/orid/const"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderArkivDato-datadef-34741.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34741",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderArkivDato-datadef-34741.orid",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderArkivDato-datadef-34741.value",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Innledning-grp-9309.Kontaktinformasjon-grp-9311.MelderEpost-datadef-34739.orid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "34739",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "via-Skjema-ref": {
+    "raw": [
+      {
+        "instancePath": "/Skjema",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "skjemanummer"
+        },
+        "data": {
+          "gruppeid": "x",
+          "Food": "5",
+          "ColorsLabels": [
+            "a",
+            "1"
+          ]
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Skjema",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "spesifikasjonsnummer"
+        },
+        "data": {
+          "gruppeid": "x",
+          "Food": "5",
+          "ColorsLabels": [
+            "a",
+            "1"
+          ]
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "/Skjema/gruppeid",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "9308"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/gruppeid/const"
+      },
+      {
+        "instancePath": "/Skjema/gruppeid",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/gruppeid/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Skjema.gruppeid",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "9308",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Skjema.gruppeid",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "plain-strings-and-arrays": {
+    "raw": [],
+    "frontend": []
+  }
+}

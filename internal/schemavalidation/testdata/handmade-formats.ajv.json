@@ -1,0 +1,536 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "invalid-dates": {
+    "raw": [
+      {
+        "instancePath": "/dato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "2024-13-01",
+        "schemaPath": "#/properties/dato/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "dato",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "empty-and-null-strings": {
+    "raw": [
+      {
+        "instancePath": "/aar",
+        "keyword": "format",
+        "params": {
+          "format": "year"
+        },
+        "data": "",
+        "schemaPath": "#/properties/aar/format"
+      },
+      {
+        "instancePath": "/dato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "",
+        "schemaPath": "#/properties/dato/format"
+      },
+      {
+        "instancePath": "/epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "",
+        "schemaPath": "#/properties/epost/format"
+      },
+      {
+        "instancePath": "/fodselsdato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "",
+        "schemaPath": "#/properties/fodselsdato/format"
+      },
+      {
+        "instancePath": "/maaned",
+        "keyword": "format",
+        "params": {
+          "format": "year-month"
+        },
+        "data": "",
+        "schemaPath": "#/properties/maaned/format"
+      },
+      {
+        "instancePath": "/nettside",
+        "keyword": "format",
+        "params": {
+          "format": "uri"
+        },
+        "data": "",
+        "schemaPath": "#/properties/nettside/format"
+      },
+      {
+        "instancePath": "/tid",
+        "keyword": "format",
+        "params": {
+          "format": "time"
+        },
+        "data": "",
+        "schemaPath": "#/properties/tid/format"
+      },
+      {
+        "instancePath": "/tidspunkt",
+        "keyword": "format",
+        "params": {
+          "format": "date-time"
+        },
+        "data": "",
+        "schemaPath": "#/properties/tidspunkt/format"
+      },
+      {
+        "instancePath": "/varighet",
+        "keyword": "format",
+        "params": {
+          "format": "duration"
+        },
+        "data": "",
+        "schemaPath": "#/properties/varighet/format"
+      }
+    ],
+    "frontend": []
+  },
+  "nulls": {
+    "raw": [
+      {
+        "instancePath": "/aar",
+        "keyword": "format",
+        "params": {
+          "format": "year"
+        },
+        "data": "",
+        "schemaPath": "#/properties/aar/format"
+      },
+      {
+        "instancePath": "/dato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "",
+        "schemaPath": "#/properties/dato/format"
+      },
+      {
+        "instancePath": "/epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "",
+        "schemaPath": "#/properties/epost/format"
+      },
+      {
+        "instancePath": "/fodselsdato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "",
+        "schemaPath": "#/properties/fodselsdato/format"
+      },
+      {
+        "instancePath": "/maaned",
+        "keyword": "format",
+        "params": {
+          "format": "year-month"
+        },
+        "data": "",
+        "schemaPath": "#/properties/maaned/format"
+      },
+      {
+        "instancePath": "/tidspunkt",
+        "keyword": "format",
+        "params": {
+          "format": "date-time"
+        },
+        "data": "",
+        "schemaPath": "#/properties/tidspunkt/format"
+      }
+    ],
+    "frontend": []
+  },
+  "datetime-and-time-invalid": {
+    "raw": [
+      {
+        "instancePath": "/tid",
+        "keyword": "format",
+        "params": {
+          "format": "time"
+        },
+        "data": "25:00:00Z",
+        "schemaPath": "#/properties/tid/format"
+      },
+      {
+        "instancePath": "/tidspunkt",
+        "keyword": "format",
+        "params": {
+          "format": "date-time"
+        },
+        "data": "2024-01-31 10:00:00",
+        "schemaPath": "#/properties/tidspunkt/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "tid",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "time",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tidspunkt",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date-time",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "datetime-without-zone-and-time-without-zone": {
+    "raw": [
+      {
+        "instancePath": "/tid",
+        "keyword": "format",
+        "params": {
+          "format": "time"
+        },
+        "data": "10:00:00",
+        "schemaPath": "#/properties/tid/format"
+      },
+      {
+        "instancePath": "/tidspunkt",
+        "keyword": "format",
+        "params": {
+          "format": "date-time"
+        },
+        "data": "2024-01-31T10:00:00",
+        "schemaPath": "#/properties/tidspunkt/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "tid",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "time",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tidspunkt",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date-time",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "email-invalid": {
+    "raw": [
+      {
+        "instancePath": "/epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "ikke-epost",
+        "schemaPath": "#/properties/epost/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "epost",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "email",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "year-and-year-month-invalid": {
+    "raw": [
+      {
+        "instancePath": "/aar",
+        "keyword": "format",
+        "params": {
+          "format": "year"
+        },
+        "data": "24",
+        "schemaPath": "#/properties/aar/format"
+      },
+      {
+        "instancePath": "/maaned",
+        "keyword": "format",
+        "params": {
+          "format": "year-month"
+        },
+        "data": "2024-13",
+        "schemaPath": "#/properties/maaned/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "aar",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "year",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "maaned",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "year-month",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "year-as-number": {
+    "raw": [
+      {
+        "instancePath": "/maaned",
+        "keyword": "format",
+        "params": {
+          "format": "year-month"
+        },
+        "data": "202405",
+        "schemaPath": "#/properties/maaned/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "maaned",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "year-month",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "uri-duration-invalid": {
+    "raw": [
+      {
+        "instancePath": "/nettside",
+        "keyword": "format",
+        "params": {
+          "format": "uri"
+        },
+        "data": "ikke en uri",
+        "schemaPath": "#/properties/nettside/format"
+      },
+      {
+        "instancePath": "/varighet",
+        "keyword": "format",
+        "params": {
+          "format": "duration"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/varighet/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "nettside",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "uri",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varighet",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "duration",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "unknown-format-any-value": {
+    "raw": [],
+    "frontend": []
+  },
+  "int32-out-of-range": {
+    "raw": [
+      {
+        "instancePath": "/heltall32",
+        "keyword": "format",
+        "params": {
+          "format": "int32"
+        },
+        "data": 2147483648,
+        "schemaPath": "#/properties/heltall32/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "heltall32",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "int32",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "formatMinimum-maximum-violations": {
+    "raw": [
+      {
+        "instancePath": "/fodselsdato",
+        "keyword": "formatMinimum",
+        "params": {
+          "comparison": ">=",
+          "limit": "1900-01-01"
+        },
+        "data": "1800-01-01",
+        "schemaPath": "#/properties/fodselsdato/formatMinimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "fodselsdato",
+        "keyword": "formatMinimum",
+        "textKey": "validation_errors.formatMinimum",
+        "param": "1900-01-01",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "formatMaximum-violation": {
+    "raw": [
+      {
+        "instancePath": "/fodselsdato",
+        "keyword": "formatMaximum",
+        "params": {
+          "comparison": "<=",
+          "limit": "2100-12-31"
+        },
+        "data": "2200-01-01",
+        "schemaPath": "#/properties/fodselsdato/formatMaximum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "fodselsdato",
+        "keyword": "formatMaximum",
+        "textKey": "validation_errors.formatMaximum",
+        "param": "2100-12-31",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "regex-format-invalid": {
+    "raw": [
+      {
+        "instancePath": "/regexFormat",
+        "keyword": "format",
+        "params": {
+          "format": "regex"
+        },
+        "data": "(",
+        "schemaPath": "#/properties/regexFormat/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "regexFormat",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "regex",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "rows-with-formats": {
+    "raw": [
+      {
+        "instancePath": "/rader/1/dato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/rader/items/properties/dato/format"
+      },
+      {
+        "instancePath": "/rader/1/epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "y",
+        "schemaPath": "#/properties/rader/items/properties/epost/format"
+      },
+      {
+        "instancePath": "/rader/2/dato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "",
+        "schemaPath": "#/properties/rader/items/properties/dato/format"
+      },
+      {
+        "instancePath": "/rader/2/epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "",
+        "schemaPath": "#/properties/rader/items/properties/epost/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "rader[1].dato",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "rader[1].epost",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "email",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

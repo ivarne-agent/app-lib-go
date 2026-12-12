@@ -1,0 +1,3 @@
+{
+  "compileError": "schema is invalid: data/properties/navn/type must be equal to one of the allowed values, data/properties/navn/type must be array, data/properties/navn/type must match a schema in anyOf"
+}

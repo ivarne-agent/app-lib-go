@@ -1,0 +1,107 @@
+{
+  "designer-form-app-skjema": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "designer-nillable-oneof-root": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "designer-simple-type-restrictions": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "draft07-calculation-model": {
+    "ajvClass": "Ajv(draft-07)",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "frontend-mock-ref-on-root": {
+    "ajvClass": "Ajv(draft-07)",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "frontend-test-servicemodel-errormessage": {
+    "ajvClass": "Ajv(draft-07)",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "handmade-additional-properties": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "handmade-draft07-rootnode": {
+    "ajvClass": "Ajv(draft-07)",
+    "rootElementPath": "#/definitions/Skjema",
+    "compileError": null
+  },
+  "handmade-ecma-patterns": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "handmade-error-message": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "handmade-formats": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "handmade-nullable-branches": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "handmade-root-ref": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "handmade-scalars": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "invalid-bad-pattern": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": "Invalid regular expression: /unbalanced (/: Unterminated group"
+  },
+  "invalid-missing-ref": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": "can't resolve reference #/$defs/FinnesIkke from id invalid-missing-ref.schema.json"
+  },
+  "invalid-type-number": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": "schema is invalid: data/properties/navn/type must be equal to one of the allowed values, data/properties/navn/type must be array, data/properties/navn/type must match a schema in anyOf"
+  },
+  "seres-array-meldingsnavn": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "studio-modell2-formatminimum": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "studio-signing-data-defs-ref": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  },
+  "studio-skjemadata-nested-arrays": {
+    "ajvClass": "Ajv2020",
+    "rootElementPath": "",
+    "compileError": null
+  }
+}

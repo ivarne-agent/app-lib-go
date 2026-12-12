@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handmade-error-message.schema.json",
+  "info": { "rootNode": "" },
+  "type": "object",
+  "properties": {
+    "direkte": { "type": "string", "maxLength": 3, "errorMessage": "tekst.for_lang" },
+    "direkteTall": { "type": "integer", "minimum": 10, "errorMessage": "tekst.for_lite" },
+    "viaRef": { "$ref": "#/$defs/MedFeilmelding" },
+    "viaRefMedSoeskennokkel": { "$ref": "#/$defs/MedFeilmelding", "maxLength": 2 },
+    "viaRefUtenFeilmelding": { "$ref": "#/$defs/UtenFeilmelding" },
+    "refDerFeilmeldingErPaaForelder": { "$ref": "#/$defs/UtenFeilmelding", "errorMessage": "tekst.paa_ref_site" },
+    "objektform": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^[a-z]+$",
+      "errorMessage": { "minLength": "tekst.kort", "pattern": "tekst.mønster" }
+    },
+    "rader": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "antall": { "type": "integer", "maximum": 5, "errorMessage": "tekst.rad_antall" },
+          "kode": { "$ref": "#/$defs/MedFeilmelding" }
+        }
+      }
+    },
+    "flere": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 6,
+      "errorMessage": "tekst.flere"
+    }
+  },
+  "$defs": {
+    "MedFeilmelding": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5,
+      "pattern": "^[A-Z]+$",
+      "errorMessage": "tekst.ref_feilmelding"
+    },
+    "UtenFeilmelding": { "type": "string", "maxLength": 4 }
+  }
+}

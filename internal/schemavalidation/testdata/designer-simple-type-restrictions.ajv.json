@@ -1,0 +1,721 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "empty-object-all-required-missing": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "f1"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "f2"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "f3"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "f4"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "f5"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "f6"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "n1"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "n2"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "t1"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "t2"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "t3"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "t4"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "string-length-violations": {
+    "raw": [
+      {
+        "instancePath": "/t1",
+        "keyword": "minLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "abc",
+        "schemaPath": "#/$defs/stringMinMaxLengthRestrictions/minLength"
+      },
+      {
+        "instancePath": "/t2",
+        "keyword": "minLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "012345678",
+        "schemaPath": "#/$defs/stringLengthRestrictions/minLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "t1",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "t2",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "string-too-long": {
+    "raw": [
+      {
+        "instancePath": "/t1",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 20
+        },
+        "data": "xxxxxxxxxxxxxxxxxxxxx",
+        "schemaPath": "#/$defs/stringMinMaxLengthRestrictions/maxLength"
+      },
+      {
+        "instancePath": "/t2",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "0123456789a",
+        "schemaPath": "#/$defs/stringLengthRestrictions/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "t1",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 20,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "t2",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "enum-and-pattern-violations": {
+    "raw": [
+      {
+        "instancePath": "/t3",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "v1",
+            "v2"
+          ]
+        },
+        "data": "v3",
+        "schemaPath": "#/$defs/stringEnumRestrictions/enum"
+      },
+      {
+        "instancePath": "/t4",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d\\.\\d\\.\\d$"
+        },
+        "data": "12.3",
+        "schemaPath": "#/$defs/stringPatternRestrictions/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "t3",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "v1, v2",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "t4",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^\\d\\.\\d\\.\\d$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "min-max-violations": {
+    "raw": [
+      {
+        "instancePath": "/n1",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 100
+        },
+        "data": 101,
+        "schemaPath": "#/$defs/numberRestrictions/maximum"
+      },
+      {
+        "instancePath": "/n2",
+        "keyword": "exclusiveMaximum",
+        "params": {
+          "comparison": "<",
+          "limit": 100
+        },
+        "data": 100,
+        "schemaPath": "#/$defs/numberRestrictions2/exclusiveMaximum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "n1",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 100,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "n2",
+        "keyword": "exclusiveMaximum",
+        "textKey": "validation_errors.max",
+        "param": 100,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "min-violations": {
+    "raw": [
+      {
+        "instancePath": "/n1",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": -100
+        },
+        "data": -101,
+        "schemaPath": "#/$defs/numberRestrictions/minimum"
+      },
+      {
+        "instancePath": "/n2",
+        "keyword": "exclusiveMinimum",
+        "params": {
+          "comparison": ">",
+          "limit": -100
+        },
+        "data": -100,
+        "schemaPath": "#/$defs/numberRestrictions2/exclusiveMinimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "n1",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": -100,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "n2",
+        "keyword": "exclusiveMinimum",
+        "textKey": "validation_errors.min",
+        "param": -100,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "totalDigits-violation-within-range": {
+    "raw": [],
+    "frontend": []
+  },
+  "multipleOf-floating-point": {
+    "raw": [
+      {
+        "instancePath": "/f2",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.1
+        },
+        "data": 0.3,
+        "schemaPath": "#/$defs/numberRestrictionsFractional1/multipleOf"
+      },
+      {
+        "instancePath": "/f3",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.01
+        },
+        "data": 0.07,
+        "schemaPath": "#/$defs/numberRestrictionsFractional2/multipleOf"
+      },
+      {
+        "instancePath": "/f5",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.0001
+        },
+        "data": 0.0003,
+        "schemaPath": "#/$defs/numberRestrictionsFractional4/multipleOf"
+      },
+      {
+        "instancePath": "/f6",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.00001
+        },
+        "data": 1,
+        "schemaPath": "#/$defs/numberRestrictionsFractional5/multipleOf"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "f2",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "f3",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.01,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "f5",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.0001,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "f6",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.00001,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "multipleOf-violations": {
+    "raw": [
+      {
+        "instancePath": "/f1",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 1
+        },
+        "data": 3.5,
+        "schemaPath": "#/$defs/numberRestrictionsFractional0/multipleOf"
+      },
+      {
+        "instancePath": "/f2",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.1
+        },
+        "data": 0.35,
+        "schemaPath": "#/$defs/numberRestrictionsFractional1/multipleOf"
+      },
+      {
+        "instancePath": "/f3",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.01
+        },
+        "data": 0.005,
+        "schemaPath": "#/$defs/numberRestrictionsFractional2/multipleOf"
+      },
+      {
+        "instancePath": "/f4",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.001
+        },
+        "data": 0.0005,
+        "schemaPath": "#/$defs/numberRestrictionsFractional3/multipleOf"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "f1",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "f2",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "f3",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.01,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "f4",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.001,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "nulls": {
+    "raw": [
+      {
+        "instancePath": "/t1",
+        "keyword": "minLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringMinMaxLengthRestrictions/minLength"
+      },
+      {
+        "instancePath": "/t2",
+        "keyword": "minLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringLengthRestrictions/minLength"
+      },
+      {
+        "instancePath": "/t3",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "v1",
+            "v2"
+          ]
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringEnumRestrictions/enum"
+      },
+      {
+        "instancePath": "/t4",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d\\.\\d\\.\\d$"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringPatternRestrictions/pattern"
+      }
+    ],
+    "frontend": []
+  },
+  "empty-strings": {
+    "raw": [
+      {
+        "instancePath": "/f1",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictionsFractional0/type"
+      },
+      {
+        "instancePath": "/f2",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictionsFractional1/type"
+      },
+      {
+        "instancePath": "/f3",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictionsFractional2/type"
+      },
+      {
+        "instancePath": "/f4",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictionsFractional3/type"
+      },
+      {
+        "instancePath": "/f5",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictionsFractional4/type"
+      },
+      {
+        "instancePath": "/f6",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictionsFractional5/type"
+      },
+      {
+        "instancePath": "/n1",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictions/type"
+      },
+      {
+        "instancePath": "/n2",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/numberRestrictions2/type"
+      },
+      {
+        "instancePath": "/t1",
+        "keyword": "minLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringMinMaxLengthRestrictions/minLength"
+      },
+      {
+        "instancePath": "/t2",
+        "keyword": "minLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringLengthRestrictions/minLength"
+      },
+      {
+        "instancePath": "/t3",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "v1",
+            "v2"
+          ]
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringEnumRestrictions/enum"
+      },
+      {
+        "instancePath": "/t4",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d\\.\\d\\.\\d$"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/stringPatternRestrictions/pattern"
+      }
+    ],
+    "frontend": []
+  },
+  "numeric-strings-for-numbers": {
+    "raw": [
+      {
+        "instancePath": "/f2",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.1
+        },
+        "data": 0.3,
+        "schemaPath": "#/$defs/numberRestrictionsFractional1/multipleOf"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "f2",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.1,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "numbers-for-strings": {
+    "raw": [
+      {
+        "instancePath": "/t2",
+        "keyword": "minLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "123",
+        "schemaPath": "#/$defs/stringLengthRestrictions/minLength"
+      },
+      {
+        "instancePath": "/t3",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "v1",
+            "v2"
+          ]
+        },
+        "data": "1",
+        "schemaPath": "#/$defs/stringEnumRestrictions/enum"
+      },
+      {
+        "instancePath": "/t4",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d\\.\\d\\.\\d$"
+        },
+        "data": "1.2",
+        "schemaPath": "#/$defs/stringPatternRestrictions/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "t2",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "t3",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "v1, v2",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "t4",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^\\d\\.\\d\\.\\d$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

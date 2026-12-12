@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handmade-formats.schema.json",
+  "info": { "rootNode": "" },
+  "type": "object",
+  "properties": {
+    "dato": { "type": "string", "format": "date" },
+    "tidspunkt": { "type": "string", "format": "date-time" },
+    "tid": { "type": "string", "format": "time" },
+    "epost": { "type": "string", "format": "email" },
+    "aar": { "type": "string", "format": "year" },
+    "maaned": { "type": "string", "format": "year-month" },
+    "nettside": { "type": "string", "format": "uri" },
+    "varighet": { "type": "string", "format": "duration" },
+    "ukjentFormat": { "type": "string", "format": "this-format-does-not-exist" },
+    "heltall32": { "type": "integer", "format": "int32" },
+    "fodselsdato": {
+      "type": "string",
+      "format": "date",
+      "formatMinimum": "1900-01-01",
+      "formatMaximum": "2100-12-31"
+    },
+    "regexFormat": { "type": "string", "format": "regex" },
+    "rader": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dato": { "type": "string", "format": "date" },
+          "epost": { "type": "string", "format": "email" }
+        }
+      }
+    }
+  }
+}

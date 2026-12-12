@@ -1,0 +1,91 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "Skjema": {
+        "person": {
+          "age": 5,
+          "name": "Ola"
+        }
+      }
+    }
+  },
+  {
+    "name": "empty-object",
+    "data": {}
+  },
+  {
+    "name": "age-out-of-range",
+    "data": {
+      "Skjema": {
+        "person": {
+          "age": 101
+        }
+      }
+    }
+  },
+  {
+    "name": "age-negative",
+    "data": {
+      "Skjema": {
+        "person": {
+          "age": -1
+        }
+      }
+    }
+  },
+  {
+    "name": "age-garbage-and-numeric-string",
+    "data": {
+      "Skjema": {
+        "person": {
+          "age": "abc"
+        }
+      }
+    }
+  },
+  {
+    "name": "age-numeric-string",
+    "data": {
+      "Skjema": {
+        "person": {
+          "age": "12"
+        }
+      }
+    }
+  },
+  {
+    "name": "age-null-and-empty",
+    "data": {
+      "Skjema": {
+        "person": {
+          "age": null,
+          "name": ""
+        }
+      }
+    }
+  },
+  {
+    "name": "name-number-minimum-ignored-for-strings",
+    "data": {
+      "Skjema": {
+        "person": {
+          "name": 7
+        }
+      }
+    }
+  },
+  {
+    "name": "skjema-null",
+    "data": {
+      "Skjema": null
+    }
+  },
+  {
+    "name": "skjema-wrong-type",
+    "data": {
+      "Skjema": "x",
+      "extra": 1
+    }
+  }
+]

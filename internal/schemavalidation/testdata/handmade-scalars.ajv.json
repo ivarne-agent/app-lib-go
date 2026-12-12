@@ -1,0 +1,1196 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "empty-object-missing-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "desimal"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "heltall"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "ja"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "tekst"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "nulls-everywhere": {
+    "raw": [
+      {
+        "instancePath": "/desimal",
+        "keyword": "exclusiveMinimum",
+        "params": {
+          "comparison": ">",
+          "limit": 0
+        },
+        "data": 0,
+        "schemaPath": "#/properties/desimal/exclusiveMinimum"
+      },
+      {
+        "instancePath": "/fast",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "fast"
+        },
+        "data": "",
+        "schemaPath": "#/properties/fast/const"
+      },
+      {
+        "instancePath": "/fastTall",
+        "keyword": "const",
+        "params": {
+          "allowedValue": 7
+        },
+        "data": 0,
+        "schemaPath": "#/properties/fastTall/const"
+      },
+      {
+        "instancePath": "/objekt",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/properties/objekt/type"
+      },
+      {
+        "instancePath": "/tall",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/tall/type"
+      },
+      {
+        "instancePath": "/tallvalg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            1,
+            2,
+            3
+          ]
+        },
+        "data": 0,
+        "schemaPath": "#/properties/tallvalg/enum"
+      },
+      {
+        "instancePath": "/tekst",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "",
+        "schemaPath": "#/properties/tekst/minLength"
+      },
+      {
+        "instancePath": "/tekster",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/tekster/type"
+      },
+      {
+        "instancePath": "/valg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "data": "",
+        "schemaPath": "#/properties/valg/enum"
+      },
+      {
+        "instancePath": "/varer",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/varer/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "desimal",
+        "keyword": "exclusiveMinimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "fastTall",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": 7,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tallvalg",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "1, 2, 3",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "empty-strings-everywhere": {
+    "raw": [
+      {
+        "instancePath": "/desimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/properties/desimal/type"
+      },
+      {
+        "instancePath": "/desimalDigits",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/properties/desimalDigits/type"
+      },
+      {
+        "instancePath": "/fast",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "fast"
+        },
+        "data": "",
+        "schemaPath": "#/properties/fast/const"
+      },
+      {
+        "instancePath": "/fastTall",
+        "keyword": "const",
+        "params": {
+          "allowedValue": 7
+        },
+        "data": "",
+        "schemaPath": "#/properties/fastTall/const"
+      },
+      {
+        "instancePath": "/fastTall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/fastTall/type"
+      },
+      {
+        "instancePath": "/heltall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/heltall/type"
+      },
+      {
+        "instancePath": "/ja",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "",
+        "schemaPath": "#/properties/ja/type"
+      },
+      {
+        "instancePath": "/stort",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/stort/type"
+      },
+      {
+        "instancePath": "/tallvalg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            1,
+            2,
+            3
+          ]
+        },
+        "data": "",
+        "schemaPath": "#/properties/tallvalg/enum"
+      },
+      {
+        "instancePath": "/tallvalg",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/tallvalg/type"
+      },
+      {
+        "instancePath": "/tekst",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "",
+        "schemaPath": "#/properties/tekst/minLength"
+      },
+      {
+        "instancePath": "/valg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "data": "",
+        "schemaPath": "#/properties/valg/enum"
+      }
+    ],
+    "frontend": []
+  },
+  "numeric-strings": {
+    "raw": [],
+    "frontend": []
+  },
+  "garbage-strings-for-numbers": {
+    "raw": [
+      {
+        "instancePath": "/desimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "1,5",
+        "schemaPath": "#/properties/desimal/type"
+      },
+      {
+        "instancePath": "/heltall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "tolv",
+        "schemaPath": "#/properties/heltall/type"
+      },
+      {
+        "instancePath": "/ja",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "ja",
+        "schemaPath": "#/properties/ja/type"
+      },
+      {
+        "instancePath": "/stort",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/stort/type"
+      },
+      {
+        "instancePath": "/varer/0/antall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "mange",
+        "schemaPath": "#/properties/varer/items/properties/antall/type"
+      },
+      {
+        "instancePath": "/varer/0/levert",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "nei",
+        "schemaPath": "#/properties/varer/items/properties/levert/type"
+      },
+      {
+        "instancePath": "/varer/0/pris",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "gratis",
+        "schemaPath": "#/properties/varer/items/properties/pris/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "desimal",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "heltall",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "ja",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "stort",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[0].antall",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[0].levert",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[0].pris",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "booleans-coercion": {
+    "raw": [
+      {
+        "instancePath": "/valg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "data": "true",
+        "schemaPath": "#/properties/valg/enum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "valg",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "a, b, c",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "booleans-invalid-values": {
+    "raw": [
+      {
+        "instancePath": "/ja",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": 2,
+        "schemaPath": "#/properties/ja/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "ja",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "number-for-string-and-bool-for-string": {
+    "raw": [
+      {
+        "instancePath": "/desimal",
+        "keyword": "exclusiveMinimum",
+        "params": {
+          "comparison": ">",
+          "limit": 0
+        },
+        "data": 0,
+        "schemaPath": "#/properties/desimal/exclusiveMinimum"
+      },
+      {
+        "instancePath": "/ja",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "True",
+        "schemaPath": "#/properties/ja/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "desimal",
+        "keyword": "exclusiveMinimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "ja",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "string-too-long-and-astral": {
+    "raw": [
+      {
+        "instancePath": "/tekst",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "abcdef",
+        "schemaPath": "#/properties/tekst/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "tekst",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "numeric-ranges-and-multipleOf": {
+    "raw": [
+      {
+        "instancePath": "/desimal",
+        "keyword": "exclusiveMaximum",
+        "params": {
+          "comparison": "<",
+          "limit": 10
+        },
+        "data": 10,
+        "schemaPath": "#/properties/desimal/exclusiveMaximum"
+      },
+      {
+        "instancePath": "/heltall",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 100
+        },
+        "data": 101,
+        "schemaPath": "#/properties/heltall/maximum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "desimal",
+        "keyword": "exclusiveMaximum",
+        "textKey": "validation_errors.max",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "heltall",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 100,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "multipleOf-and-fraction": {
+    "raw": [
+      {
+        "instancePath": "/desimal",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.5
+        },
+        "data": 2.3,
+        "schemaPath": "#/properties/desimal/multipleOf"
+      },
+      {
+        "instancePath": "/heltall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": 1.5,
+        "schemaPath": "#/properties/heltall/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "desimal",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.5,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "heltall",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "enum-and-const-violations": {
+    "raw": [
+      {
+        "instancePath": "/fast",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "fast"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/fast/const"
+      },
+      {
+        "instancePath": "/fastTall",
+        "keyword": "const",
+        "params": {
+          "allowedValue": 7
+        },
+        "data": 8,
+        "schemaPath": "#/properties/fastTall/const"
+      },
+      {
+        "instancePath": "/tallvalg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            1,
+            2,
+            3
+          ]
+        },
+        "data": 4,
+        "schemaPath": "#/properties/tallvalg/enum"
+      },
+      {
+        "instancePath": "/valg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "data": "d",
+        "schemaPath": "#/properties/valg/enum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "fast",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "fast",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "fastTall",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": 7,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tallvalg",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "1, 2, 3",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "valg",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "a, b, c",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "enum-numeric-string-coercion": {
+    "raw": [
+      {
+        "instancePath": "/valg",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "data": "1",
+        "schemaPath": "#/properties/valg/enum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "valg",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "a, b, c",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "totalDigits-and-unknown-keywords": {
+    "raw": [
+      {
+        "instancePath": "/ukjentNokkel",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 3
+        },
+        "data": "abcd",
+        "schemaPath": "#/properties/ukjentNokkel/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "ukjentNokkel",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "arrays-min-max-unique": {
+    "raw": [
+      {
+        "instancePath": "/tall",
+        "keyword": "uniqueItems",
+        "params": {
+          "i": 1,
+          "j": 2
+        },
+        "data": [
+          1,
+          1,
+          1
+        ],
+        "schemaPath": "#/properties/tall/uniqueItems"
+      },
+      {
+        "instancePath": "/tekster",
+        "keyword": "minItems",
+        "params": {
+          "limit": 2
+        },
+        "data": [
+          "a"
+        ],
+        "schemaPath": "#/properties/tekster/minItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "tall",
+        "keyword": "uniqueItems",
+        "textKey": "validation_errors.uniqueItems",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "tekster",
+        "keyword": "minItems",
+        "textKey": "validation_errors.minItems",
+        "param": 2,
+        "category": "Required",
+        "hasParam": true
+      }
+    ]
+  },
+  "arrays-too-long-and-bad-items": {
+    "raw": [
+      {
+        "instancePath": "/tall/1",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/tall/items/type"
+      },
+      {
+        "instancePath": "/tall/3",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": 2.5,
+        "schemaPath": "#/properties/tall/items/type"
+      },
+      {
+        "instancePath": "/tekster",
+        "keyword": "maxItems",
+        "params": {
+          "limit": 3
+        },
+        "data": [
+          "abcd",
+          "b",
+          "c",
+          "d"
+        ],
+        "schemaPath": "#/properties/tekster/maxItems"
+      },
+      {
+        "instancePath": "/tekster/0",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 3
+        },
+        "data": "abcd",
+        "schemaPath": "#/properties/tekster/items/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "tall[1]",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tall[3]",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tekster",
+        "keyword": "maxItems",
+        "textKey": "validation_errors.maxItems",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tekster[0]",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "rows-two-levels": {
+    "raw": [
+      {
+        "instancePath": "/varer/0/deler/1/kode",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "a",
+        "schemaPath": "#/properties/varer/items/properties/deler/items/properties/kode/minLength"
+      },
+      {
+        "instancePath": "/varer/0/deler/1/vekt",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 50
+        },
+        "data": 51,
+        "schemaPath": "#/properties/varer/items/properties/deler/items/properties/vekt/maximum"
+      },
+      {
+        "instancePath": "/varer/1/antall",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 99
+        },
+        "data": 100,
+        "schemaPath": "#/properties/varer/items/properties/antall/maximum"
+      },
+      {
+        "instancePath": "/varer/1/deler",
+        "keyword": "minItems",
+        "params": {
+          "limit": 1
+        },
+        "data": [],
+        "schemaPath": "#/properties/varer/items/properties/deler/minItems"
+      },
+      {
+        "instancePath": "/varer/1/levert",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/varer/items/properties/levert/type"
+      },
+      {
+        "instancePath": "/varer/1/navn",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "toolong",
+        "schemaPath": "#/properties/varer/items/properties/navn/maxLength"
+      },
+      {
+        "instancePath": "/varer/1/pris",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 0
+        },
+        "data": -1,
+        "schemaPath": "#/properties/varer/items/properties/pris/minimum"
+      },
+      {
+        "instancePath": "/varer/2",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+          "antall": 0,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c06"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c07",
+              "kode": "",
+              "vekt": "tung"
+            }
+          ]
+        },
+        "schemaPath": "#/properties/varer/items/required"
+      },
+      {
+        "instancePath": "/varer/2/antall",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 1
+        },
+        "data": 0,
+        "schemaPath": "#/properties/varer/items/properties/antall/minimum"
+      },
+      {
+        "instancePath": "/varer/2/deler/0",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "kode"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c06"
+        },
+        "schemaPath": "#/properties/varer/items/properties/deler/items/required"
+      },
+      {
+        "instancePath": "/varer/2/deler/1/kode",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "",
+        "schemaPath": "#/properties/varer/items/properties/deler/items/properties/kode/minLength"
+      },
+      {
+        "instancePath": "/varer/2/deler/1/vekt",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "tung",
+        "schemaPath": "#/properties/varer/items/properties/deler/items/properties/vekt/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "varer[0].deler[1].kode",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 2,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[0].deler[1].vekt",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 50,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[1].antall",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 99,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[1].deler",
+        "keyword": "minItems",
+        "textKey": "validation_errors.minItems",
+        "param": 1,
+        "category": "Required",
+        "hasParam": true
+      },
+      {
+        "field": "varer[1].levert",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[1].navn",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[1].pris",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[2].antall",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[2].deler[1].vekt",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "rows-too-many": {
+    "raw": [
+      {
+        "instancePath": "/varer",
+        "keyword": "maxItems",
+        "params": {
+          "limit": 3
+        },
+        "data": [
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+            "navn": "v1"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+            "navn": "v2"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+            "navn": "v3"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+            "navn": "v4"
+          }
+        ],
+        "schemaPath": "#/properties/varer/maxItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "varer",
+        "keyword": "maxItems",
+        "textKey": "validation_errors.maxItems",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "object-required-and-types": {
+    "raw": [
+      {
+        "instancePath": "/objekt",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "indre"
+        },
+        "data": {},
+        "schemaPath": "#/properties/objekt/required"
+      }
+    ],
+    "frontend": []
+  },
+  "object-wrong-types": {
+    "raw": [
+      {
+        "instancePath": "/objekt",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/objekt/type"
+      },
+      {
+        "instancePath": "/tekster",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": "z",
+        "schemaPath": "#/properties/tekster/type"
+      },
+      {
+        "instancePath": "/varer",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": "y",
+        "schemaPath": "#/properties/varer/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "objekt",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "object",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "tekster",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

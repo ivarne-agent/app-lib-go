@@ -1,0 +1,67 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "navn": "Ola",
+      "adresse": {
+        "postnr": "0001",
+        "linjer": [
+          "a"
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing-required",
+    "data": {}
+  },
+  {
+    "name": "navn-too-long",
+    "data": {
+      "navn": "Abcdefg"
+    }
+  },
+  {
+    "name": "adresse-violations",
+    "data": {
+      "navn": "Ola",
+      "adresse": {
+        "postnr": "1",
+        "linjer": [
+          "abcdefghijk",
+          "b"
+        ]
+      }
+    }
+  },
+  {
+    "name": "nulls-and-empty",
+    "data": {
+      "navn": null,
+      "adresse": null
+    }
+  },
+  {
+    "name": "empty-strings",
+    "data": {
+      "navn": "",
+      "adresse": {
+        "postnr": "",
+        "linjer": [
+          ""
+        ]
+      }
+    }
+  },
+  {
+    "name": "root-is-array",
+    "data": []
+  },
+  {
+    "name": "adresse-wrong-type",
+    "data": {
+      "navn": "Ola",
+      "adresse": "x"
+    }
+  }
+]

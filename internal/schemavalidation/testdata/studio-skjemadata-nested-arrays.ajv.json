@@ -1,0 +1,415 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "missing-top-level-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "SelskapetsFormaal"
+        },
+        "data": {
+          "Selskapsnavn": "AS"
+        },
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "empty-object": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "SelskapetsFormaal"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Selskapsnavn"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "row-missing-required-and-nested-ref": {
+    "raw": [
+      {
+        "instancePath": "/StifterPerson/1",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Etternavn"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "Adresse": {
+            "Adresselinje": "x"
+          }
+        },
+        "schemaPath": "#/properties/StifterPerson/items/required"
+      },
+      {
+        "instancePath": "/StifterPerson/1/Adresse",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Postnummer"
+        },
+        "data": {
+          "Adresselinje": "x"
+        },
+        "schemaPath": "#/$defs/Adresse/required"
+      },
+      {
+        "instancePath": "/StifterPerson/1/Adresse",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Sted"
+        },
+        "data": {
+          "Adresselinje": "x"
+        },
+        "schemaPath": "#/$defs/Adresse/required"
+      },
+      {
+        "instancePath": "/StifterPerson/2",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Adresse"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "Etternavn": "Z"
+        },
+        "schemaPath": "#/properties/StifterPerson/items/required"
+      }
+    ],
+    "frontend": []
+  },
+  "row-fields-nulls-and-empty": {
+    "raw": [
+      {
+        "instancePath": "/StifterPerson/0/Adresse",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/$defs/Adresse/type"
+      },
+      {
+        "instancePath": "/StifterPerson/0/Aksjetegning/Aksjepris",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/Aksjetegning/properties/Aksjepris/type"
+      },
+      {
+        "instancePath": "/StifterPerson/0/Epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "",
+        "schemaPath": "#/properties/StifterPerson/items/properties/Epost/format"
+      }
+    ],
+    "frontend": []
+  },
+  "invalid-emails": {
+    "raw": [
+      {
+        "instancePath": "/Revisor/Epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "@",
+        "schemaPath": "#/properties/Revisor/properties/Epost/format"
+      },
+      {
+        "instancePath": "/StifterPerson/0/Epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "ikke-epost",
+        "schemaPath": "#/properties/StifterPerson/items/properties/Epost/format"
+      },
+      {
+        "instancePath": "/StifterPerson/1/Epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "a@b",
+        "schemaPath": "#/properties/StifterPerson/items/properties/Epost/format"
+      },
+      {
+        "instancePath": "/StifterVirksomhet/0/Epost",
+        "keyword": "format",
+        "params": {
+          "format": "email"
+        },
+        "data": "x y@z.no",
+        "schemaPath": "#/properties/StifterVirksomhet/items/properties/Epost/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Revisor.Epost",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "email",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "StifterPerson[0].Epost",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "email",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "StifterPerson[1].Epost",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "email",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "StifterVirksomhet[0].Epost",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "email",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "invalid-dates": {
+    "raw": [
+      {
+        "instancePath": "/Aksjekapital/FristForInnbetaling",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "31.01.2025",
+        "schemaPath": "#/properties/Aksjekapital/properties/FristForInnbetaling/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Aksjekapital.FristForInnbetaling",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "numbers-numeric-strings": {
+    "raw": [
+      {
+        "instancePath": "/Aksjekapital/Paalydende",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/Aksjekapital/properties/Paalydende/type"
+      },
+      {
+        "instancePath": "/StifterPerson/0/Aksjetegning/Aksjepris",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "1,5",
+        "schemaPath": "#/$defs/Aksjetegning/properties/Aksjepris/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Aksjekapital.Paalydende",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "StifterPerson[0].Aksjetegning.Aksjepris",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "required-in-nested-objects": {
+    "raw": [
+      {
+        "instancePath": "/Aksjekapital",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "AksjekapitalSum"
+        },
+        "data": {},
+        "schemaPath": "#/properties/Aksjekapital/required"
+      },
+      {
+        "instancePath": "/Aksjekapital",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "FristForInnbetaling"
+        },
+        "data": {},
+        "schemaPath": "#/properties/Aksjekapital/required"
+      },
+      {
+        "instancePath": "/Revisor",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Adresse"
+        },
+        "data": {
+          "Navn": "x"
+        },
+        "schemaPath": "#/properties/Revisor/required"
+      },
+      {
+        "instancePath": "/Revisor",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "HarRevisor"
+        },
+        "data": {
+          "Navn": "x"
+        },
+        "schemaPath": "#/properties/Revisor/required"
+      },
+      {
+        "instancePath": "/Styre",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Styreleder"
+        },
+        "data": {},
+        "schemaPath": "#/properties/Styre/required"
+      }
+    ],
+    "frontend": []
+  },
+  "nested-rows-in-object": {
+    "raw": [
+      {
+        "instancePath": "/Styre/Styreleder",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Etternavn"
+        },
+        "data": {},
+        "schemaPath": "#/properties/Styre/properties/Styreleder/required"
+      },
+      {
+        "instancePath": "/Styre/Styremedlem/1",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "Etternavn"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02"
+        },
+        "schemaPath": "#/properties/Styre/properties/Styremedlem/items/required"
+      }
+    ],
+    "frontend": []
+  },
+  "stiftelsesdokumenter-maxItems-uniqueItems": {
+    "raw": [
+      {
+        "instancePath": "/Stiftelsesdokumenter",
+        "keyword": "maxItems",
+        "params": {
+          "limit": 10
+        },
+        "data": [
+          "a",
+          "b",
+          "a",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k"
+        ],
+        "schemaPath": "#/properties/Stiftelsesdokumenter/maxItems"
+      },
+      {
+        "instancePath": "/Stiftelsesdokumenter",
+        "keyword": "uniqueItems",
+        "params": {
+          "i": 0,
+          "j": 2
+        },
+        "data": [
+          "a",
+          "b",
+          "a",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k"
+        ],
+        "schemaPath": "#/properties/Stiftelsesdokumenter/uniqueItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Stiftelsesdokumenter",
+        "keyword": "maxItems",
+        "textKey": "validation_errors.maxItems",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "Stiftelsesdokumenter",
+        "keyword": "uniqueItems",
+        "textKey": "validation_errors.uniqueItems",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      }
+    ]
+  },
+  "array-of-strings-non-strings": {
+    "raw": [],
+    "frontend": []
+  }
+}

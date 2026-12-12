@@ -1,0 +1,147 @@
+[
+  {
+    "name": "valid-no-row-ids",
+    "data": {
+      "navn": "Ola",
+      "adresse": {
+        "gate": "G",
+        "postnr": "0001"
+      },
+      "varer": [
+        {
+          "navn": "a",
+          "antall": 1,
+          "deler": [
+            {
+              "kode": "ab"
+            }
+          ]
+        }
+      ],
+      "fri": {
+        "a": 1,
+        "b": "2"
+      }
+    }
+  },
+  {
+    "name": "rows-with-altinnRowId",
+    "data": {
+      "navn": "Ola",
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "a",
+          "antall": 1,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "kode": "ab"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+              "kode": "x"
+            }
+          ]
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "navn": "b"
+        }
+      ]
+    }
+  },
+  {
+    "name": "unknown-root-property",
+    "data": {
+      "navn": "Ola",
+      "ukjent": 1,
+      "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01"
+    }
+  },
+  {
+    "name": "unknown-in-nested-object",
+    "data": {
+      "navn": "Ola",
+      "adresse": {
+        "gate": "G",
+        "land": "NO"
+      }
+    }
+  },
+  {
+    "name": "free-form-map",
+    "data": {
+      "navn": "Ola",
+      "fri": {
+        "a": 1,
+        "b": "x",
+        "c": "3",
+        "d": null
+      }
+    }
+  },
+  {
+    "name": "map-keys-with-slash-and-tilde",
+    "data": {
+      "navn": "Ola",
+      "a/b": 1,
+      "c~d": 2,
+      "fri": {
+        "x/y": "bad",
+        "p~q": "bad"
+      }
+    }
+  },
+  {
+    "name": "missing-required-and-unknown",
+    "data": {
+      "fra": 1
+    }
+  },
+  {
+    "name": "nulls-and-empty-strings",
+    "data": {
+      "navn": "",
+      "adresse": null,
+      "varer": null,
+      "fri": null
+    }
+  },
+  {
+    "name": "row-null-and-empty-object",
+    "data": {
+      "navn": "n",
+      "varer": [
+        null,
+        {},
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01"
+        }
+      ]
+    }
+  },
+  {
+    "name": "row-violations-and-extra",
+    "data": {
+      "navn": "n",
+      "adresse": {
+        "postnr": "12"
+      },
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "a",
+          "antall": 0,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "kode": "a",
+              "ekstra": true
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

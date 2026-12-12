@@ -1,0 +1,749 @@
+{
+  "valid-full": {
+    "raw": [
+      {
+        "instancePath": "/grupper/1/verdi",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": [
+            0,
+            1
+          ]
+        },
+        "data": null,
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf"
+      }
+    ],
+    "frontend": []
+  },
+  "valid-nulls-in-nullable": {
+    "raw": [
+      {
+        "instancePath": "/grupper/1/verdi",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": [
+            0,
+            1
+          ]
+        },
+        "data": null,
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf"
+      }
+    ],
+    "frontend": []
+  },
+  "all-null": {
+    "raw": [
+      {
+        "instancePath": "/allOfRefPlus",
+        "keyword": "minLength",
+        "params": {
+          "limit": 1
+        },
+        "data": "",
+        "schemaPath": "#/$defs/Tekst50/minLength"
+      },
+      {
+        "instancePath": "/allOfRefPlus",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]"
+        },
+        "data": "",
+        "schemaPath": "#/properties/allOfRefPlus/allOf/1/pattern"
+      },
+      {
+        "instancePath": "/grupper",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/grupper/type"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "a"
+        },
+        "data": null,
+        "schemaPath": "#/properties/oneOfEnums/oneOf/0/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "b"
+        },
+        "data": null,
+        "schemaPath": "#/properties/oneOfEnums/oneOf/1/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "c"
+        },
+        "data": null,
+        "schemaPath": "#/properties/oneOfEnums/oneOf/2/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": null,
+        "schemaPath": "#/properties/oneOfEnums/oneOf"
+      },
+      {
+        "instancePath": "/oneOfOverlap",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": [
+            0,
+            1
+          ]
+        },
+        "data": 0,
+        "schemaPath": "#/properties/oneOfOverlap/oneOf"
+      }
+    ],
+    "frontend": []
+  },
+  "all-empty-strings": {
+    "raw": [
+      {
+        "instancePath": "/allOfRefPlus",
+        "keyword": "minLength",
+        "params": {
+          "limit": 1
+        },
+        "data": "",
+        "schemaPath": "#/$defs/Tekst50/minLength"
+      },
+      {
+        "instancePath": "/allOfRefPlus",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]"
+        },
+        "data": "",
+        "schemaPath": "#/properties/allOfRefPlus/allOf/1/pattern"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "a"
+        },
+        "data": "",
+        "schemaPath": "#/properties/oneOfEnums/oneOf/0/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "b"
+        },
+        "data": "",
+        "schemaPath": "#/properties/oneOfEnums/oneOf/1/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "c"
+        },
+        "data": "",
+        "schemaPath": "#/properties/oneOfEnums/oneOf/2/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": "",
+        "schemaPath": "#/properties/oneOfEnums/oneOf"
+      },
+      {
+        "instancePath": "/oneOfOverlap",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": "",
+        "schemaPath": "#/properties/oneOfOverlap/oneOf"
+      },
+      {
+        "instancePath": "/oneOfOverlap",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/oneOfOverlap/oneOf/0/type"
+      },
+      {
+        "instancePath": "/oneOfOverlap",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/properties/oneOfOverlap/oneOf/1/type"
+      }
+    ],
+    "frontend": []
+  },
+  "oneOf-null-ref-too-long": {
+    "raw": [
+      {
+        "instancePath": "/oneOfNullRef",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 50
+        },
+        "data": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "schemaPath": "#/$defs/Tekst50/maxLength"
+      },
+      {
+        "instancePath": "/oneOfNullRef",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "schemaPath": "#/properties/oneOfNullRef/oneOf"
+      },
+      {
+        "instancePath": "/oneOfNullRef",
+        "keyword": "type",
+        "params": {
+          "type": "null"
+        },
+        "data": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "schemaPath": "#/properties/oneOfNullRef/oneOf/1/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "oneOfNullRef",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 50,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "oneOf-null-ref-wrong-type": {
+    "raw": [],
+    "frontend": []
+  },
+  "anyOf-null-int-violations": {
+    "raw": [],
+    "frontend": []
+  },
+  "anyOf-null-int-garbage": {
+    "raw": [
+      {
+        "instancePath": "/anyOfNullInt",
+        "keyword": "anyOf",
+        "params": {},
+        "data": "abc",
+        "schemaPath": "#/properties/anyOfNullInt/anyOf"
+      },
+      {
+        "instancePath": "/anyOfNullInt",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/anyOfNullInt/anyOf/0/type"
+      },
+      {
+        "instancePath": "/anyOfNullInt",
+        "keyword": "type",
+        "params": {
+          "type": "null"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/anyOfNullInt/anyOf/1/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "anyOfNullInt",
+        "keyword": "anyOf",
+        "textKey": "validation_errors.anyOf",
+        "param": null,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "anyOfNullInt",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "anyOf-several-wrong-type": {
+    "raw": [
+      {
+        "instancePath": "/anyOfSeveral",
+        "keyword": "anyOf",
+        "params": {},
+        "data": {
+          "a": 1
+        },
+        "schemaPath": "#/properties/anyOfSeveral/anyOf"
+      },
+      {
+        "instancePath": "/anyOfSeveral",
+        "keyword": "type",
+        "params": {
+          "type": "string"
+        },
+        "data": {
+          "a": 1
+        },
+        "schemaPath": "#/$defs/Tekst50/type"
+      },
+      {
+        "instancePath": "/anyOfSeveral",
+        "keyword": "type",
+        "params": {
+          "type": "string"
+        },
+        "data": {
+          "a": 1
+        },
+        "schemaPath": "#/$defs/Tekst50/type"
+      },
+      {
+        "instancePath": "/anyOfSeveral",
+        "keyword": "type",
+        "params": {
+          "type": "null"
+        },
+        "data": {
+          "a": 1
+        },
+        "schemaPath": "#/properties/anyOfSeveral/anyOf/1/type"
+      },
+      {
+        "instancePath": "/anyOfSeveral",
+        "keyword": "type",
+        "params": {
+          "type": "string"
+        },
+        "data": {
+          "a": 1
+        },
+        "schemaPath": "#/properties/anyOfSeveral/anyOf/3/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "anyOfSeveral",
+        "keyword": "anyOf",
+        "textKey": "validation_errors.anyOf",
+        "param": null,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "anyOfSeveral",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "string",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "anyOfSeveral",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "string",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "anyOfSeveral",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "string",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "oneOf-types-numeric-string-ambiguous": {
+    "raw": [
+      {
+        "instancePath": "/oneOfTypes",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": [
+            0,
+            1
+          ]
+        },
+        "data": 5,
+        "schemaPath": "#/properties/oneOfTypes/oneOf"
+      }
+    ],
+    "frontend": []
+  },
+  "oneOf-types-violations": {
+    "raw": [
+      {
+        "instancePath": "/oneOfTypes",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 3
+        },
+        "data": "abcdef",
+        "schemaPath": "#/properties/oneOfTypes/oneOf/0/maxLength"
+      },
+      {
+        "instancePath": "/oneOfTypes",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": "abcdef",
+        "schemaPath": "#/properties/oneOfTypes/oneOf"
+      },
+      {
+        "instancePath": "/oneOfTypes",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abcdef",
+        "schemaPath": "#/properties/oneOfTypes/oneOf/1/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "oneOfTypes",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "oneOfTypes",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "oneOf-enum-violation": {
+    "raw": [
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "a"
+        },
+        "data": "d",
+        "schemaPath": "#/properties/oneOfEnums/oneOf/0/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "b"
+        },
+        "data": "d",
+        "schemaPath": "#/properties/oneOfEnums/oneOf/1/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "const",
+        "params": {
+          "allowedValue": "c"
+        },
+        "data": "d",
+        "schemaPath": "#/properties/oneOfEnums/oneOf/2/const"
+      },
+      {
+        "instancePath": "/oneOfEnums",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": "d",
+        "schemaPath": "#/properties/oneOfEnums/oneOf"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "oneOfEnums",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "a",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "oneOfEnums",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "b",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "oneOfEnums",
+        "keyword": "const",
+        "textKey": "validation_errors.enum",
+        "param": "c",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "oneOf-overlap-matches-both": {
+    "raw": [
+      {
+        "instancePath": "/oneOfOverlap",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": [
+            0,
+            1
+          ]
+        },
+        "data": 5,
+        "schemaPath": "#/properties/oneOfOverlap/oneOf"
+      }
+    ],
+    "frontend": []
+  },
+  "allOf-and-not": {
+    "raw": [
+      {
+        "instancePath": "/allOfRefPlus",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/allOfRefPlus/allOf/1/pattern"
+      },
+      {
+        "instancePath": "/notEmptyArray",
+        "keyword": "not",
+        "params": {},
+        "data": [],
+        "schemaPath": "#/properties/notEmptyArray/not"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "allOfRefPlus",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[A-Z]",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "notEmptyArray",
+        "keyword": "not",
+        "textKey": "validation_errors.not",
+        "param": null,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "type-arrays-violations": {
+    "raw": [
+      {
+        "instancePath": "/typeArrayBool",
+        "keyword": "type",
+        "params": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "data": "x",
+        "schemaPath": "#/properties/typeArrayBool/type"
+      },
+      {
+        "instancePath": "/typeArrayInt",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 0
+        },
+        "data": -1,
+        "schemaPath": "#/properties/typeArrayInt/minimum"
+      },
+      {
+        "instancePath": "/typeArrayNumber",
+        "keyword": "type",
+        "params": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "data": "x",
+        "schemaPath": "#/properties/typeArrayNumber/type"
+      },
+      {
+        "instancePath": "/typeArrayString",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 3
+        },
+        "data": "abcdef",
+        "schemaPath": "#/properties/typeArrayString/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "typeArrayBool",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean, null",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "typeArrayInt",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "typeArrayNumber",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number, null",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "typeArrayString",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "type-arrays-numeric-and-boolean-coercion": {
+    "raw": [],
+    "frontend": []
+  },
+  "rows-oneOf-null": {
+    "raw": [
+      {
+        "instancePath": "/grupper/0/verdi",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": "x",
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf"
+      },
+      {
+        "instancePath": "/grupper/0/verdi",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf/0/type"
+      },
+      {
+        "instancePath": "/grupper/0/verdi",
+        "keyword": "type",
+        "params": {
+          "type": "null"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf/1/type"
+      },
+      {
+        "instancePath": "/grupper/1/verdi",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": 1.5,
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf"
+      },
+      {
+        "instancePath": "/grupper/1/verdi",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": 1.5,
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf/0/type"
+      },
+      {
+        "instancePath": "/grupper/1/verdi",
+        "keyword": "type",
+        "params": {
+          "type": "null"
+        },
+        "data": 1.5,
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf/1/type"
+      },
+      {
+        "instancePath": "/grupper/2/verdi",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": [
+            0,
+            1
+          ]
+        },
+        "data": null,
+        "schemaPath": "#/properties/grupper/items/properties/verdi/oneOf"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "grupper[0].verdi",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "grupper[1].verdi",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

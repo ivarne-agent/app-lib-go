@@ -1,0 +1,251 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "missing-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "postnummer"
+        },
+        "data": {
+          "sektor": "s"
+        },
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "tekstfelt"
+        },
+        "data": {
+          "sektor": "s"
+        },
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "nulls-and-empty-strings": {
+    "raw": [
+      {
+        "instancePath": "/personer",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/personer/type"
+      }
+    ],
+    "frontend": []
+  },
+  "tekstfelt-too-long": {
+    "raw": [
+      {
+        "instancePath": "/tekstfelt",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "abcdefghijk",
+        "schemaPath": "#/properties/tekstfelt/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "tekstfelt",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "personer-empty-minItems": {
+    "raw": [
+      {
+        "instancePath": "/personer",
+        "keyword": "minItems",
+        "params": {
+          "limit": 1
+        },
+        "data": [],
+        "schemaPath": "#/properties/personer/minItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "personer",
+        "keyword": "minItems",
+        "textKey": "validation_errors.minItems",
+        "param": 1,
+        "category": "Required",
+        "hasParam": true
+      }
+    ]
+  },
+  "formatMinimum-violated": {
+    "raw": [
+      {
+        "instancePath": "/personer/0/fødselsdato",
+        "keyword": "formatMinimum",
+        "params": {
+          "comparison": ">=",
+          "limit": "1900-01-01"
+        },
+        "data": "1850-01-01",
+        "schemaPath": "#/properties/personer/items/properties/f%C3%B8dselsdato/formatMinimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "personer[0].fødselsdato",
+        "keyword": "formatMinimum",
+        "textKey": "validation_errors.formatMinimum",
+        "param": "1900-01-01",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "invalid-date-and-formatMinimum": {
+    "raw": [
+      {
+        "instancePath": "/personer/0/fødselsdato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "ikke-en-dato",
+        "schemaPath": "#/properties/personer/items/properties/f%C3%B8dselsdato/format"
+      },
+      {
+        "instancePath": "/personer/1/fødselsdato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "2020-02-30",
+        "schemaPath": "#/properties/personer/items/properties/f%C3%B8dselsdato/format"
+      },
+      {
+        "instancePath": "/personer/2/fødselsdato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "",
+        "schemaPath": "#/properties/personer/items/properties/f%C3%B8dselsdato/format"
+      },
+      {
+        "instancePath": "/personer/3/fødselsdato",
+        "keyword": "format",
+        "params": {
+          "format": "date"
+        },
+        "data": "",
+        "schemaPath": "#/properties/personer/items/properties/f%C3%B8dselsdato/format"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "personer[0].fødselsdato",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "personer[1].fødselsdato",
+        "keyword": "format",
+        "textKey": "validation_errors.pattern",
+        "param": "date",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "integer-field-values": {
+    "raw": [
+      {
+        "instancePath": "/personer/1/alder",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/personer/items/properties/alder/type"
+      },
+      {
+        "instancePath": "/personer/3/alder",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/personer/items/properties/alder/type"
+      },
+      {
+        "instancePath": "/personer/4/alder",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": 3.5,
+        "schemaPath": "#/properties/personer/items/properties/alder/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "personer[1].alder",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "personer[4].alder",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "string-array-with-non-strings": {
+    "raw": [
+      {
+        "instancePath": "/personer/0/vedlegg/4",
+        "keyword": "type",
+        "params": {
+          "type": "string"
+        },
+        "data": {},
+        "schemaPath": "#/properties/personer/items/properties/vedlegg/items/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "personer[0].vedlegg[4]",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "string",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "numbers-in-string-fields": {
+    "raw": [],
+    "frontend": []
+  }
+}

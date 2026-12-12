@@ -1,0 +1,270 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "StifterPerson": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "Etternavn": "N",
+          "Adresse": {
+            "Adresselinje": "Gata 1",
+            "Postnummer": "0001",
+            "Sted": "Oslo"
+          },
+          "Epost": "a@b.no",
+          "Aksjetegning": {
+            "AntallAksjer": 10,
+            "Aksjepris": 1.5
+          }
+        }
+      ],
+      "StifterVirksomhet": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "Navn": "V",
+          "Adresse": {
+            "Adresselinje": "Gata 1",
+            "Postnummer": "0001",
+            "Sted": "Oslo"
+          },
+          "Epost": "v@b.no"
+        }
+      ],
+      "Aksjekapital": {
+        "AksjekapitalSum": 30000,
+        "Paalydende": 1,
+        "FristForInnbetaling": "2025-01-31"
+      },
+      "Styre": {
+        "Styreleder": {
+          "Etternavn": "S"
+        },
+        "Styremedlem": [
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+            "Etternavn": "M"
+          }
+        ]
+      },
+      "Revisor": {
+        "HarRevisor": "ja",
+        "Navn": "R",
+        "Adresse": {
+          "Adresselinje": "Gata 1",
+          "Postnummer": "0001",
+          "Sted": "Oslo"
+        }
+      },
+      "Stiftelsesdokumenter": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  {
+    "name": "missing-top-level-required",
+    "data": {
+      "Selskapsnavn": "AS"
+    }
+  },
+  {
+    "name": "empty-object",
+    "data": {}
+  },
+  {
+    "name": "row-missing-required-and-nested-ref",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "StifterPerson": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "Etternavn": "N",
+          "Adresse": {
+            "Adresselinje": "Gata 1",
+            "Postnummer": "0001",
+            "Sted": "Oslo"
+          }
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "Adresse": {
+            "Adresselinje": "x"
+          }
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "Etternavn": "Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "row-fields-nulls-and-empty",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "StifterPerson": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "Etternavn": null,
+          "Adresse": null,
+          "Epost": "",
+          "Aksjetegning": {
+            "AntallAksjer": null,
+            "Aksjepris": ""
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid-emails",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "StifterPerson": [
+        {
+          "Etternavn": "a",
+          "Adresse": {
+            "Adresselinje": "Gata 1",
+            "Postnummer": "0001",
+            "Sted": "Oslo"
+          },
+          "Epost": "ikke-epost"
+        },
+        {
+          "Etternavn": "b",
+          "Adresse": {
+            "Adresselinje": "Gata 1",
+            "Postnummer": "0001",
+            "Sted": "Oslo"
+          },
+          "Epost": "a@b"
+        }
+      ],
+      "StifterVirksomhet": [
+        {
+          "Epost": "x y@z.no"
+        }
+      ],
+      "Revisor": {
+        "HarRevisor": "ja",
+        "Navn": "n",
+        "Adresse": {
+          "Adresselinje": "Gata 1",
+          "Postnummer": "0001",
+          "Sted": "Oslo"
+        },
+        "Epost": "@"
+      }
+    }
+  },
+  {
+    "name": "invalid-dates",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "Aksjekapital": {
+        "AksjekapitalSum": 1,
+        "FristForInnbetaling": "31.01.2025"
+      }
+    }
+  },
+  {
+    "name": "numbers-numeric-strings",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "Aksjekapital": {
+        "AksjekapitalSum": "1000",
+        "Paalydende": "abc",
+        "FristForInnbetaling": "2025-01-01"
+      },
+      "StifterPerson": [
+        {
+          "Etternavn": "a",
+          "Adresse": {
+            "Adresselinje": "Gata 1",
+            "Postnummer": "0001",
+            "Sted": "Oslo"
+          },
+          "Aksjetegning": {
+            "AntallAksjer": "12",
+            "Aksjepris": "1,5"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "required-in-nested-objects",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "Aksjekapital": {},
+      "Styre": {},
+      "Revisor": {
+        "Navn": "x"
+      }
+    }
+  },
+  {
+    "name": "nested-rows-in-object",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "Styre": {
+        "Styreleder": {},
+        "Styremedlem": [
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+            "Etternavn": "a"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+            "Etternavn": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "stiftelsesdokumenter-maxItems-uniqueItems",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "Stiftelsesdokumenter": [
+        "a",
+        "b",
+        "a",
+        "d",
+        "e",
+        "f",
+        "g",
+        "h",
+        "i",
+        "j",
+        "k"
+      ]
+    }
+  },
+  {
+    "name": "array-of-strings-non-strings",
+    "data": {
+      "Selskapsnavn": "AS",
+      "SelskapetsFormaal": "Drift",
+      "Stiftelsesdokumenter": [
+        1,
+        2,
+        null,
+        true
+      ]
+    }
+  }
+]

@@ -1,0 +1,231 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "text": "t",
+      "otherText": "o",
+      "decimal": 1.5,
+      "otherDecimal": 2,
+      "nullableDecimal": null,
+      "integer": 3,
+      "boolean": true,
+      "nullableBoolean": null,
+      "numbers": [
+        1,
+        2.5
+      ],
+      "nullableNumbers": [
+        1,
+        null
+      ],
+      "texts": [
+        "a"
+      ],
+      "valueTypes": {
+        "decimal": 1.5,
+        "integer": 2,
+        "boolean": false,
+        "numberDefaultFive": 5
+      },
+      "object": {
+        "text": "t",
+        "decimal": 1,
+        "nested": {
+          "text": "n",
+          "decimal": 2
+        }
+      },
+      "rows": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "text": "r1",
+          "decimal": 1,
+          "total": 1,
+          "children": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "text": "c1",
+              "decimal": 1
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+              "text": "c2",
+              "decimal": 2
+            }
+          ]
+        }
+      ],
+      "copies": []
+    }
+  },
+  {
+    "name": "empty-object",
+    "data": {}
+  },
+  {
+    "name": "required-in-valueTypes",
+    "data": {
+      "valueTypes": {}
+    }
+  },
+  {
+    "name": "nested-rows-two-levels-violations",
+    "data": {
+      "rows": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "text": "a",
+          "decimal": 1,
+          "children": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "decimal": "x"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+              "decimal": 2
+            }
+          ]
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "text": 5,
+          "decimal": "abc",
+          "total": "zz",
+          "children": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+              "text": "ok",
+              "decimal": 1
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c06",
+              "text": "ok",
+              "decimal": "oops"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c07",
+              "decimal": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "nested-rows-nulls-and-empty",
+    "data": {
+      "rows": [
+        {
+          "text": null,
+          "decimal": null,
+          "total": "",
+          "children": [
+            {
+              "decimal": null,
+              "text": ""
+            },
+            null
+          ]
+        },
+        null
+      ]
+    }
+  },
+  {
+    "name": "numeric-strings",
+    "data": {
+      "decimal": "12.5",
+      "integer": "12",
+      "numbers": [
+        "1",
+        "2.5"
+      ],
+      "valueTypes": {
+        "decimal": "1",
+        "integer": "2",
+        "boolean": "true",
+        "numberDefaultFive": "5"
+      }
+    }
+  },
+  {
+    "name": "integer-with-fraction-and-garbage",
+    "data": {
+      "integer": 1.5,
+      "decimal": "abc",
+      "otherDecimal": "1,5",
+      "text": 7
+    }
+  },
+  {
+    "name": "boolean-coercion",
+    "data": {
+      "boolean": "true",
+      "nullableBoolean": "false",
+      "valueTypes": {
+        "decimal": 1,
+        "integer": 1,
+        "boolean": 1,
+        "numberDefaultFive": 5
+      }
+    }
+  },
+  {
+    "name": "boolean-garbage",
+    "data": {
+      "boolean": "yes",
+      "nullableBoolean": "maybe",
+      "valueTypes": {
+        "decimal": 1,
+        "integer": 1,
+        "boolean": "nei",
+        "numberDefaultFive": 5
+      }
+    }
+  },
+  {
+    "name": "nulls-in-scalars",
+    "data": {
+      "text": null,
+      "decimal": null,
+      "integer": null,
+      "boolean": null,
+      "nullableDecimal": null,
+      "numbers": null
+    }
+  },
+  {
+    "name": "empty-strings-in-scalars",
+    "data": {
+      "text": "",
+      "decimal": "",
+      "integer": "",
+      "boolean": "",
+      "nullableDecimal": "",
+      "nullableBoolean": ""
+    }
+  },
+  {
+    "name": "arrays-with-bad-elements",
+    "data": {
+      "numbers": [
+        1,
+        "x",
+        null,
+        "",
+        true
+      ],
+      "nullableNumbers": [
+        null,
+        "x",
+        ""
+      ],
+      "texts": [
+        1,
+        null,
+        true
+      ]
+    }
+  }
+]

@@ -1,0 +1,90 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "nonboth": "x",
+      "nilint": 1,
+      "nilstring": "s",
+      "refered": 5,
+      "minzero": 2,
+      "minzeronil": "a"
+    }
+  },
+  {
+    "name": "valid-nulls-in-nillable",
+    "data": {
+      "nonboth": "x",
+      "nilint": null,
+      "nilstring": null,
+      "refered": 5,
+      "minzero": null,
+      "minzeronil": null
+    }
+  },
+  {
+    "name": "missing-required",
+    "data": {}
+  },
+  {
+    "name": "required-nillable-null",
+    "data": {
+      "nonboth": null,
+      "nilint": null,
+      "nilstring": null,
+      "refered": null
+    }
+  },
+  {
+    "name": "refered-nillable-via-ref",
+    "data": {
+      "nonboth": "x",
+      "nilint": 1,
+      "nilstring": "s",
+      "refered": null
+    }
+  },
+  {
+    "name": "refered-non-numeric",
+    "data": {
+      "nonboth": "x",
+      "nilint": 1,
+      "nilstring": "s",
+      "refered": "abc"
+    }
+  },
+  {
+    "name": "empty-strings",
+    "data": {
+      "nonboth": "",
+      "nilint": "",
+      "nilstring": "",
+      "refered": "",
+      "minzero": "",
+      "minzeronil": ""
+    }
+  },
+  {
+    "name": "numeric-strings",
+    "data": {
+      "nonboth": "x",
+      "nilint": "12",
+      "nilstring": "s",
+      "refered": "9",
+      "minzero": "7"
+    }
+  },
+  {
+    "name": "numbers-for-strings-and-garbage-ints",
+    "data": {
+      "nonboth": 5,
+      "nilint": "x",
+      "nilstring": 7,
+      "refered": 5,
+      "minzero": "y"
+    }
+  },
+  {
+    "name": "wrong-container",
+    "data": []
+  }
+]

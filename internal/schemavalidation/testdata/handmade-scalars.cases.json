@@ -1,0 +1,362 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "valg": "a",
+      "tallvalg": 2,
+      "fast": "fast",
+      "fastTall": 7,
+      "stort": 12345,
+      "desimalDigits": 123.45,
+      "nillable": 12,
+      "ukjentNokkel": "abc",
+      "tekster": [
+        "a",
+        "b"
+      ],
+      "tall": [
+        1,
+        2,
+        3
+      ],
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "v1",
+          "antall": 2,
+          "pris": 1.5,
+          "levert": true,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "kode": "ab",
+              "vekt": 1.5
+            }
+          ]
+        }
+      ],
+      "objekt": {
+        "indre": "ab"
+      }
+    }
+  },
+  {
+    "name": "empty-object-missing-required",
+    "data": {}
+  },
+  {
+    "name": "nulls-everywhere",
+    "data": {
+      "tekst": null,
+      "heltall": null,
+      "desimal": null,
+      "ja": null,
+      "valg": null,
+      "tallvalg": null,
+      "fast": null,
+      "fastTall": null,
+      "stort": null,
+      "desimalDigits": null,
+      "nillable": null,
+      "ukjentNokkel": null,
+      "tekster": null,
+      "tall": null,
+      "varer": null,
+      "objekt": null
+    }
+  },
+  {
+    "name": "empty-strings-everywhere",
+    "data": {
+      "tekst": "",
+      "heltall": "",
+      "desimal": "",
+      "ja": "",
+      "valg": "",
+      "tallvalg": "",
+      "fast": "",
+      "fastTall": "",
+      "stort": "",
+      "desimalDigits": "",
+      "nillable": "",
+      "ukjentNokkel": "",
+      "objekt": {
+        "indre": ""
+      }
+    }
+  },
+  {
+    "name": "numeric-strings",
+    "data": {
+      "tekst": "12",
+      "heltall": "12",
+      "desimal": "2.5",
+      "ja": "true",
+      "tallvalg": "2",
+      "fastTall": "7",
+      "stort": "12345",
+      "varer": [
+        {
+          "navn": "a",
+          "antall": "3",
+          "pris": "1.5",
+          "levert": "false"
+        }
+      ]
+    }
+  },
+  {
+    "name": "garbage-strings-for-numbers",
+    "data": {
+      "tekst": "abc",
+      "heltall": "tolv",
+      "desimal": "1,5",
+      "ja": "ja",
+      "stort": "x",
+      "varer": [
+        {
+          "navn": "a",
+          "antall": "mange",
+          "pris": "gratis",
+          "levert": "nei"
+        }
+      ]
+    }
+  },
+  {
+    "name": "booleans-coercion",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": 1,
+      "valg": true
+    }
+  },
+  {
+    "name": "booleans-invalid-values",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": 2,
+      "tallvalg": true
+    }
+  },
+  {
+    "name": "number-for-string-and-bool-for-string",
+    "data": {
+      "tekst": 12345,
+      "heltall": true,
+      "desimal": false,
+      "ja": "True"
+    }
+  },
+  {
+    "name": "string-too-long-and-astral",
+    "data": {
+      "tekst": "abcdef",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "ukjentNokkel": "😀😀😀"
+    }
+  },
+  {
+    "name": "numeric-ranges-and-multipleOf",
+    "data": {
+      "tekst": "abc",
+      "heltall": 101,
+      "desimal": 10,
+      "ja": true
+    }
+  },
+  {
+    "name": "multipleOf-and-fraction",
+    "data": {
+      "tekst": "abc",
+      "heltall": 1.5,
+      "desimal": 2.3,
+      "ja": true
+    }
+  },
+  {
+    "name": "enum-and-const-violations",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "valg": "d",
+      "tallvalg": 4,
+      "fast": "x",
+      "fastTall": 8
+    }
+  },
+  {
+    "name": "enum-numeric-string-coercion",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "tallvalg": "2",
+      "fastTall": "7",
+      "valg": 1
+    }
+  },
+  {
+    "name": "totalDigits-and-unknown-keywords",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "stort": 123456789012,
+      "desimalDigits": 12345.678,
+      "nillable": 12345,
+      "ukjentNokkel": "abcd"
+    }
+  },
+  {
+    "name": "arrays-min-max-unique",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "tekster": [
+        "a"
+      ],
+      "tall": [
+        1,
+        1,
+        "1"
+      ]
+    }
+  },
+  {
+    "name": "arrays-too-long-and-bad-items",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "tekster": [
+        "abcd",
+        "b",
+        "c",
+        "d"
+      ],
+      "tall": [
+        1,
+        "x",
+        null,
+        2.5
+      ]
+    }
+  },
+  {
+    "name": "rows-two-levels",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "ok",
+          "antall": 1,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "kode": "ab",
+              "vekt": 5
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+              "kode": "a",
+              "vekt": 51
+            }
+          ]
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "navn": "toolong",
+          "antall": 100,
+          "pris": -1,
+          "levert": "x",
+          "deler": []
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+          "antall": 0,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c06"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c07",
+              "kode": null,
+              "vekt": "tung"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "rows-too-many",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "v1"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "navn": "v2"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "navn": "v3"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "navn": "v4"
+        }
+      ]
+    }
+  },
+  {
+    "name": "object-required-and-types",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "objekt": {}
+    }
+  },
+  {
+    "name": "object-wrong-types",
+    "data": {
+      "tekst": "abc",
+      "heltall": 5,
+      "desimal": 2.5,
+      "ja": true,
+      "objekt": "x",
+      "varer": "y",
+      "tekster": "z"
+    }
+  }
+]

@@ -1,0 +1,101 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "empty-object": {
+    "raw": [],
+    "frontend": []
+  },
+  "age-out-of-range": {
+    "raw": [
+      {
+        "instancePath": "/Skjema/person/age",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 100
+        },
+        "data": 101,
+        "schemaPath": "#/properties/person/properties/age/maximum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Skjema.person.age",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 100,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "age-negative": {
+    "raw": [
+      {
+        "instancePath": "/Skjema/person/age",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 0
+        },
+        "data": -1,
+        "schemaPath": "#/properties/person/properties/age/minimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Skjema.person.age",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "age-garbage-and-numeric-string": {
+    "raw": [
+      {
+        "instancePath": "/Skjema/person/age",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/person/properties/age/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "Skjema.person.age",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "age-numeric-string": {
+    "raw": [],
+    "frontend": []
+  },
+  "age-null-and-empty": {
+    "raw": [],
+    "frontend": []
+  },
+  "name-number-minimum-ignored-for-strings": {
+    "raw": [],
+    "frontend": []
+  },
+  "skjema-null": {
+    "raw": [],
+    "frontend": []
+  },
+  "skjema-wrong-type": {
+    "raw": [],
+    "frontend": []
+  }
+}

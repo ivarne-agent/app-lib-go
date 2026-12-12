@@ -1,0 +1,175 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "navn": "Ola",
+      "alder": 30,
+      "poster": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "belop": 10.5,
+          "underposter": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "tekst": "abc",
+              "antall": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "wrapped-in-Skjema-wrong-shape",
+    "data": {
+      "Skjema": {
+        "navn": "Ola",
+        "alder": 30,
+        "poster": [
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+            "belop": 10.5,
+            "underposter": [
+              {
+                "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+                "tekst": "abc",
+                "antall": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "empty-object-required",
+    "data": {}
+  },
+  {
+    "name": "navn-length",
+    "data": {
+      "navn": "A"
+    }
+  },
+  {
+    "name": "navn-too-long",
+    "data": {
+      "navn": "Abcdefghijk"
+    }
+  },
+  {
+    "name": "alder-ref-with-sibling-maximum",
+    "data": {
+      "navn": "Ola",
+      "alder": 121
+    }
+  },
+  {
+    "name": "alder-too-low-and-garbage",
+    "data": {
+      "navn": "Ola",
+      "alder": 17
+    }
+  },
+  {
+    "name": "poster-minItems-maxItems",
+    "data": {
+      "navn": "Ola",
+      "poster": []
+    }
+  },
+  {
+    "name": "poster-too-many",
+    "data": {
+      "navn": "Ola",
+      "poster": [
+        {},
+        {},
+        {},
+        {}
+      ]
+    }
+  },
+  {
+    "name": "nested-rows-two-levels",
+    "data": {
+      "navn": "Ola",
+      "poster": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "belop": 1,
+          "underposter": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "tekst": "abcdef",
+              "antall": 0
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+              "tekst": "ok",
+              "antall": 2
+            }
+          ]
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "belop": -5,
+          "underposter": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+              "tekst": "ok",
+              "antall": "x"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c06",
+              "tekst": 123456,
+              "antall": "3"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "belop-multipleOf-and-garbage",
+    "data": {
+      "navn": "Ola",
+      "poster": [
+        {
+          "belop": 0.123
+        },
+        {
+          "belop": "abc"
+        },
+        {
+          "belop": "12.5"
+        },
+        {
+          "belop": 0.07
+        }
+      ]
+    }
+  },
+  {
+    "name": "nulls-and-empty-strings",
+    "data": {
+      "navn": null,
+      "alder": null,
+      "poster": [
+        {
+          "belop": null,
+          "underposter": null
+        },
+        {
+          "belop": "",
+          "underposter": [
+            {
+              "tekst": "",
+              "antall": ""
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

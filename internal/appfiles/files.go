@@ -360,3 +360,65 @@ func (l *loader) names(dir string, dirs bool) []string {
 	}
 	return out // ReadDir sorts by file name
 }
+
+// UIFolders are the names of the folders in ui/ that have layouts or settings, sorted.
+func (f *Files) UIFolders() []string {
+	names := make([]string, 0, len(f.folders))
+	for n := range f.folders {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// LayoutPage is one layout file of a ui folder: its name without ".json" and its content.
+type LayoutPage struct {
+	Name string
+	JSON []byte
+}
+
+// LayoutPages are the layout files of a folder: first the pages that pages.order of the folder's Settings.json
+// lists, in that order, then the rest sorted by name. An unknown folder has none.
+func (f *Files) LayoutPages(folder string) []LayoutPage {
+	uf := f.folders[folder]
+	if uf == nil {
+		return nil
+	}
+	var order []string
+	if raw, ok := uf.settingsMap["pages"]; ok {
+		var pages struct {
+			Order []string `json:"order"`
+		}
+		if json.Unmarshal(raw, &pages) == nil {
+			order = pages.Order
+		}
+	}
+	out := make([]LayoutPage, 0, len(uf.layouts))
+	seen := map[string]bool{}
+	for _, name := range order {
+		if b, ok := uf.layouts[name]; ok && !seen[name] {
+			seen[name] = true
+			out = append(out, LayoutPage{name, b})
+		}
+	}
+	rest := make([]string, 0, len(uf.layouts))
+	for name := range uf.layouts {
+		if !seen[name] {
+			rest = append(rest, name)
+		}
+	}
+	slices.Sort(rest)
+	for _, name := range rest {
+		out = append(out, LayoutPage{name, uf.layouts[name]})
+	}
+	return out
+}
+
+// TextResources are the resources of resource.<language>.json as the file has them, nil when the app has no file
+// for the language.
+func (f *Files) TextResources(language string) []map[string]json.RawMessage {
+	if tf := f.texts[language]; tf != nil {
+		return tf.resources
+	}
+	return nil
+}

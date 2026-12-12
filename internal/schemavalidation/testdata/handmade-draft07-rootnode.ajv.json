@@ -1,0 +1,437 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "wrapped-in-Skjema-wrong-shape": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {
+          "Skjema": {
+            "navn": "Ola",
+            "alder": 30,
+            "poster": [
+              {
+                "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+                "belop": 10.5,
+                "underposter": [
+                  {
+                    "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+                    "tekst": "abc",
+                    "antall": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "empty-object-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "navn-length": {
+    "raw": [
+      {
+        "instancePath": "/navn",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "A",
+        "schemaPath": "#/definitions/Navn/minLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "navn",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 2,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "navn-too-long": {
+    "raw": [
+      {
+        "instancePath": "/navn",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "Abcdefghijk",
+        "schemaPath": "#/definitions/Navn/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "navn",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "alder-ref-with-sibling-maximum": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 120
+        },
+        "data": 121,
+        "schemaPath": "#/properties/alder/maximum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "alder",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 120,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "alder-too-low-and-garbage": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 18
+        },
+        "data": 17,
+        "schemaPath": "#/definitions/Alder/minimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "alder",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 18,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "poster-minItems-maxItems": {
+    "raw": [
+      {
+        "instancePath": "/poster",
+        "keyword": "minItems",
+        "params": {
+          "limit": 1
+        },
+        "data": [],
+        "schemaPath": "#/properties/poster/minItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "poster",
+        "keyword": "minItems",
+        "textKey": "validation_errors.minItems",
+        "param": 1,
+        "category": "Required",
+        "hasParam": true
+      }
+    ]
+  },
+  "poster-too-many": {
+    "raw": [
+      {
+        "instancePath": "/poster",
+        "keyword": "maxItems",
+        "params": {
+          "limit": 3
+        },
+        "data": [
+          {},
+          {},
+          {},
+          {}
+        ],
+        "schemaPath": "#/properties/poster/maxItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "poster",
+        "keyword": "maxItems",
+        "textKey": "validation_errors.maxItems",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "nested-rows-two-levels": {
+    "raw": [
+      {
+        "instancePath": "/poster/0/underposter/0/antall",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 1
+        },
+        "data": 0,
+        "schemaPath": "#/definitions/Post/properties/underposter/items/properties/antall/minimum"
+      },
+      {
+        "instancePath": "/poster/0/underposter/0/tekst",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "abcdef",
+        "schemaPath": "#/definitions/Post/properties/underposter/items/properties/tekst/maxLength"
+      },
+      {
+        "instancePath": "/poster/1/belop",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 0
+        },
+        "data": -5,
+        "schemaPath": "#/definitions/Post/properties/belop/minimum"
+      },
+      {
+        "instancePath": "/poster/1/underposter/0/antall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "x",
+        "schemaPath": "#/definitions/Post/properties/underposter/items/properties/antall/type"
+      },
+      {
+        "instancePath": "/poster/1/underposter/1/tekst",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "123456",
+        "schemaPath": "#/definitions/Post/properties/underposter/items/properties/tekst/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "poster[0].underposter[0].antall",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "poster[0].underposter[0].tekst",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "poster[1].belop",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "poster[1].underposter[0].antall",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "poster[1].underposter[1].tekst",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "belop-multipleOf-and-garbage": {
+    "raw": [
+      {
+        "instancePath": "/poster",
+        "keyword": "maxItems",
+        "params": {
+          "limit": 3
+        },
+        "data": [
+          {
+            "belop": 0.123
+          },
+          {
+            "belop": "abc"
+          },
+          {
+            "belop": 12.5
+          },
+          {
+            "belop": 0.07
+          }
+        ],
+        "schemaPath": "#/properties/poster/maxItems"
+      },
+      {
+        "instancePath": "/poster/0/belop",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.01
+        },
+        "data": 0.123,
+        "schemaPath": "#/definitions/Post/properties/belop/multipleOf"
+      },
+      {
+        "instancePath": "/poster/1/belop",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "abc",
+        "schemaPath": "#/definitions/Post/properties/belop/type"
+      },
+      {
+        "instancePath": "/poster/3/belop",
+        "keyword": "multipleOf",
+        "params": {
+          "multipleOf": 0.01
+        },
+        "data": 0.07,
+        "schemaPath": "#/definitions/Post/properties/belop/multipleOf"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "poster",
+        "keyword": "maxItems",
+        "textKey": "validation_errors.maxItems",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "poster[0].belop",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.01,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "poster[1].belop",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "poster[3].belop",
+        "keyword": "multipleOf",
+        "textKey": "validation_errors.multipleOf",
+        "param": 0.01,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "nulls-and-empty-strings": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 18
+        },
+        "data": 0,
+        "schemaPath": "#/definitions/Alder/minimum"
+      },
+      {
+        "instancePath": "/navn",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "",
+        "schemaPath": "#/definitions/Navn/minLength"
+      },
+      {
+        "instancePath": "/poster/0/underposter",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/definitions/Post/properties/underposter/type"
+      },
+      {
+        "instancePath": "/poster/1/belop",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/definitions/Post/properties/belop/type"
+      },
+      {
+        "instancePath": "/poster/1/underposter/0/antall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/definitions/Post/properties/underposter/items/properties/antall/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "alder",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 18,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

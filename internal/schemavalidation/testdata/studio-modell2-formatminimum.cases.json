@@ -1,0 +1,153 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "tekstfelt": "abc",
+      "postnummer": "0001",
+      "sektor": "s",
+      "personer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "fornavn": "A",
+          "etternavn": "B",
+          "alder": 30,
+          "fødselsdato": "1990-05-17",
+          "vedlegg": [
+            "a.pdf"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "Id": "1",
+          "Answer": "x"
+        }
+      ]
+    }
+  },
+  {
+    "name": "missing-required",
+    "data": {
+      "sektor": "s"
+    }
+  },
+  {
+    "name": "nulls-and-empty-strings",
+    "data": {
+      "tekstfelt": null,
+      "postnummer": "",
+      "sektor": null,
+      "personer": null
+    }
+  },
+  {
+    "name": "tekstfelt-too-long",
+    "data": {
+      "tekstfelt": "abcdefghijk",
+      "postnummer": "0001"
+    }
+  },
+  {
+    "name": "personer-empty-minItems",
+    "data": {
+      "tekstfelt": "a",
+      "postnummer": "1",
+      "personer": []
+    }
+  },
+  {
+    "name": "formatMinimum-violated",
+    "data": {
+      "tekstfelt": "a",
+      "postnummer": "1",
+      "personer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "fødselsdato": "1850-01-01"
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid-date-and-formatMinimum",
+    "data": {
+      "tekstfelt": "a",
+      "postnummer": "1",
+      "personer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "fødselsdato": "ikke-en-dato"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "fødselsdato": "2020-02-30"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "fødselsdato": ""
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "fødselsdato": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "integer-field-values",
+    "data": {
+      "tekstfelt": "a",
+      "postnummer": "1",
+      "personer": [
+        {
+          "alder": "37"
+        },
+        {
+          "alder": "abc"
+        },
+        {
+          "alder": null
+        },
+        {
+          "alder": ""
+        },
+        {
+          "alder": 3.5
+        }
+      ]
+    }
+  },
+  {
+    "name": "string-array-with-non-strings",
+    "data": {
+      "tekstfelt": "a",
+      "postnummer": "1",
+      "personer": [
+        {
+          "vedlegg": [
+            1,
+            true,
+            null,
+            "ok",
+            {}
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "numbers-in-string-fields",
+    "data": {
+      "tekstfelt": 12,
+      "postnummer": 1234,
+      "sektor": false,
+      "personer": [
+        {
+          "fornavn": 5,
+          "etternavn": true
+        }
+      ]
+    }
+  }
+]

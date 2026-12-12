@@ -1,0 +1,126 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "form": {
+        "name": "Ola",
+        "orgNumber": "123456789",
+        "year": 2024,
+        "income": 1000,
+        "sources": [
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+            "type": "lonn"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+            "type": "annet"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing-form",
+    "data": {}
+  },
+  {
+    "name": "form-empty-object",
+    "data": {
+      "form": {}
+    }
+  },
+  {
+    "name": "form-null",
+    "data": {
+      "form": null
+    }
+  },
+  {
+    "name": "orgNumber-pattern-and-length",
+    "data": {
+      "form": {
+        "name": "Ola",
+        "orgNumber": "12345678a",
+        "year": 2024,
+        "income": 1000
+      }
+    }
+  },
+  {
+    "name": "orgNumber-too-short-digits",
+    "data": {
+      "form": {
+        "name": "Ola",
+        "orgNumber": "12345678",
+        "year": 2024,
+        "income": 1000
+      }
+    }
+  },
+  {
+    "name": "orgNumber-empty-null",
+    "data": {
+      "form": {
+        "name": "a",
+        "orgNumber": "",
+        "year": null,
+        "income": ""
+      }
+    }
+  },
+  {
+    "name": "numbers-restricted",
+    "data": {
+      "form": {
+        "name": "Ola",
+        "orgNumber": "123456789",
+        "year": 1999,
+        "income": -1
+      }
+    }
+  },
+  {
+    "name": "numeric-strings-and-garbage",
+    "data": {
+      "form": {
+        "name": "Ola",
+        "orgNumber": "123456789",
+        "year": "2024",
+        "income": "abc"
+      }
+    }
+  },
+  {
+    "name": "rows-missing-required-type",
+    "data": {
+      "form": {
+        "name": "Ola",
+        "orgNumber": "123456789",
+        "year": 2024,
+        "income": 1000,
+        "sources": [
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+            "type": "a"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02"
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+            "type": null
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+            "type": ""
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+            "type": 5
+          }
+        ]
+      }
+    }
+  }
+]

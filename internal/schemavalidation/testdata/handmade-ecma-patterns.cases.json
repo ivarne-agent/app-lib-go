@@ -1,0 +1,130 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "passord": "Abcdef12",
+      "kode": "AB123",
+      "ikkeClient": "hello",
+      "dobbelt": "abca",
+      "sifre": "2024-01",
+      "ord": "a.b@c",
+      "bokstaver": "p{L}}",
+      "fraNorsk": "Ola Nordmann",
+      "ulikBokstav": "abc",
+      "ingenAnker": "a1234b",
+      "mange": [
+        "Abc",
+        "XyZ"
+      ],
+      "ekstra1": "1abc"
+    }
+  },
+  {
+    "name": "passord-violations",
+    "data": {
+      "passord": "abcdefgh"
+    }
+  },
+  {
+    "name": "passord-line-terminators",
+    "data": {
+      "passord": "Abcdef1\nx",
+      "mange": [
+        "abc\nABC"
+      ]
+    }
+  },
+  {
+    "name": "passord-unicode-line-separator",
+    "data": {
+      "passord": "Abcdef1 x"
+    }
+  },
+  {
+    "name": "passord-astral-code-units",
+    "data": {
+      "passord": "A1😀😀😀"
+    }
+  },
+  {
+    "name": "kode-unanchored-lookahead",
+    "data": {
+      "kode": "x AB123"
+    }
+  },
+  {
+    "name": "kode-violations",
+    "data": {
+      "kode": "ab123"
+    }
+  },
+  {
+    "name": "kode-trailing-newline",
+    "data": {
+      "kode": "AB123\n"
+    }
+  },
+  {
+    "name": "negative-lookahead-client",
+    "data": {
+      "ikkeClient": "my client text"
+    }
+  },
+  {
+    "name": "backreference",
+    "data": {
+      "dobbelt": "abcd"
+    }
+  },
+  {
+    "name": "unicode-property-escape-without-u-flag",
+    "data": {
+      "bokstaver": "Ola"
+    }
+  },
+  {
+    "name": "classes-digits-and-word-chars",
+    "data": {
+      "sifre": "٢٠٢٤-٠١",
+      "ord": "ø@c",
+      "fraNorsk": "Ola1"
+    }
+  },
+  {
+    "name": "lookbehind",
+    "data": {
+      "ulikBokstav": "xabc"
+    }
+  },
+  {
+    "name": "patternProperties-lookahead",
+    "data": {
+      "ekstra1": "abc",
+      "ekstra22": "2x",
+      "ekstra3": 7
+    }
+  },
+  {
+    "name": "array-items-lookahead",
+    "data": {
+      "mange": [
+        "abc",
+        "ABC",
+        "",
+        null,
+        5
+      ]
+    }
+  },
+  {
+    "name": "nulls-empties-numbers",
+    "data": {
+      "passord": null,
+      "kode": "",
+      "ikkeClient": "",
+      "dobbelt": 12,
+      "sifre": 20240101,
+      "ingenAnker": 123
+    }
+  }
+]

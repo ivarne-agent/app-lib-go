@@ -1,0 +1,191 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "navn": "Ola",
+      "etternavn": "Nordmann",
+      "alder": 42,
+      "harKommentar": "ja",
+      "kommentar": "Hei",
+      "fulltNavn": "Ola Nordmann",
+      "eier": "X",
+      "antallTotalt": 3,
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "Skrue",
+          "antall": 2
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "navn": "Mutter",
+          "antall": 1
+        }
+      ]
+    }
+  },
+  {
+    "name": "valid-minimal",
+    "data": {
+      "navn": "Ola"
+    }
+  },
+  {
+    "name": "empty-object-missing-required",
+    "data": {}
+  },
+  {
+    "name": "nulls-in-restricted-fields",
+    "data": {
+      "navn": null,
+      "alder": null,
+      "harKommentar": null,
+      "kommentar": null,
+      "varer": null,
+      "antallTotalt": null
+    }
+  },
+  {
+    "name": "empty-strings-in-restricted-fields",
+    "data": {
+      "navn": "",
+      "alder": "",
+      "harKommentar": "",
+      "kommentar": "",
+      "antallTotalt": "",
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "",
+          "antall": ""
+        }
+      ]
+    }
+  },
+  {
+    "name": "numeric-string-for-integer",
+    "data": {
+      "navn": "Ola",
+      "alder": "12",
+      "antallTotalt": "7",
+      "varer": [
+        {
+          "navn": "a",
+          "antall": "3"
+        }
+      ]
+    }
+  },
+  {
+    "name": "non-numeric-string-for-integer",
+    "data": {
+      "navn": "Ola",
+      "alder": "tolv",
+      "antallTotalt": "1e3",
+      "varer": [
+        {
+          "navn": "a",
+          "antall": "mange"
+        }
+      ]
+    }
+  },
+  {
+    "name": "keyword-violations",
+    "data": {
+      "navn": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "alder": 151,
+      "harKommentar": "kanskje",
+      "kommentar": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    }
+  },
+  {
+    "name": "negative-and-fractional-integers",
+    "data": {
+      "navn": "Ola",
+      "alder": -1,
+      "antallTotalt": 12.5
+    }
+  },
+  {
+    "name": "repeating-group-row-violations",
+    "data": {
+      "navn": "Ola",
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "ok",
+          "antall": 1
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "navn": "Mutter",
+          "antall": 0
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "antall": 5
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "navn": null,
+          "antall": null
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+          "navn": "",
+          "antall": "abc"
+        }
+      ]
+    }
+  },
+  {
+    "name": "too-many-rows",
+    "data": {
+      "navn": "Ola",
+      "varer": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "v1",
+          "antall": 1
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "navn": "v2",
+          "antall": 2
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "navn": "v3",
+          "antall": 3
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "navn": "v4",
+          "antall": 4
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+          "navn": "v5",
+          "antall": 5
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c06",
+          "navn": "v6",
+          "antall": 6
+        }
+      ]
+    }
+  },
+  {
+    "name": "wrong-container-types",
+    "data": {
+      "navn": 5,
+      "etternavn": true,
+      "alder": [],
+      "varer": {
+        "navn": "x"
+      }
+    }
+  }
+]

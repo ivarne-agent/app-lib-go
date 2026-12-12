@@ -1,0 +1,153 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "dato": "2024-01-31",
+      "tidspunkt": "2024-01-31T10:00:00Z",
+      "tid": "10:00:00Z",
+      "epost": "a@b.no",
+      "aar": "2024",
+      "maaned": "2024-05",
+      "nettside": "https://altinn.no/x",
+      "varighet": "P1D",
+      "ukjentFormat": "hva som helst",
+      "heltall32": 12,
+      "fodselsdato": "1990-05-17",
+      "regexFormat": "^a+$",
+      "rader": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "dato": "2024-02-29",
+          "epost": "r@x.no"
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid-dates",
+    "data": {
+      "dato": "2024-13-01"
+    }
+  },
+  {
+    "name": "empty-and-null-strings",
+    "data": {
+      "dato": "",
+      "tidspunkt": "",
+      "tid": "",
+      "epost": "",
+      "aar": "",
+      "maaned": "",
+      "nettside": "",
+      "varighet": "",
+      "ukjentFormat": "",
+      "fodselsdato": "",
+      "regexFormat": ""
+    }
+  },
+  {
+    "name": "nulls",
+    "data": {
+      "dato": null,
+      "tidspunkt": null,
+      "epost": null,
+      "aar": null,
+      "maaned": null,
+      "heltall32": null,
+      "fodselsdato": null
+    }
+  },
+  {
+    "name": "datetime-and-time-invalid",
+    "data": {
+      "tidspunkt": "2024-01-31 10:00:00",
+      "tid": "25:00:00Z"
+    }
+  },
+  {
+    "name": "datetime-without-zone-and-time-without-zone",
+    "data": {
+      "tidspunkt": "2024-01-31T10:00:00",
+      "tid": "10:00:00"
+    }
+  },
+  {
+    "name": "email-invalid",
+    "data": {
+      "epost": "ikke-epost"
+    }
+  },
+  {
+    "name": "year-and-year-month-invalid",
+    "data": {
+      "aar": "24",
+      "maaned": "2024-13"
+    }
+  },
+  {
+    "name": "year-as-number",
+    "data": {
+      "aar": 2024,
+      "maaned": 202405
+    }
+  },
+  {
+    "name": "uri-duration-invalid",
+    "data": {
+      "nettside": "ikke en uri",
+      "varighet": "abc"
+    }
+  },
+  {
+    "name": "unknown-format-any-value",
+    "data": {
+      "ukjentFormat": "ugyldig <> verdi"
+    }
+  },
+  {
+    "name": "int32-out-of-range",
+    "data": {
+      "heltall32": 2147483648
+    }
+  },
+  {
+    "name": "formatMinimum-maximum-violations",
+    "data": {
+      "fodselsdato": "1800-01-01"
+    }
+  },
+  {
+    "name": "formatMaximum-violation",
+    "data": {
+      "fodselsdato": "2200-01-01"
+    }
+  },
+  {
+    "name": "regex-format-invalid",
+    "data": {
+      "regexFormat": "("
+    }
+  },
+  {
+    "name": "rows-with-formats",
+    "data": {
+      "rader": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "dato": "2024-01-01",
+          "epost": "ok@x.no"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "dato": "x",
+          "epost": "y"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "dato": "",
+          "epost": null
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,174 @@
+[
+  {
+    "name": "valid-minimal",
+    "data": {
+      "Food": "x",
+      "Colors": "a",
+      "ColorsLabels": [
+        "a",
+        "b"
+      ],
+      "Radioknapp": "r"
+    }
+  },
+  {
+    "name": "valid-orid-as-number",
+    "data": {
+      "Innledning-grp-9309": {
+        "Kontaktinformasjon-grp-9311": {
+          "MelderEpost-datadef-34739": {
+            "orid": 34739,
+            "value": "a@b.no"
+          },
+          "MelderArkivDato-datadef-34741": {
+            "orid": 34741,
+            "value": "2024-01-31"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "valid-orid-as-string",
+    "data": {
+      "Innledning-grp-9309": {
+        "Kontaktinformasjon-grp-9311": {
+          "MelderEpost-datadef-34739": {
+            "orid": "34739",
+            "value": "a@b.no"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "empty-object",
+    "data": {}
+  },
+  {
+    "name": "errormessage-via-ref-pattern-client",
+    "data": {
+      "Innledning-grp-9309": {
+        "Kontaktinformasjon-grp-9311": {
+          "MelderEpost-datadef-34739": {
+            "orid": 34739,
+            "value": "my client text"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "errormessage-via-ref-too-long",
+    "data": {
+      "Innledning-grp-9309": {
+        "Kontaktinformasjon-grp-9311": {
+          "MelderEpost-datadef-34739": {
+            "orid": 34739,
+            "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "errormessage-ref-with-sibling-maxLength-4",
+    "data": {
+      "NyttNavn-grp-9313": {
+        "NyttNavn-grp-9314": {
+          "PersonFornavnNytt-datadef-34758": {
+            "orid": 34758,
+            "value": "Abcdefg"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "errormessage-empty-and-null-values",
+    "data": {
+      "NyttNavn-grp-9313": {
+        "NyttNavn-grp-9314": {
+          "PersonFornavnNytt-datadef-34758": {
+            "orid": 34758,
+            "value": ""
+          },
+          "PersonEtternavnNytt-datadef-34757": {
+            "orid": 34757,
+            "value": null
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "missing-value-required",
+    "data": {
+      "NyttNavn-grp-9313": {
+        "NyttNavn-grp-9314": {
+          "PersonFornavnNytt-datadef-34758": {
+            "orid": 34758
+          },
+          "PersonEtternavnNytt-datadef-34757": {}
+        }
+      }
+    }
+  },
+  {
+    "name": "date-format-via-ref",
+    "data": {
+      "Innledning-grp-9309": {
+        "Kontaktinformasjon-grp-9311": {
+          "MelderArkivDato-datadef-34741": {
+            "orid": 34741,
+            "value": "31.01.2024"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "orid-wrong-const-and-garbage",
+    "data": {
+      "Innledning-grp-9309": {
+        "Kontaktinformasjon-grp-9311": {
+          "MelderEpost-datadef-34739": {
+            "orid": 1,
+            "value": "a"
+          },
+          "MelderArkivDato-datadef-34741": {
+            "orid": "abc",
+            "value": "a"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "via-Skjema-ref",
+    "data": {
+      "Skjema": {
+        "gruppeid": "x",
+        "Food": 5,
+        "ColorsLabels": [
+          "a",
+          1
+        ]
+      }
+    }
+  },
+  {
+    "name": "plain-strings-and-arrays",
+    "data": {
+      "Radioknapp": 5,
+      "Colors": null,
+      "Food": "",
+      "ColorsLabels": [
+        null,
+        "a",
+        3
+      ],
+      "BegrunnelseFrivillig": true
+    }
+  }
+]

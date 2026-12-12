@@ -1,0 +1,468 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "missing-required-arrays": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {},
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "e1"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "e4"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "e5"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "arrays-empty-minItems": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "e1": [],
+          "e4": [],
+          "e5": []
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/e1",
+        "keyword": "minItems",
+        "params": {
+          "limit": 1
+        },
+        "data": [],
+        "schemaPath": "#/properties/e1/minItems"
+      },
+      {
+        "instancePath": "/e4",
+        "keyword": "minItems",
+        "params": {
+          "limit": 1
+        },
+        "data": [],
+        "schemaPath": "#/properties/e4/minItems"
+      },
+      {
+        "instancePath": "/e5",
+        "keyword": "minItems",
+        "params": {
+          "limit": 1
+        },
+        "data": [],
+        "schemaPath": "#/properties/e5/minItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "e1",
+        "keyword": "minItems",
+        "textKey": "validation_errors.minItems",
+        "param": 1,
+        "category": "Required",
+        "hasParam": true
+      },
+      {
+        "field": "e4",
+        "keyword": "minItems",
+        "textKey": "validation_errors.minItems",
+        "param": 1,
+        "category": "Required",
+        "hasParam": true
+      },
+      {
+        "field": "e5",
+        "keyword": "minItems",
+        "textKey": "validation_errors.minItems",
+        "param": 1,
+        "category": "Required",
+        "hasParam": true
+      }
+    ]
+  },
+  "row-missing-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "e1": [
+            "a"
+          ],
+          "e4": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+              "fish": "f"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "stew": "s"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03"
+            }
+          ],
+          "e5": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+              "fish": "f"
+            }
+          ]
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/e4/0",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "stew"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "fish": "f"
+        },
+        "schemaPath": "#/$defs/complexType/required"
+      },
+      {
+        "instancePath": "/e4/1",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "fish"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "stew": "s"
+        },
+        "schemaPath": "#/$defs/complexType/required"
+      },
+      {
+        "instancePath": "/e4/2",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "fish"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03"
+        },
+        "schemaPath": "#/$defs/complexType/required"
+      },
+      {
+        "instancePath": "/e4/2",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "stew"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03"
+        },
+        "schemaPath": "#/$defs/complexType/required"
+      },
+      {
+        "instancePath": "/e5/0",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "stew"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "fish": "f"
+        },
+        "schemaPath": "#/properties/e5/items/required"
+      }
+    ],
+    "frontend": []
+  },
+  "row-values-null-or-empty": {
+    "raw": [],
+    "frontend": []
+  },
+  "arrays-null": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "e1": null,
+          "e2": null,
+          "e4": null,
+          "e5": null
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/e1",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/e1/type"
+      },
+      {
+        "instancePath": "/e2",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/e2/type"
+      },
+      {
+        "instancePath": "/e4",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/e4/type"
+      },
+      {
+        "instancePath": "/e5",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/e5/type"
+      }
+    ],
+    "frontend": []
+  },
+  "array-as-object": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "e1": {
+            "0": "a"
+          },
+          "e4": {
+            "fish": "f"
+          },
+          "e5": "x"
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/e1",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": {
+          "0": "a"
+        },
+        "schemaPath": "#/properties/e1/type"
+      },
+      {
+        "instancePath": "/e4",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": {
+          "fish": "f"
+        },
+        "schemaPath": "#/properties/e4/type"
+      },
+      {
+        "instancePath": "/e5",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/e5/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "e1",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "e4",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "e5",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "strings-array-with-non-strings": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "e1": [
+            "1",
+            "true",
+            "",
+            {}
+          ],
+          "e4": [
+            {
+              "fish": "f",
+              "stew": "s"
+            }
+          ],
+          "e5": [
+            {
+              "fish": "f",
+              "stew": "s"
+            }
+          ]
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/e1/3",
+        "keyword": "type",
+        "params": {
+          "type": "string"
+        },
+        "data": {},
+        "schemaPath": "#/properties/e1/items/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "e1[3]",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "string",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "rows-with-numbers-for-strings": {
+    "raw": [],
+    "frontend": []
+  },
+  "single-element-not-array": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "e1": "a",
+          "e4": {
+            "fish": "f",
+            "stew": "s"
+          },
+          "e5": [
+            {
+              "fish": "f",
+              "stew": "s"
+            }
+          ]
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/e1",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": "a",
+        "schemaPath": "#/properties/e1/type"
+      },
+      {
+        "instancePath": "/e4",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": {
+          "fish": "f",
+          "stew": "s"
+        },
+        "schemaPath": "#/properties/e4/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "e1",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "e4",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

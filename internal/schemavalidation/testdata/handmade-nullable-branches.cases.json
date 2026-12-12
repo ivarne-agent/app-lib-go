@@ -1,0 +1,203 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "oneOfNullRef": "abc",
+      "anyOfNullInt": 3,
+      "anyOfSeveral": "x",
+      "oneOfTypes": "abc",
+      "oneOfEnums": "a",
+      "oneOfOverlap": 5.5,
+      "allOfRefPlus": "Abc",
+      "notEmptyArray": [
+        1
+      ],
+      "typeArrayString": "abc",
+      "typeArrayInt": 3,
+      "typeArrayNumber": 1.5,
+      "typeArrayBool": true,
+      "typeArrayObjectOrString": "x",
+      "grupper": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "verdi": 4
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "verdi": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "valid-nulls-in-nullable",
+    "data": {
+      "oneOfNullRef": null,
+      "anyOfNullInt": null,
+      "anyOfSeveral": null,
+      "oneOfTypes": "abc",
+      "oneOfEnums": "a",
+      "oneOfOverlap": 5.5,
+      "allOfRefPlus": "Abc",
+      "notEmptyArray": [
+        1
+      ],
+      "typeArrayString": null,
+      "typeArrayInt": null,
+      "typeArrayNumber": null,
+      "typeArrayBool": null,
+      "typeArrayObjectOrString": "x",
+      "grupper": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "verdi": 4
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "verdi": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "all-null",
+    "data": {
+      "oneOfNullRef": null,
+      "anyOfNullInt": null,
+      "anyOfSeveral": null,
+      "oneOfTypes": null,
+      "oneOfEnums": null,
+      "oneOfOverlap": null,
+      "allOfRefPlus": null,
+      "notEmptyArray": null,
+      "typeArrayString": null,
+      "typeArrayInt": null,
+      "typeArrayNumber": null,
+      "typeArrayBool": null,
+      "typeArrayObjectOrString": null,
+      "grupper": null
+    }
+  },
+  {
+    "name": "all-empty-strings",
+    "data": {
+      "oneOfNullRef": "",
+      "anyOfNullInt": "",
+      "anyOfSeveral": "",
+      "oneOfTypes": "",
+      "oneOfEnums": "",
+      "oneOfOverlap": "",
+      "allOfRefPlus": "",
+      "typeArrayString": "",
+      "typeArrayInt": "",
+      "typeArrayNumber": "",
+      "typeArrayBool": "",
+      "typeArrayObjectOrString": ""
+    }
+  },
+  {
+    "name": "oneOf-null-ref-too-long",
+    "data": {
+      "oneOfNullRef": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  {
+    "name": "oneOf-null-ref-wrong-type",
+    "data": {
+      "oneOfNullRef": 12
+    }
+  },
+  {
+    "name": "anyOf-null-int-violations",
+    "data": {
+      "anyOfNullInt": 0
+    }
+  },
+  {
+    "name": "anyOf-null-int-garbage",
+    "data": {
+      "anyOfNullInt": "abc"
+    }
+  },
+  {
+    "name": "anyOf-several-wrong-type",
+    "data": {
+      "anyOfSeveral": {
+        "a": 1
+      }
+    }
+  },
+  {
+    "name": "oneOf-types-numeric-string-ambiguous",
+    "data": {
+      "oneOfTypes": "5"
+    }
+  },
+  {
+    "name": "oneOf-types-violations",
+    "data": {
+      "oneOfTypes": "abcdef"
+    }
+  },
+  {
+    "name": "oneOf-enum-violation",
+    "data": {
+      "oneOfEnums": "d"
+    }
+  },
+  {
+    "name": "oneOf-overlap-matches-both",
+    "data": {
+      "oneOfOverlap": 5
+    }
+  },
+  {
+    "name": "allOf-and-not",
+    "data": {
+      "allOfRefPlus": "abc",
+      "notEmptyArray": []
+    }
+  },
+  {
+    "name": "type-arrays-violations",
+    "data": {
+      "typeArrayString": "abcdef",
+      "typeArrayInt": -1,
+      "typeArrayNumber": "x",
+      "typeArrayBool": "x",
+      "typeArrayObjectOrString": 5
+    }
+  },
+  {
+    "name": "type-arrays-numeric-and-boolean-coercion",
+    "data": {
+      "typeArrayInt": "5",
+      "typeArrayNumber": "2.5",
+      "typeArrayBool": "true",
+      "typeArrayString": 12
+    }
+  },
+  {
+    "name": "rows-oneOf-null",
+    "data": {
+      "grupper": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "verdi": "x"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "verdi": 1.5
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "verdi": null
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "verdi": ""
+        }
+      ]
+    }
+  }
+]

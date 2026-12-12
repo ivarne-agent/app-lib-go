@@ -1,0 +1,229 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "valid-nulls-in-nillable": {
+    "raw": [],
+    "frontend": []
+  },
+  "missing-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {},
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "nilint"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "nilstring"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "nonboth"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "refered"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "required-nillable-null": {
+    "raw": [],
+    "frontend": []
+  },
+  "refered-nillable-via-ref": {
+    "raw": [],
+    "frontend": []
+  },
+  "refered-non-numeric": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "nonboth": "x",
+          "nilint": 1,
+          "nilstring": "s",
+          "refered": "abc"
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/refered",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/$defs/referedtype/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "refered",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "empty-strings": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "nonboth": "",
+          "nilint": null,
+          "nilstring": "",
+          "refered": "",
+          "minzero": "",
+          "minzeronil": ""
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/minzero",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/minzero/type"
+      },
+      {
+        "instancePath": "/refered",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/referedtype/type"
+      }
+    ],
+    "frontend": []
+  },
+  "numeric-strings": {
+    "raw": [],
+    "frontend": []
+  },
+  "numbers-for-strings-and-garbage-ints": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "oneOf",
+        "params": {
+          "passingSchemas": null
+        },
+        "data": {
+          "nonboth": "5",
+          "nilint": "x",
+          "nilstring": "7",
+          "refered": 5,
+          "minzero": "y"
+        },
+        "schemaPath": "#/oneOf"
+      },
+      {
+        "instancePath": "/minzero",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "y",
+        "schemaPath": "#/properties/minzero/type"
+      },
+      {
+        "instancePath": "/nilint",
+        "keyword": "type",
+        "params": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "data": "x",
+        "schemaPath": "#/properties/nilint/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "minzero",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "nilint",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer, null",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "wrong-container": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": [],
+        "schemaPath": "#/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "object",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

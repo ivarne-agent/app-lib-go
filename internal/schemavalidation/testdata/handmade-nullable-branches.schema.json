@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handmade-nullable-branches.schema.json",
+  "info": { "rootNode": "" },
+  "type": "object",
+  "properties": {
+    "oneOfNullRef": {
+      "oneOf": [{ "$ref": "#/$defs/Tekst50" }, { "type": "null" }]
+    },
+    "anyOfNullInt": {
+      "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }]
+    },
+    "anyOfSeveral": {
+      "anyOf": [
+        { "$ref": "#/$defs/Tekst50" },
+        { "type": "null" },
+        { "$ref": "#/$defs/Tekst50" },
+        { "type": "string" }
+      ]
+    },
+    "oneOfTypes": {
+      "oneOf": [{ "type": "string", "maxLength": 3 }, { "type": "integer", "maximum": 9 }]
+    },
+    "oneOfEnums": {
+      "oneOf": [{ "const": "a" }, { "const": "b" }, { "const": "c" }]
+    },
+    "oneOfOverlap": {
+      "oneOf": [{ "type": "integer" }, { "type": "number" }]
+    },
+    "allOfRefPlus": {
+      "allOf": [{ "$ref": "#/$defs/Tekst50" }, { "pattern": "^[A-Z]" }]
+    },
+    "notEmptyArray": { "not": { "type": "array", "maxItems": 0 } },
+    "typeArrayString": { "type": ["string", "null"], "maxLength": 3 },
+    "typeArrayInt": { "type": ["integer", "null"], "minimum": 0 },
+    "typeArrayNumber": { "type": ["number", "null"] },
+    "typeArrayBool": { "type": ["boolean", "null"] },
+    "typeArrayObjectOrString": { "type": ["object", "string"] },
+    "grupper": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "verdi": { "oneOf": [{ "type": "integer" }, { "type": "null" }] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Tekst50": { "type": "string", "minLength": 1, "maxLength": 50 }
+  }
+}

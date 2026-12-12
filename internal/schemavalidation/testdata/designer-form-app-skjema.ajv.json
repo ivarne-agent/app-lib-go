@@ -1,0 +1,424 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "valid-minimal": {
+    "raw": [],
+    "frontend": []
+  },
+  "empty-object-missing-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "nulls-in-restricted-fields": {
+    "raw": [
+      {
+        "instancePath": "/harKommentar",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "ja",
+            "nei"
+          ]
+        },
+        "data": "",
+        "schemaPath": "#/properties/harKommentar/enum"
+      },
+      {
+        "instancePath": "/varer",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/varer/type"
+      }
+    ],
+    "frontend": []
+  },
+  "empty-strings-in-restricted-fields": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/alder/type"
+      },
+      {
+        "instancePath": "/antallTotalt",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/antallTotalt/type"
+      },
+      {
+        "instancePath": "/harKommentar",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "ja",
+            "nei"
+          ]
+        },
+        "data": "",
+        "schemaPath": "#/properties/harKommentar/enum"
+      },
+      {
+        "instancePath": "/varer/0/antall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/varer/items/properties/antall/type"
+      }
+    ],
+    "frontend": []
+  },
+  "numeric-string-for-integer": {
+    "raw": [],
+    "frontend": []
+  },
+  "non-numeric-string-for-integer": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "tolv",
+        "schemaPath": "#/properties/alder/type"
+      },
+      {
+        "instancePath": "/varer/0/antall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "mange",
+        "schemaPath": "#/properties/varer/items/properties/antall/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "alder",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[0].antall",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "keyword-violations": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 150
+        },
+        "data": 151,
+        "schemaPath": "#/properties/alder/maximum"
+      },
+      {
+        "instancePath": "/harKommentar",
+        "keyword": "enum",
+        "params": {
+          "allowedValues": [
+            "ja",
+            "nei"
+          ]
+        },
+        "data": "kanskje",
+        "schemaPath": "#/properties/harKommentar/enum"
+      },
+      {
+        "instancePath": "/kommentar",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 500
+        },
+        "data": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "schemaPath": "#/properties/kommentar/maxLength"
+      },
+      {
+        "instancePath": "/navn",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 50
+        },
+        "data": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "schemaPath": "#/properties/navn/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "alder",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 150,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "harKommentar",
+        "keyword": "enum",
+        "textKey": "validation_errors.enum",
+        "param": "ja, nei",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "kommentar",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 500,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "navn",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 50,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "negative-and-fractional-integers": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 0
+        },
+        "data": -1,
+        "schemaPath": "#/properties/alder/minimum"
+      },
+      {
+        "instancePath": "/antallTotalt",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": 12.5,
+        "schemaPath": "#/properties/antallTotalt/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "alder",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "antallTotalt",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "repeating-group-row-violations": {
+    "raw": [
+      {
+        "instancePath": "/varer/1/antall",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 1
+        },
+        "data": 0,
+        "schemaPath": "#/properties/varer/items/properties/antall/minimum"
+      },
+      {
+        "instancePath": "/varer/2",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "antall": 5
+        },
+        "schemaPath": "#/properties/varer/items/required"
+      },
+      {
+        "instancePath": "/varer/3/antall",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 1
+        },
+        "data": 0,
+        "schemaPath": "#/properties/varer/items/properties/antall/minimum"
+      },
+      {
+        "instancePath": "/varer/4/antall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/varer/items/properties/antall/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "varer[1].antall",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[3].antall",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[4].antall",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "too-many-rows": {
+    "raw": [
+      {
+        "instancePath": "/varer",
+        "keyword": "maxItems",
+        "params": {
+          "limit": 5
+        },
+        "data": [
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+            "navn": "v1",
+            "antall": 1
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+            "navn": "v2",
+            "antall": 2
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+            "navn": "v3",
+            "antall": 3
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+            "navn": "v4",
+            "antall": 4
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c05",
+            "navn": "v5",
+            "antall": 5
+          },
+          {
+            "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c06",
+            "navn": "v6",
+            "antall": 6
+          }
+        ],
+        "schemaPath": "#/properties/varer/maxItems"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "varer",
+        "keyword": "maxItems",
+        "textKey": "validation_errors.maxItems",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "wrong-container-types": {
+    "raw": [
+      {
+        "instancePath": "/alder",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": [],
+        "schemaPath": "#/properties/alder/type"
+      },
+      {
+        "instancePath": "/varer",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": {
+          "navn": "x"
+        },
+        "schemaPath": "#/properties/varer/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "alder",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "array",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

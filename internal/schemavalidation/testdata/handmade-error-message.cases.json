@@ -1,0 +1,115 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "direkte": "abc",
+      "direkteTall": 10,
+      "viaRef": "ABC",
+      "viaRefMedSoeskennokkel": "AB",
+      "viaRefUtenFeilmelding": "abcd",
+      "refDerFeilmeldingErPaaForelder": "abc",
+      "objektform": "abc",
+      "rader": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "antall": 5,
+          "kode": "ABC"
+        }
+      ],
+      "flere": "abcde"
+    }
+  },
+  {
+    "name": "direct-string-too-long",
+    "data": {
+      "direkte": "abcd"
+    }
+  },
+  {
+    "name": "direct-number-too-small",
+    "data": {
+      "direkteTall": 9
+    }
+  },
+  {
+    "name": "direct-number-garbage",
+    "data": {
+      "direkteTall": "abc"
+    }
+  },
+  {
+    "name": "via-ref-pattern-and-length",
+    "data": {
+      "viaRef": "abcdef"
+    }
+  },
+  {
+    "name": "via-ref-sibling-keyword",
+    "data": {
+      "viaRefMedSoeskennokkel": "ABC"
+    }
+  },
+  {
+    "name": "via-ref-sibling-and-def-keyword",
+    "data": {
+      "viaRefMedSoeskennokkel": "abc"
+    }
+  },
+  {
+    "name": "ref-without-errormessage",
+    "data": {
+      "viaRefUtenFeilmelding": "abcde"
+    }
+  },
+  {
+    "name": "errormessage-on-ref-site-only",
+    "data": {
+      "refDerFeilmeldingErPaaForelder": "abcde"
+    }
+  },
+  {
+    "name": "errormessage-object-form",
+    "data": {
+      "objektform": "A"
+    }
+  },
+  {
+    "name": "errormessage-multiple-errors-same-field",
+    "data": {
+      "flere": "ab",
+      "objektform": "x1"
+    }
+  },
+  {
+    "name": "rows-with-errormessage",
+    "data": {
+      "rader": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "antall": 6,
+          "kode": "abc"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "antall": 7,
+          "kode": "ABCDEFG"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "antall": 1,
+          "kode": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "nulls-and-empty",
+    "data": {
+      "direkte": null,
+      "direkteTall": "",
+      "viaRef": "",
+      "objektform": null,
+      "flere": ""
+    }
+  }
+]

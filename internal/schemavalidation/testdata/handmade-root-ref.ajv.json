@@ -1,0 +1,157 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "missing-required": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "navn-too-long": {
+    "raw": [
+      {
+        "instancePath": "/navn",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "Abcdefg",
+        "schemaPath": "#/properties/navn/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "navn",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "adresse-violations": {
+    "raw": [
+      {
+        "instancePath": "/adresse/linjer/0",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 10
+        },
+        "data": "abcdefghijk",
+        "schemaPath": "#/$defs/Adresse/properties/linjer/items/maxLength"
+      },
+      {
+        "instancePath": "/adresse/postnr",
+        "keyword": "minLength",
+        "params": {
+          "limit": 4
+        },
+        "data": "1",
+        "schemaPath": "#/$defs/Adresse/properties/postnr/minLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "adresse.linjer[0]",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "adresse.postnr",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 4,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "nulls-and-empty": {
+    "raw": [
+      {
+        "instancePath": "/adresse",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/$defs/Adresse/type"
+      }
+    ],
+    "frontend": []
+  },
+  "empty-strings": {
+    "raw": [
+      {
+        "instancePath": "/adresse/postnr",
+        "keyword": "minLength",
+        "params": {
+          "limit": 4
+        },
+        "data": "",
+        "schemaPath": "#/$defs/Adresse/properties/postnr/minLength"
+      }
+    ],
+    "frontend": []
+  },
+  "root-is-array": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": [],
+        "schemaPath": "#/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "object",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "adresse-wrong-type": {
+    "raw": [
+      {
+        "instancePath": "/adresse",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": "x",
+        "schemaPath": "#/$defs/Adresse/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "adresse",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "object",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

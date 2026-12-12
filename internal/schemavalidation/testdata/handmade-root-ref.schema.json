@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handmade-root-ref.schema.json",
+  "$ref": "#/$defs/Skjema",
+  "$defs": {
+    "Skjema": {
+      "type": "object",
+      "required": ["navn"],
+      "properties": {
+        "navn": { "type": "string", "maxLength": 5 },
+        "adresse": { "$ref": "#/$defs/Adresse" }
+      }
+    },
+    "Adresse": {
+      "type": "object",
+      "properties": {
+        "postnr": { "type": "string", "minLength": 4, "maxLength": 4 },
+        "linjer": { "type": "array", "items": { "type": "string", "maxLength": 10 } }
+      }
+    }
+  }
+}

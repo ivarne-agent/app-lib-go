@@ -1,0 +1,397 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "empty-object": {
+    "raw": [],
+    "frontend": []
+  },
+  "required-in-valueTypes": {
+    "raw": [
+      {
+        "instancePath": "/valueTypes",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "boolean"
+        },
+        "data": {},
+        "schemaPath": "#/definitions/ValueTypes/required"
+      },
+      {
+        "instancePath": "/valueTypes",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "decimal"
+        },
+        "data": {},
+        "schemaPath": "#/definitions/ValueTypes/required"
+      },
+      {
+        "instancePath": "/valueTypes",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "integer"
+        },
+        "data": {},
+        "schemaPath": "#/definitions/ValueTypes/required"
+      },
+      {
+        "instancePath": "/valueTypes",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "numberDefaultFive"
+        },
+        "data": {},
+        "schemaPath": "#/definitions/ValueTypes/required"
+      }
+    ],
+    "frontend": []
+  },
+  "nested-rows-two-levels-violations": {
+    "raw": [
+      {
+        "instancePath": "/rows/0/children/0/decimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "x",
+        "schemaPath": "#/definitions/Child/properties/decimal/type"
+      },
+      {
+        "instancePath": "/rows/1/children/1/decimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "oops",
+        "schemaPath": "#/definitions/Child/properties/decimal/type"
+      },
+      {
+        "instancePath": "/rows/1/children/2/decimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": [],
+        "schemaPath": "#/definitions/Child/properties/decimal/type"
+      },
+      {
+        "instancePath": "/rows/1/decimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/decimal/type"
+      },
+      {
+        "instancePath": "/rows/1/total",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "zz",
+        "schemaPath": "#/properties/total/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "rows[0].children[0].decimal",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "rows[1].children[1].decimal",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "rows[1].children[2].decimal",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "rows[1].decimal",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "rows[1].total",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "nested-rows-nulls-and-empty": {
+    "raw": [
+      {
+        "instancePath": "/rows/0/children/1",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/definitions/Child/type"
+      },
+      {
+        "instancePath": "/rows/0/total",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/properties/total/type"
+      },
+      {
+        "instancePath": "/rows/1",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/type"
+      }
+    ],
+    "frontend": []
+  },
+  "numeric-strings": {
+    "raw": [],
+    "frontend": []
+  },
+  "integer-with-fraction-and-garbage": {
+    "raw": [
+      {
+        "instancePath": "/decimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/decimal/type"
+      },
+      {
+        "instancePath": "/integer",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": 1.5,
+        "schemaPath": "#/properties/integer/type"
+      },
+      {
+        "instancePath": "/otherDecimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "1,5",
+        "schemaPath": "#/properties/otherDecimal/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "decimal",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "integer",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "otherDecimal",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "boolean-coercion": {
+    "raw": [],
+    "frontend": []
+  },
+  "boolean-garbage": {
+    "raw": [
+      {
+        "instancePath": "/boolean",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "yes",
+        "schemaPath": "#/properties/boolean/type"
+      },
+      {
+        "instancePath": "/nullableBoolean",
+        "keyword": "type",
+        "params": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "data": "maybe",
+        "schemaPath": "#/properties/nullableBoolean/type"
+      },
+      {
+        "instancePath": "/valueTypes/boolean",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "nei",
+        "schemaPath": "#/definitions/ValueTypes/properties/boolean/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "boolean",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "nullableBoolean",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean, null",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "valueTypes.boolean",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "boolean",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "nulls-in-scalars": {
+    "raw": [
+      {
+        "instancePath": "/numbers",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/numbers/type"
+      }
+    ],
+    "frontend": []
+  },
+  "empty-strings-in-scalars": {
+    "raw": [
+      {
+        "instancePath": "/boolean",
+        "keyword": "type",
+        "params": {
+          "type": "boolean"
+        },
+        "data": "",
+        "schemaPath": "#/properties/boolean/type"
+      },
+      {
+        "instancePath": "/decimal",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/properties/decimal/type"
+      },
+      {
+        "instancePath": "/integer",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/integer/type"
+      }
+    ],
+    "frontend": []
+  },
+  "arrays-with-bad-elements": {
+    "raw": [
+      {
+        "instancePath": "/nullableNumbers/1",
+        "keyword": "type",
+        "params": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "data": "x",
+        "schemaPath": "#/properties/nullableNumbers/items/type"
+      },
+      {
+        "instancePath": "/numbers/1",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/numbers/items/type"
+      },
+      {
+        "instancePath": "/numbers/3",
+        "keyword": "type",
+        "params": {
+          "type": "number"
+        },
+        "data": "",
+        "schemaPath": "#/properties/numbers/items/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "nullableNumbers[1]",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number, null",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "numbers[1]",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "number",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

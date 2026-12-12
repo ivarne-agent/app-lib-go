@@ -1,0 +1,244 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "missing-form": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "form"
+        },
+        "data": {},
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": []
+  },
+  "form-empty-object": {
+    "raw": [
+      {
+        "instancePath": "/form",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "income"
+        },
+        "data": {},
+        "schemaPath": "#/$defs/form/required"
+      },
+      {
+        "instancePath": "/form",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "name"
+        },
+        "data": {},
+        "schemaPath": "#/$defs/form/required"
+      },
+      {
+        "instancePath": "/form",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "orgNumber"
+        },
+        "data": {},
+        "schemaPath": "#/$defs/form/required"
+      },
+      {
+        "instancePath": "/form",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "year"
+        },
+        "data": {},
+        "schemaPath": "#/$defs/form/required"
+      }
+    ],
+    "frontend": []
+  },
+  "form-null": {
+    "raw": [
+      {
+        "instancePath": "/form",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/$defs/form/type"
+      }
+    ],
+    "frontend": []
+  },
+  "orgNumber-pattern-and-length": {
+    "raw": [
+      {
+        "instancePath": "/form/orgNumber",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d*$"
+        },
+        "data": "12345678a",
+        "schemaPath": "#/$defs/form/properties/orgNumber/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "form.orgNumber",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^\\d*$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "orgNumber-too-short-digits": {
+    "raw": [
+      {
+        "instancePath": "/form/orgNumber",
+        "keyword": "minLength",
+        "params": {
+          "limit": 9
+        },
+        "data": "12345678",
+        "schemaPath": "#/$defs/form/properties/orgNumber/minLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "form.orgNumber",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 9,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "orgNumber-empty-null": {
+    "raw": [
+      {
+        "instancePath": "/form/income",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/form/properties/income/type"
+      },
+      {
+        "instancePath": "/form/orgNumber",
+        "keyword": "minLength",
+        "params": {
+          "limit": 9
+        },
+        "data": "",
+        "schemaPath": "#/$defs/form/properties/orgNumber/minLength"
+      },
+      {
+        "instancePath": "/form/year",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 2000
+        },
+        "data": 0,
+        "schemaPath": "#/$defs/form/properties/year/minimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "form.year",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 2000,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "numbers-restricted": {
+    "raw": [
+      {
+        "instancePath": "/form/income",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 0
+        },
+        "data": -1,
+        "schemaPath": "#/$defs/form/properties/income/minimum"
+      },
+      {
+        "instancePath": "/form/year",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 2000
+        },
+        "data": 1999,
+        "schemaPath": "#/$defs/form/properties/year/minimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "form.income",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 0,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "form.year",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 2000,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "numeric-strings-and-garbage": {
+    "raw": [
+      {
+        "instancePath": "/form/income",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/$defs/form/properties/income/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "form.income",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "rows-missing-required-type": {
+    "raw": [
+      {
+        "instancePath": "/form/sources/1",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "type"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02"
+        },
+        "schemaPath": "#/$defs/form/properties/sources/items/required"
+      }
+    ],
+    "frontend": []
+  }
+}

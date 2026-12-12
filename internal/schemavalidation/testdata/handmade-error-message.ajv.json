@@ -1,0 +1,481 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "direct-string-too-long": {
+    "raw": [
+      {
+        "instancePath": "/direkte",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 3
+        },
+        "data": "abcd",
+        "schemaPath": "#/properties/direkte/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "direkte",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 3,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.for_lang"
+      }
+    ]
+  },
+  "direct-number-too-small": {
+    "raw": [
+      {
+        "instancePath": "/direkteTall",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 10
+        },
+        "data": 9,
+        "schemaPath": "#/properties/direkteTall/minimum"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "direkteTall",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 10,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.for_lite"
+      }
+    ]
+  },
+  "direct-number-garbage": {
+    "raw": [
+      {
+        "instancePath": "/direkteTall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/direkteTall/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "direkteTall",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.for_lite"
+      }
+    ]
+  },
+  "via-ref-pattern-and-length": {
+    "raw": [
+      {
+        "instancePath": "/viaRef",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "abcdef",
+        "schemaPath": "#/$defs/MedFeilmelding/maxLength"
+      },
+      {
+        "instancePath": "/viaRef",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]+$"
+        },
+        "data": "abcdef",
+        "schemaPath": "#/$defs/MedFeilmelding/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "viaRef",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.ref_feilmelding"
+      },
+      {
+        "field": "viaRef",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[A-Z]+$",
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.ref_feilmelding"
+      }
+    ]
+  },
+  "via-ref-sibling-keyword": {
+    "raw": [
+      {
+        "instancePath": "/viaRefMedSoeskennokkel",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "ABC",
+        "schemaPath": "#/properties/viaRefMedSoeskennokkel/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "viaRefMedSoeskennokkel",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 2,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "via-ref-sibling-and-def-keyword": {
+    "raw": [
+      {
+        "instancePath": "/viaRefMedSoeskennokkel",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/viaRefMedSoeskennokkel/maxLength"
+      },
+      {
+        "instancePath": "/viaRefMedSoeskennokkel",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]+$"
+        },
+        "data": "abc",
+        "schemaPath": "#/$defs/MedFeilmelding/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "viaRefMedSoeskennokkel",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 2,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "viaRefMedSoeskennokkel",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[A-Z]+$",
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.ref_feilmelding"
+      }
+    ]
+  },
+  "ref-without-errormessage": {
+    "raw": [
+      {
+        "instancePath": "/viaRefUtenFeilmelding",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 4
+        },
+        "data": "abcde",
+        "schemaPath": "#/$defs/UtenFeilmelding/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "viaRefUtenFeilmelding",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 4,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "errormessage-on-ref-site-only": {
+    "raw": [
+      {
+        "instancePath": "/refDerFeilmeldingErPaaForelder",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 4
+        },
+        "data": "abcde",
+        "schemaPath": "#/$defs/UtenFeilmelding/maxLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "refDerFeilmeldingErPaaForelder",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 4,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "errormessage-object-form": {
+    "raw": [
+      {
+        "instancePath": "/objektform",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "A",
+        "schemaPath": "#/properties/objektform/minLength"
+      },
+      {
+        "instancePath": "/objektform",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[a-z]+$"
+        },
+        "data": "A",
+        "schemaPath": "#/properties/objektform/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "objektform",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 2,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": {
+          "minLength": "tekst.kort",
+          "pattern": "tekst.mønster"
+        }
+      },
+      {
+        "field": "objektform",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[a-z]+$",
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": {
+          "minLength": "tekst.kort",
+          "pattern": "tekst.mønster"
+        }
+      }
+    ]
+  },
+  "errormessage-multiple-errors-same-field": {
+    "raw": [
+      {
+        "instancePath": "/flere",
+        "keyword": "minLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "ab",
+        "schemaPath": "#/properties/flere/minLength"
+      },
+      {
+        "instancePath": "/objektform",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[a-z]+$"
+        },
+        "data": "x1",
+        "schemaPath": "#/properties/objektform/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "flere",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.flere"
+      },
+      {
+        "field": "objektform",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[a-z]+$",
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": {
+          "minLength": "tekst.kort",
+          "pattern": "tekst.mønster"
+        }
+      }
+    ]
+  },
+  "rows-with-errormessage": {
+    "raw": [
+      {
+        "instancePath": "/rader/0/antall",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 5
+        },
+        "data": 6,
+        "schemaPath": "#/properties/rader/items/properties/antall/maximum"
+      },
+      {
+        "instancePath": "/rader/0/kode",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]+$"
+        },
+        "data": "abc",
+        "schemaPath": "#/$defs/MedFeilmelding/pattern"
+      },
+      {
+        "instancePath": "/rader/1/antall",
+        "keyword": "maximum",
+        "params": {
+          "comparison": "<=",
+          "limit": 5
+        },
+        "data": 7,
+        "schemaPath": "#/properties/rader/items/properties/antall/maximum"
+      },
+      {
+        "instancePath": "/rader/1/kode",
+        "keyword": "maxLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "ABCDEFG",
+        "schemaPath": "#/$defs/MedFeilmelding/maxLength"
+      },
+      {
+        "instancePath": "/rader/2/kode",
+        "keyword": "minLength",
+        "params": {
+          "limit": 1
+        },
+        "data": "",
+        "schemaPath": "#/$defs/MedFeilmelding/minLength"
+      },
+      {
+        "instancePath": "/rader/2/kode",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]+$"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/MedFeilmelding/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "rader[0].antall",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.rad_antall"
+      },
+      {
+        "field": "rader[0].kode",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[A-Z]+$",
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.ref_feilmelding"
+      },
+      {
+        "field": "rader[1].antall",
+        "keyword": "maximum",
+        "textKey": "validation_errors.max",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.rad_antall"
+      },
+      {
+        "field": "rader[1].kode",
+        "keyword": "maxLength",
+        "textKey": "validation_errors.maxLength",
+        "param": 5,
+        "category": "Schema",
+        "hasParam": true,
+        "errorMessageKey": "tekst.ref_feilmelding"
+      }
+    ]
+  },
+  "nulls-and-empty": {
+    "raw": [
+      {
+        "instancePath": "/direkteTall",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "",
+        "schemaPath": "#/properties/direkteTall/type"
+      },
+      {
+        "instancePath": "/flere",
+        "keyword": "minLength",
+        "params": {
+          "limit": 5
+        },
+        "data": "",
+        "schemaPath": "#/properties/flere/minLength"
+      },
+      {
+        "instancePath": "/objektform",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "",
+        "schemaPath": "#/properties/objektform/minLength"
+      },
+      {
+        "instancePath": "/objektform",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[a-z]+$"
+        },
+        "data": "",
+        "schemaPath": "#/properties/objektform/pattern"
+      },
+      {
+        "instancePath": "/viaRef",
+        "keyword": "minLength",
+        "params": {
+          "limit": 1
+        },
+        "data": "",
+        "schemaPath": "#/$defs/MedFeilmelding/minLength"
+      },
+      {
+        "instancePath": "/viaRef",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Z]+$"
+        },
+        "data": "",
+        "schemaPath": "#/$defs/MedFeilmelding/pattern"
+      }
+    ],
+    "frontend": []
+  }
+}

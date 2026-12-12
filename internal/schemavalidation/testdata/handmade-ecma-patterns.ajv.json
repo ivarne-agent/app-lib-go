@@ -1,0 +1,451 @@
+{
+  "valid-full": {
+    "raw": [],
+    "frontend": []
+  },
+  "passord-violations": {
+    "raw": [
+      {
+        "instancePath": "/passord",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z])(?=.*\\d).{8,}$"
+        },
+        "data": "abcdefgh",
+        "schemaPath": "#/properties/passord/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "passord",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?=.*[A-Z])(?=.*\\d).{8,}$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "passord-line-terminators": {
+    "raw": [
+      {
+        "instancePath": "/mange/0",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z]).+$"
+        },
+        "data": "abc\nABC",
+        "schemaPath": "#/properties/mange/items/pattern"
+      },
+      {
+        "instancePath": "/passord",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z])(?=.*\\d).{8,}$"
+        },
+        "data": "Abcdef1\nx",
+        "schemaPath": "#/properties/passord/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "mange[0]",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?=.*[A-Z]).+$",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "passord",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?=.*[A-Z])(?=.*\\d).{8,}$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "passord-unicode-line-separator": {
+    "raw": [
+      {
+        "instancePath": "/passord",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z])(?=.*\\d).{8,}$"
+        },
+        "data": "Abcdef1 x",
+        "schemaPath": "#/properties/passord/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "passord",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?=.*[A-Z])(?=.*\\d).{8,}$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "passord-astral-code-units": {
+    "raw": [],
+    "frontend": []
+  },
+  "kode-unanchored-lookahead": {
+    "raw": [],
+    "frontend": []
+  },
+  "kode-violations": {
+    "raw": [
+      {
+        "instancePath": "/kode",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "(?=(?:[A-Z]{2}\\d{3})$)[A-Z0-9]+"
+        },
+        "data": "ab123",
+        "schemaPath": "#/properties/kode/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "kode",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "(?=(?:[A-Z]{2}\\d{3})$)[A-Z0-9]+",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "kode-trailing-newline": {
+    "raw": [
+      {
+        "instancePath": "/kode",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "(?=(?:[A-Z]{2}\\d{3})$)[A-Z0-9]+"
+        },
+        "data": "AB123\n",
+        "schemaPath": "#/properties/kode/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "kode",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "(?=(?:[A-Z]{2}\\d{3})$)[A-Z0-9]+",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "negative-lookahead-client": {
+    "raw": [
+      {
+        "instancePath": "/ikkeClient",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^((?!client).)*$"
+        },
+        "data": "my client text",
+        "schemaPath": "#/properties/ikkeClient/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "ikkeClient",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^((?!client).)*$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "backreference": {
+    "raw": [
+      {
+        "instancePath": "/dobbelt",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(\\w)\\w*\\1$"
+        },
+        "data": "abcd",
+        "schemaPath": "#/properties/dobbelt/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "dobbelt",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(\\w)\\w*\\1$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "unicode-property-escape-without-u-flag": {
+    "raw": [
+      {
+        "instancePath": "/bokstaver",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\p{L}+$"
+        },
+        "data": "Ola",
+        "schemaPath": "#/properties/bokstaver/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "bokstaver",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^\\p{L}+$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "classes-digits-and-word-chars": {
+    "raw": [
+      {
+        "instancePath": "/fraNorsk",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[A-Za-zæøåÆØÅ ]+$"
+        },
+        "data": "Ola1",
+        "schemaPath": "#/properties/fraNorsk/pattern"
+      },
+      {
+        "instancePath": "/ord",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^[\\w.-]+@\\w+$"
+        },
+        "data": "ø@c",
+        "schemaPath": "#/properties/ord/pattern"
+      },
+      {
+        "instancePath": "/sifre",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "data": "٢٠٢٤-٠١",
+        "schemaPath": "#/properties/sifre/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "fraNorsk",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[A-Za-zæøåÆØÅ ]+$",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "ord",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^[\\w.-]+@\\w+$",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "sifre",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^\\d{4}-\\d{2}$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "lookbehind": {
+    "raw": [
+      {
+        "instancePath": "/ulikBokstav",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?<!x)abc$"
+        },
+        "data": "xabc",
+        "schemaPath": "#/properties/ulikBokstav/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "ulikBokstav",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?<!x)abc$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "patternProperties-lookahead": {
+    "raw": [
+      {
+        "instancePath": "/ekstra1",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=\\d).*"
+        },
+        "data": "abc",
+        "schemaPath": "#/patternProperties/%5Eekstra%5Cd%2B%24/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "ekstra1",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?=\\d).*",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "array-items-lookahead": {
+    "raw": [
+      {
+        "instancePath": "/mange/0",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z]).+$"
+        },
+        "data": "abc",
+        "schemaPath": "#/properties/mange/items/pattern"
+      },
+      {
+        "instancePath": "/mange/2",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z]).+$"
+        },
+        "data": "",
+        "schemaPath": "#/properties/mange/items/pattern"
+      },
+      {
+        "instancePath": "/mange/3",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z]).+$"
+        },
+        "data": "",
+        "schemaPath": "#/properties/mange/items/pattern"
+      },
+      {
+        "instancePath": "/mange/4",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z]).+$"
+        },
+        "data": "5",
+        "schemaPath": "#/properties/mange/items/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "mange[0]",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?=.*[A-Z]).+$",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "mange[4]",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(?=.*[A-Z]).+$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "nulls-empties-numbers": {
+    "raw": [
+      {
+        "instancePath": "/dobbelt",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(\\w)\\w*\\1$"
+        },
+        "data": "12",
+        "schemaPath": "#/properties/dobbelt/pattern"
+      },
+      {
+        "instancePath": "/ingenAnker",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "[0-9]{4}"
+        },
+        "data": "123",
+        "schemaPath": "#/properties/ingenAnker/pattern"
+      },
+      {
+        "instancePath": "/kode",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "(?=(?:[A-Z]{2}\\d{3})$)[A-Z0-9]+"
+        },
+        "data": "",
+        "schemaPath": "#/properties/kode/pattern"
+      },
+      {
+        "instancePath": "/passord",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^(?=.*[A-Z])(?=.*\\d).{8,}$"
+        },
+        "data": "",
+        "schemaPath": "#/properties/passord/pattern"
+      },
+      {
+        "instancePath": "/sifre",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "data": "20240101",
+        "schemaPath": "#/properties/sifre/pattern"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "dobbelt",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^(\\w)\\w*\\1$",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "ingenAnker",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "[0-9]{4}",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "sifre",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^\\d{4}-\\d{2}$",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,169 @@
+[
+  {
+    "name": "valid-full",
+    "data": {
+      "e1": [
+        "a",
+        "b"
+      ],
+      "e2": [
+        "x"
+      ],
+      "e4": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "fish": "f",
+          "stew": "s"
+        }
+      ],
+      "e5": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "fish": "f",
+          "stew": "s"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "fish": "g",
+          "stew": "t"
+        }
+      ]
+    }
+  },
+  {
+    "name": "missing-required-arrays",
+    "data": {}
+  },
+  {
+    "name": "arrays-empty-minItems",
+    "data": {
+      "e1": [],
+      "e4": [],
+      "e5": []
+    }
+  },
+  {
+    "name": "row-missing-required",
+    "data": {
+      "e1": [
+        "a"
+      ],
+      "e4": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "fish": "f"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "stew": "s"
+        },
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03"
+        }
+      ],
+      "e5": [
+        {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "fish": "f"
+        }
+      ]
+    }
+  },
+  {
+    "name": "row-values-null-or-empty",
+    "data": {
+      "e1": [
+        "a"
+      ],
+      "e4": [
+        {
+          "fish": null,
+          "stew": ""
+        }
+      ],
+      "e5": [
+        null
+      ]
+    }
+  },
+  {
+    "name": "arrays-null",
+    "data": {
+      "e1": null,
+      "e2": null,
+      "e4": null,
+      "e5": null
+    }
+  },
+  {
+    "name": "array-as-object",
+    "data": {
+      "e1": {
+        "0": "a"
+      },
+      "e4": {
+        "fish": "f"
+      },
+      "e5": "x"
+    }
+  },
+  {
+    "name": "strings-array-with-non-strings",
+    "data": {
+      "e1": [
+        1,
+        true,
+        null,
+        {}
+      ],
+      "e4": [
+        {
+          "fish": "f",
+          "stew": "s"
+        }
+      ],
+      "e5": [
+        {
+          "fish": "f",
+          "stew": "s"
+        }
+      ]
+    }
+  },
+  {
+    "name": "rows-with-numbers-for-strings",
+    "data": {
+      "e1": [
+        "a"
+      ],
+      "e4": [
+        {
+          "fish": 1,
+          "stew": false
+        }
+      ],
+      "e5": [
+        {
+          "fish": "f",
+          "stew": "s"
+        }
+      ]
+    }
+  },
+  {
+    "name": "single-element-not-array",
+    "data": {
+      "e1": "a",
+      "e4": {
+        "fish": "f",
+        "stew": "s"
+      },
+      "e5": [
+        {
+          "fish": "f",
+          "stew": "s"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,557 @@
+{
+  "valid-no-row-ids": {
+    "raw": [],
+    "frontend": []
+  },
+  "rows-with-altinnRowId": {
+    "raw": [
+      {
+        "instancePath": "/varer/0",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "a",
+          "antall": 1,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "kode": "ab"
+            },
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+              "kode": "x"
+            }
+          ]
+        },
+        "schemaPath": "#/$defs/Vare/additionalProperties"
+      },
+      {
+        "instancePath": "/varer/0/deler/0",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "kode": "ab"
+        },
+        "schemaPath": "#/$defs/Vare/properties/deler/items/additionalProperties"
+      },
+      {
+        "instancePath": "/varer/0/deler/1",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c03",
+          "kode": "x"
+        },
+        "schemaPath": "#/$defs/Vare/properties/deler/items/additionalProperties"
+      },
+      {
+        "instancePath": "/varer/0/deler/1/kode",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "x",
+        "schemaPath": "#/$defs/Vare/properties/deler/items/properties/kode/minLength"
+      },
+      {
+        "instancePath": "/varer/1",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c04",
+          "navn": "b"
+        },
+        "schemaPath": "#/$defs/Vare/additionalProperties"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "varer[0]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "varer[0].deler[0]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "varer[0].deler[1]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "varer[0].deler[1].kode",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 2,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[1]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      }
+    ]
+  },
+  "unknown-root-property": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "navn": "Ola",
+          "ukjent": 1,
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01"
+        },
+        "schemaPath": "#/additionalProperties"
+      },
+      {
+        "instancePath": "",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "ukjent"
+        },
+        "data": {
+          "navn": "Ola",
+          "ukjent": 1,
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01"
+        },
+        "schemaPath": "#/additionalProperties"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      }
+    ]
+  },
+  "unknown-in-nested-object": {
+    "raw": [
+      {
+        "instancePath": "/adresse",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "land"
+        },
+        "data": {
+          "gate": "G",
+          "land": "NO"
+        },
+        "schemaPath": "#/properties/adresse/additionalProperties"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "adresse",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      }
+    ]
+  },
+  "free-form-map": {
+    "raw": [
+      {
+        "instancePath": "/fri/b",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "x",
+        "schemaPath": "#/properties/fri/additionalProperties/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "fri.b",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "map-keys-with-slash-and-tilde": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "a/b"
+        },
+        "data": {
+          "navn": "Ola",
+          "a/b": 1,
+          "c~d": 2,
+          "fri": {
+            "x/y": "bad",
+            "p~q": "bad"
+          }
+        },
+        "schemaPath": "#/additionalProperties"
+      },
+      {
+        "instancePath": "",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "c~d"
+        },
+        "data": {
+          "navn": "Ola",
+          "a/b": 1,
+          "c~d": 2,
+          "fri": {
+            "x/y": "bad",
+            "p~q": "bad"
+          }
+        },
+        "schemaPath": "#/additionalProperties"
+      },
+      {
+        "instancePath": "/fri/p~0q",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "bad",
+        "schemaPath": "#/properties/fri/additionalProperties/type"
+      },
+      {
+        "instancePath": "/fri/x~1y",
+        "keyword": "type",
+        "params": {
+          "type": "integer"
+        },
+        "data": "bad",
+        "schemaPath": "#/properties/fri/additionalProperties/type"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "fri.p~0q",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "fri.x~1y",
+        "keyword": "type",
+        "textKey": "validation_errors.pattern",
+        "param": "integer",
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  },
+  "missing-required-and-unknown": {
+    "raw": [
+      {
+        "instancePath": "",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "fra"
+        },
+        "data": {
+          "fra": 1
+        },
+        "schemaPath": "#/additionalProperties"
+      },
+      {
+        "instancePath": "",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {
+          "fra": 1
+        },
+        "schemaPath": "#/required"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      }
+    ]
+  },
+  "nulls-and-empty-strings": {
+    "raw": [
+      {
+        "instancePath": "/adresse",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/properties/adresse/type"
+      },
+      {
+        "instancePath": "/fri",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/properties/fri/type"
+      },
+      {
+        "instancePath": "/varer",
+        "keyword": "type",
+        "params": {
+          "type": "array"
+        },
+        "data": null,
+        "schemaPath": "#/properties/varer/type"
+      }
+    ],
+    "frontend": []
+  },
+  "row-null-and-empty-object": {
+    "raw": [
+      {
+        "instancePath": "/varer/0",
+        "keyword": "type",
+        "params": {
+          "type": "object"
+        },
+        "data": null,
+        "schemaPath": "#/$defs/Vare/type"
+      },
+      {
+        "instancePath": "/varer/1",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {},
+        "schemaPath": "#/$defs/Vare/required"
+      },
+      {
+        "instancePath": "/varer/2",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01"
+        },
+        "schemaPath": "#/$defs/Vare/additionalProperties"
+      },
+      {
+        "instancePath": "/varer/2",
+        "keyword": "required",
+        "params": {
+          "missingProperty": "navn"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01"
+        },
+        "schemaPath": "#/$defs/Vare/required"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "varer[2]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      }
+    ]
+  },
+  "row-violations-and-extra": {
+    "raw": [
+      {
+        "instancePath": "/adresse/postnr",
+        "keyword": "pattern",
+        "params": {
+          "pattern": "^\\d{4}$"
+        },
+        "data": "12",
+        "schemaPath": "#/properties/adresse/properties/postnr/pattern"
+      },
+      {
+        "instancePath": "/varer/0",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c01",
+          "navn": "a",
+          "antall": 0,
+          "deler": [
+            {
+              "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+              "kode": "a",
+              "ekstra": true
+            }
+          ]
+        },
+        "schemaPath": "#/$defs/Vare/additionalProperties"
+      },
+      {
+        "instancePath": "/varer/0/antall",
+        "keyword": "minimum",
+        "params": {
+          "comparison": ">=",
+          "limit": 1
+        },
+        "data": 0,
+        "schemaPath": "#/$defs/Vare/properties/antall/minimum"
+      },
+      {
+        "instancePath": "/varer/0/deler/0",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "altinnRowId"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "kode": "a",
+          "ekstra": true
+        },
+        "schemaPath": "#/$defs/Vare/properties/deler/items/additionalProperties"
+      },
+      {
+        "instancePath": "/varer/0/deler/0",
+        "keyword": "additionalProperties",
+        "params": {
+          "additionalProperty": "ekstra"
+        },
+        "data": {
+          "altinnRowId": "7f0c9d3e-3a52-4c1b-9d41-2a6e0b5f8c02",
+          "kode": "a",
+          "ekstra": true
+        },
+        "schemaPath": "#/$defs/Vare/properties/deler/items/additionalProperties"
+      },
+      {
+        "instancePath": "/varer/0/deler/0/kode",
+        "keyword": "minLength",
+        "params": {
+          "limit": 2
+        },
+        "data": "a",
+        "schemaPath": "#/$defs/Vare/properties/deler/items/properties/kode/minLength"
+      }
+    ],
+    "frontend": [
+      {
+        "field": "adresse.postnr",
+        "keyword": "pattern",
+        "textKey": "validation_errors.pattern",
+        "param": "^\\d{4}$",
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[0]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "varer[0].antall",
+        "keyword": "minimum",
+        "textKey": "validation_errors.min",
+        "param": 1,
+        "category": "Schema",
+        "hasParam": true
+      },
+      {
+        "field": "varer[0].deler[0]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "varer[0].deler[0]",
+        "keyword": "additionalProperties",
+        "textKey": "validation_errors.additionalProperties",
+        "param": null,
+        "category": "Schema",
+        "unhandledKeyword": true
+      },
+      {
+        "field": "varer[0].deler[0].kode",
+        "keyword": "minLength",
+        "textKey": "validation_errors.minLength",
+        "param": 2,
+        "category": "Schema",
+        "hasParam": true
+      }
+    ]
+  }
+}

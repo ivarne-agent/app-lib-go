@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "invalid-missing-ref.schema.json",
+  "type": "object",
+  "properties": {
+    "navn": { "$ref": "#/$defs/FinnesIkke" }
+  },
+  "$defs": {
+    "Annen": { "type": "string" }
+  }
+}

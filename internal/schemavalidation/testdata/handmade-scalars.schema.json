@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handmade-scalars.schema.json",
+  "info": { "rootNode": "" },
+  "type": "object",
+  "required": ["tekst", "heltall", "desimal", "ja"],
+  "properties": {
+    "tekst": { "type": "string", "minLength": 2, "maxLength": 5 },
+    "heltall": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "desimal": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 10, "multipleOf": 0.5 },
+    "ja": { "type": "boolean" },
+    "valg": { "type": "string", "enum": ["a", "b", "c"] },
+    "tallvalg": { "type": "integer", "enum": [1, 2, 3] },
+    "fast": { "type": "string", "const": "fast" },
+    "fastTall": { "type": "integer", "const": 7 },
+    "stort": { "type": "integer", "@xsdType": "integer", "totalDigits": 5 },
+    "desimalDigits": { "type": "number", "@xsdType": "decimal", "totalDigits": 5, "@xsdFractionDigits": 2 },
+    "nillable": { "type": ["integer", "null"], "@xsdNillable": true, "totalDigits": 3 },
+    "ukjentNokkel": { "type": "string", "@xsdWhatever": 1, "x-custom": true, "maxLength": 3 },
+    "tekster": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "string", "maxLength": 3 } },
+    "tall": { "type": "array", "uniqueItems": true, "items": { "type": "integer" } },
+    "varer": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["navn"],
+        "properties": {
+          "navn": { "type": "string", "maxLength": 5 },
+          "antall": { "type": "integer", "minimum": 1, "maximum": 99 },
+          "pris": { "type": "number", "minimum": 0 },
+          "levert": { "type": "boolean" },
+          "deler": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["kode"],
+              "properties": {
+                "kode": { "type": "string", "minLength": 2 },
+                "vekt": { "type": "number", "maximum": 50 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "objekt": {
+      "type": "object",
+      "required": ["indre"],
+      "properties": { "indre": { "type": "string", "maxLength": 3 } }
+    }
+  }
+}
