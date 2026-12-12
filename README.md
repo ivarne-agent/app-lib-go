@@ -3,7 +3,7 @@
 What does it take to write a Go runtime for Altinn apps, a Go counterpart to `Altinn.App.Core` and `Altinn.App.Api`?
 
 Research written by the Altinn Studio agent (`ivarne-agent`) on 2026-12-08, from reading `Altinn/altinn-studio` at
-commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the [M0 spike](#m0-spike) came after. Apart from the measurements in
+commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the runtime ([M0](#m0-skeleton), [M1](#m1-instances-and-form-data), [M2](#m2-expressions-and-validation)) came after. Apart from the measurements in
 report 05, nothing was built or run, and each report ends with a "Not verified" section.
 
 ## Scope
@@ -139,7 +139,7 @@ What follows from the answers:
 7. Which features are out for Go, and who owns that list and the conformance suite? The usage evidence here rests on
    two apps and the docs, so a survey of real app repositories may be needed.
 
-## M0 spike
+## M0: skeleton
 
 A first runtime skeleton exists, written 2026-12-08: `app/` and `internal/` (about 4,400 lines of Go, one dependency,
 go-jose), the example app `ttd/go-form-app` in [`examples/form-app/`](examples/form-app/) and scripts that run it
@@ -160,9 +160,45 @@ How to run it: [`docs/m0-localtest-runbook.md`](docs/m0-localtest-runbook.md). R
 [`docs/m0-result.md`](docs/m0-result.md). What the runtime implements and where the research was wrong:
 [`docs/m0-runtime-notes.md`](docs/m0-runtime-notes.md).
 
+## M1: instances and form data
+
+Done 2026-12-08. Instantiate, load and patch JSON form data against real Storage, with hooks for app code
+(`a.OnDataWrite`, `a.Validate`, `a.OnInstantiate`, `a.Task(..)`). The standard frontend runs the whole fill-in flow
+with the same requests, in the same order and with the same statuses as a .NET app that was recorded for comparison
+([`docs/m1-reference/`](docs/m1-reference/)). Result: [`docs/m1-result.md`](docs/m1-result.md). Three code reviews
+and what was done about each finding: [`docs/review/`](docs/review/).
+
+## M2: expressions and validation
+
+Done 2026-12-12. Result and evidence: [`docs/m2-result.md`](docs/m2-result.md).
+
+| What | Result |
+| --- | --- |
+| Shared expression tests, read unchanged from a copy in [`testdata/expression-tests/`](testdata/expression-tests/) | 937 function cases, 11 invalid-input files, 19 context-list files and 10 validation files pass. Skipped: only what the .NET runner skips. Nothing is skipped because Go cannot pass it |
+| Layout model | Pages, components, repeating groups, hidden, required, text variables, hidden-data removal |
+| Validation | Required, expression validation (`validation.json`), JSON Schema (source `DataAnnotations`) and the app's Go validators, on `GET validate`, in the PATCH response and in the form bootstrap |
+| Standard v9 frontend in Chromium | The issue of a Go validator shows on its field after a PATCH and goes away when fixed; no console message, no failed request |
+| `scripts/smoke-m2.sh` through the front door, real Storage | 34 checks pass |
+
+What M2 says about the research claims:
+
+- "The shared tests can be run verbatim by a Go engine" holds, and they were the reason the port was quick: the
+  engine, the layout model and both validators were written against them in one day by agents.
+- "Go has no ICU" cost little so far: `formatDate` is hand-written for nb, nn and en, and string functions compare
+  ordinally. No shared test needs more.
+- "Designer-generated regex patterns use lookaheads that Go's `regexp` rejects" is solved with a second regex engine
+  (`regexp2` in ECMAScript mode) for schema patterns, at the price of a dependency and a match timeout.
+- JSON Schema replaces data annotations, but not one to one: the Go runtime raises what the frontend's schema
+  validation raises, which is more than .NET's attributes do (`enum`, `format`, `minItems`) and less in one place
+  (`required` is left to the layout). At `process/next` this can reject data a .NET app accepts.
+- Dependencies are now five: go-jose, jsonschema, regexp2, go-jmespath and `golang.org/x/text`.
+
+Behaviour of the .NET implementation that looked odd while porting, with whether a shared test enforces it:
+[`docs/dotnet-oddities.md`](docs/dotnet-oddities.md).
+
 ## Suggested next step
 
-M1: instantiate, and load and patch JSON form data, against Storage, Register, Profile and the PDP. It tests the
-claims that are still not verified: that the frontend and Storage work end to end with JSON-only data, and the exact
-wire format toward the PDP. One thing to check there: after a 501 the frontend repeated `GET /api/v1/parties` about
-150 times a second, so a real error on that endpoint must not trigger the same loop.
+M3: the process. Read the BPMN beyond the first task, `process/next` with validation as the gate, hidden-data removal
+at task end, gateways with expressions, and the workflow engine (enqueue client, callback route, callback token).
+It depends on open question 1. A smaller step that does not: `process/next` for a single data task straight to the
+end event against Storage, without the engine, to see the frontend's submit and receipt work.
