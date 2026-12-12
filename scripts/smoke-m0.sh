@@ -58,7 +58,7 @@ for auth in cookie bearer; do
   check "layoutsets is gone in v9 ($auth)" $auth GET /api/layoutsets 400 ''
   check "jsonschema ($auth)" $auth GET /api/jsonschema/skjema 200 '^text/plain' '"properties"'
   check "jsonschema unknown ($auth)" $auth GET /api/jsonschema/nope 404 'problem\+json'
-  check "validationconfig none ($auth)" $auth GET /api/validationconfig/skjema 204 ''
+  check "validationconfig ($auth)" $auth GET /api/validationconfig/skjema 200 'json' '"validations"'
   check "testData.json from wwwroot ($auth)" $auth GET /testData.json 200 'json' 'Skjema'
   check "parties ($auth)" $auth GET /api/v1/parties 200 '^application/json' '"partyId":530001'
   check "active instances ($auth)" $auth GET /instances/530001/active 200 '^application/json'

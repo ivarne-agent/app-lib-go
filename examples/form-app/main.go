@@ -57,7 +57,8 @@ func main() {
 		return nil
 	})
 
-	// Validator: the runtime does not run validators yet, but this shows the registration.
+	// Validator: runs when alder or kommentar changes, and when the whole task is validated. The built-in validation
+	// (required fields of the layout, models/skjema.validation.json, the JSON schema) needs no code.
 	a.Validate("skjema", func(ctx context.Context, v *app.DataValidation) ([]validation.Issue, error) {
 		if n, ok := v.Data.Get("alder").AsInt(); ok && n < 18 && v.Data.Get("kommentar").IsEmpty() {
 			return []validation.Issue{validation.Error("kommentar", "kommentar.mangler")}, nil

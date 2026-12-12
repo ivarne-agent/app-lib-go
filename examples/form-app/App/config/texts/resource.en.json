@@ -17,6 +17,9 @@
     { "id": "antallTotalt.title", "value": "Total quantity" },
     { "id": "fulltNavn.title", "value": "Full name" },
     { "id": "eier.title", "value": "Submitter (party id)" },
-    { "id": "submit", "value": "Submit" }
+    { "id": "submit", "value": "Submit" },
+    { "id": "etternavn.likt", "value": "The last name is the same as the first name" },
+    { "id": "vare.forbudt", "value": "This item cannot be registered" },
+    { "id": "kommentar.mangler", "value": "Write a comment when the age is below 18" }
   ]
 }
