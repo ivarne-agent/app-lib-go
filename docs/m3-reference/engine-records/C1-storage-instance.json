@@ -1,0 +1,82 @@
+{
+  "id": "530001/10b7d229-4ee0-41e2-a824-bcd0de231282",
+  "instanceOwner": {
+    "partyId": "530001",
+    "personNumber": "01019050188"
+  },
+  "appId": "ttd/dotnet-process-app",
+  "org": "ttd",
+  "selfLinks": {
+    "platform": "https://platform.local.altinn.cloud/storage/api/v1/instances/530001/10b7d229-4ee0-41e2-a824-bcd0de231282"
+  },
+  "visibleAfter": "2026-12-12T21:27:46.9143828Z",
+  "process": {
+    "status": "idle",
+    "started": "2026-12-12T21:27:46.909399Z",
+    "startEvent": "StartEvent_1",
+    "ended": "2026-12-12T21:27:47.130869Z",
+    "endEvent": "EndEvent_1"
+  },
+  "status": {
+    "isArchived": true,
+    "archived": "2026-12-12T21:27:47.130869Z",
+    "isSoftDeleted": false,
+    "isHardDeleted": false,
+    "readStatus": "UpdatedSinceLastReview"
+  },
+  "data": [
+    {
+      "id": "537cb878-856a-47f5-8073-c37ed9c64828",
+      "instanceGuid": "10b7d229-4ee0-41e2-a824-bcd0de231282",
+      "dataType": "skjema",
+      "contentType": "application/json",
+      "blobStoragePath": "ttd/dotnet-process-app/10b7d229-4ee0-41e2-a824-bcd0de231282/data-elements/AaJsJ6SXelKk5xC5lji2HQ",
+      "selfLinks": {
+        "platform": "https://platform.local.altinn.cloud/storage/api/v1/instances/530001/10b7d229-4ee0-41e2-a824-bcd0de231282/data/537cb878-856a-47f5-8073-c37ed9c64828"
+      },
+      "size": 159,
+      "blobVersionId": "AaJsJ6SXelKk5xC5lji2HQ",
+      "locked": false,
+      "isRead": true,
+      "tags": [],
+      "fileScanResult": "NotApplicable",
+      "references": [],
+      "created": "2026-12-12T21:27:46.95103Z",
+      "createdBy": "991825827",
+      "lastChanged": "2026-12-12T21:27:47.095134Z",
+      "lastChangedBy": "30001"
+    },
+    {
+      "id": "8d993945-6d65-479a-b032-8bc542d4aec8",
+      "instanceGuid": "10b7d229-4ee0-41e2-a824-bcd0de231282",
+      "dataType": "ref-data-as-pdf",
+      "filename": "Kvittering.pdf",
+      "contentType": "application/pdf",
+      "blobStoragePath": "ttd/dotnet-process-app/10b7d229-4ee0-41e2-a824-bcd0de231282/data-elements/AaJsJ6TXd26NgbBiQ_5ZTQ",
+      "selfLinks": {
+        "platform": "https://platform.local.altinn.cloud/storage/api/v1/instances/530001/10b7d229-4ee0-41e2-a824-bcd0de231282/data/8d993945-6d65-479a-b032-8bc542d4aec8"
+      },
+      "size": 602,
+      "blobVersionId": "AaJsJ6TXd26NgbBiQ_5ZTQ",
+      "locked": false,
+      "isRead": false,
+      "tags": [],
+      "fileScanResult": "NotApplicable",
+      "references": [
+        {
+          "value": "Task_Pdf",
+          "relation": "GeneratedFrom",
+          "valueType": "Task"
+        }
+      ],
+      "created": "2026-12-12T21:27:47.159938Z",
+      "createdBy": "991825827",
+      "lastChanged": "2026-12-12T21:27:47.159938Z",
+      "lastChangedBy": "991825827"
+    }
+  ],
+  "created": "2026-12-12T21:27:46.9143828Z",
+  "createdBy": "30001",
+  "lastChanged": "2026-12-12T21:27:47.185795Z",
+  "lastChangedBy": "991825827"
+}

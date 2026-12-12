@@ -95,11 +95,41 @@ Each item has a one-line statement and a block with these lines:
 | A10 | API/other | CSRF is checked only for the `AltinnStudioRuntime` cookie | n/a | no |
 | A11 | API/other | A binary data element without a file name is served inline with its stored content type | n/a | yes |
 | A12 | API/other | `GET validate` passes Storage's raw response body to the client when reading data fails | n/a | no |
+| P1 | Process | A `reject` the BPMN does not list still abandons the task when `write` is permitted | n/a | no (design) |
+| P2 | Process | A custom action needs its own grant and a task type action grant | n/a | yes |
+| P3 | Process | A user action's data is saved before validation and stays when validation fails | n/a | n/a |
+| P4 | Process | The callback body's `commandKey` is never compared with the route | n/a | no (design) |
+| P5 | Process | A command key the token does not list gets 401; the doc says 404 | n/a | yes |
+| P6 | Process | A missing state (422) is reported before an unknown command (404) | n/a | yes |
+| P7 | Process | Deterministic command errors are retryable, retried for a day | n/a | no (design) |
+| P8 | Process | The instance inside the callback state is PascalCase | n/a | no (design) |
+| P9 | Process | `CommonTaskFinalization` runs elements in parallel on one mutator; `saveToDataType` duplicates | n/a | no (design) |
+| P10 | Process | Gateways take flows from `<outgoing>`, other elements from `sourceRef` | n/a | no (design) |
+| P11 | Engine | `operationId` length is not validated; the database error is retried | n/a | n/a |
+| P12 | Engine | A 2xx body that is not the response object, or a defer without delay, fails the step for good | n/a | n/a |
+| P13 | Process | `altinn:flowtype` is read and never used | n/a | yes |
+| P14 | Process | `currentTask.ended` is never set | n/a | yes (design) |
+| P15 | Process | Hidden data is removed at task end without the user's language | none | no (design) |
+| P16 | Process | `autoPdfTaskIds` go into the PDF URL unescaped | n/a | no (design) |
+| P17 | Process | An app gateway is silently ignored when a flow of the gateway has a condition | n/a | n/a |
+| P18 | Process | A gateway reads the data type of the task being left (or the start event); only JSON `true` passes | none | yes (design) |
+| P19 | Process | `process_status_conflict` on a callback's own save is an unhandled 500 | n/a | no (design) |
+| P20 | Process | Every `process/next` 409 has `"validationIssues": null` except `concurrentTransition` | n/a | no (design) |
+| P21 | Storage | A mutation replay ignores the body and returns the current instance | n/a | yes (design) |
+| P22 | Engine | Any unmarked 404 is retried for a day; the host's non-retryable status list is unused | n/a | n/a |
+| P23 | Process | Instantiation stamps its events at request time from two clock reads | n/a | n/a |
+| P24 | Process | After a service task the process ends at the time the task was entered, before the PDF exists (captured) | n/a | yes (design) |
+| P25 | Process | An action no task declares is accepted when the PDP permits it and `write` (captured) | n/a | no (design) |
+| P26 | Process | Localtest: a new service owner token before every call (captured) | n/a | no (design) |
+| P27 | Storage | `process/history` shows only the last visit of each task, `occured` = process start (captured) | n/a | yes (design) |
 
 Totals:
 
 - Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 7, Texts 1,
-  Calculations 10, API/other 12. That is 54 in all.
+  Calculations 10, API/other 12, Process and workflow engine 27. That is 81 in all. The P items were found while
+  designing M3 (2026-12-12), from the source and (P20, P24 to P27) from the .NET run recorded in
+  `docs/m3-reference/`, and their `Go mirrors` column says what the design prescribes ("design") until the code
+  exists.
 - Shared tests:
   - C9 is enforced in full, as a recorded difference: the test's `expectsBackend` pins the C# default and its
     `expects` the frontend's kept value.
@@ -877,6 +907,308 @@ can record a result for the backend alone, so an "enforced" test may pin a behav
   (`internal/api/validation.go:291-298`, `internal/api/instances_common.go:34-51`).
 - `Assessment:` an information leak of Storage's internal error text, the same pattern as A9
   (`docs/review/m2-validation-and-calculation.md`, V-5).
+
+## Process and workflow engine
+
+Found while writing [`design/process.md`](../design/process.md) (2026-12-12), before any Go process code existed. The
+`Go port:` line therefore says what the design tells the implementers to do. Items about the workflow engine and
+Storage give repository-relative paths (`src/Runtime/...`, `src/platform/storage/...`); they are not app library code
+but are part of the same contract.
+
+### P1. A `reject` that the BPMN does not list still abandons the task
+
+- `.NET:` `Altinn.App.Core/Internal/Process/ProcessEngineAuthorizer.cs:84-110`: an action that is neither in the task
+  type's allowed set nor a BPMN-listed `reject` falls through to "is any allowed action permitted". With `write`
+  permitted, an unlisted `reject` is allowed. `ProcessEngine.cs:497` then validates (only a listed reject skips it),
+  and `ProcessEngine.cs:899-901,918-921` make it an abandon: `AbandonCurrentMoveToNext`, `process_AbandonTask`, the
+  abandon steps, no `CommonTaskFinalization`.
+- `Shared test:` n/a.
+- `Frontend:` sends `reject` only from `SigningActions` and an `ActionButton` configured with it.
+- `Go port:` differs by design (Q3): an unlisted `reject` is an ordinary action; the task is completed, not abandoned.
+- `Assessment:` looks like a bug: "reject only if the BPMN lists it" holds for the authorization shortcut but not for
+  the transition.
+
+### P2. A custom process action needs its own grant and a grant for a task type action
+
+- `.NET:` `ProcessEngineAuthorizer.cs:84-110`: the action is checked first; if it is not in the allowed set, the loop
+  also needs one of the task type's actions (`write` for a data task).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (there are no custom actions in M3).
+- `Assessment:` a quirk; a policy granting only the custom action is not enough, and nothing says so.
+
+### P3. A user action's data is saved before validation, and stays when validation then fails
+
+- `.NET:` `ProcessEngine.cs:739-799` saves the `IUserAction`'s changes as the user (`:791`); validation runs
+  afterwards (`:485-502`). A 409 for validation leaves the action's changes stored.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` not applicable in M3 (no user actions).
+- `Assessment:` a quirk; possibly intended, but a failed `process/next` that changes data is surprising.
+
+### P4. The callback body's `commandKey` is never compared with the route
+
+- `.NET:` `Altinn.App.Api/Controllers/WorkflowEngineCallbackController.cs:59-105` resolves the command from the route
+  key only; `AppCallbackPayload.CommandKey` is required and ignored.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: 400 when they differ.
+- `Assessment:` harmless today (the engine builds both from the same value); a cheap consistency check is missing.
+
+### P5. A command key the token does not list gets 401, not 404
+
+- `.NET:` `Internal/WorkflowEngine/Authentication/WorkflowCallbackTokenValidator.cs:162-173` rejects the token when
+  the route key is not in `commands`, which is a 401 before the controller's 404 check
+  (`WorkflowEngineCallbackController.cs:103-120`). `src/App/backend/docs/workflow-engine-integration.md` says "404: no
+  command has the key".
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (the token check comes first).
+- `Assessment:` doc and code disagree; both outcomes are permanent for the engine, so only the diagnosis differs.
+
+### P6. A missing state is reported before an unknown command
+
+- `.NET:` `WorkflowEngineCallbackController.cs:76-120` checks `state` (422) before looking up the command (404).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors the order of design/process.md 2.5.
+- `Assessment:` a quirk.
+
+### P7. Errors that can never succeed are classified as retryable
+
+- `.NET:`
+  - `Commands/AltinnEvents/CompletedAltinnEvent.cs:28-31` and `MovedToAltinnEvent.cs:28-31` treat a missing end
+    event or task as retryable.
+  - `Commands/ProcessNext/TaskEnd/CommonTaskFinalization.cs` treats a missing shadow field `saveToDataType` as
+    retryable.
+  - `Commands/ProcessNext/TaskStart/CommonTaskInitialization.cs:45-89` has no try/catch, so an exception from prefill
+    or `IInstantiationProcessor` is an empty 500.
+  - `Models/WorkflowCallbackStateCarry.cs:35-55` throws `InvalidOperationException` instead of
+    `WorkflowCallbackStateException`, also a 500.
+  - (All under `Altinn.App.Core/Internal/WorkflowEngine/`.)
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: a command returns a permanent failure for a deterministic error; only I/O is retryable.
+- `Assessment:` a bug pattern: each of these is retried for the engine's whole budget, a day by default, before it
+  fails.
+
+### P8. The instance inside the callback state is PascalCase
+
+- `.NET:` `Internal/WorkflowEngine/WorkflowCallbackStateService.cs:87` serializes `WorkflowCallbackState` with
+  System.Text.Json defaults. `Instance` (`Altinn.Platform.Storage.Interface`) has only Newtonsoft `[JsonProperty]`
+  attributes, so its keys come out as `"Id"`, `"InstanceOwner"`, `"Process"`, while the rest of the state is
+  camelCase.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: camelCase throughout (design/process.md D3).
+- `Assessment:` a quirk that is invisible inside one runtime, and a trap for any second implementation of the state.
+
+### P9. `CommonTaskFinalization` works on all elements in parallel on one mutator, and repeats the layout work
+
+- `.NET:` `Commands/ProcessNext/TaskEnd/CommonTaskFinalization.cs:57-77` runs `Task.WhenAll` over the elements; each
+  builds a layout evaluator state for the whole task and calls `RemoveHiddenData` on the shared mutator. With
+  `saveToDataType`, every non-replayed run adds another element, so a task ended again gets duplicates.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: one layout state per task, elements in order.
+- `Assessment:` possible concurrency hazard and wasted work; the shadow field duplicate is a bug.
+
+### P10. Gateways take their flows from `<outgoing>`, every other element from `sourceRef`
+
+- `.NET:` `Internal/Process/ProcessReader.cs:176` (next elements: flows with `SourceRef == id`) and `:193`
+  (`GetOutgoingSequenceFlows`: flows whose id is in the element's `<outgoing>` list, used for gateways by
+  `ProcessNavigator.cs`). A BPMN file whose two lists disagree navigates differently at gateways than elsewhere.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: navigation uses `sourceRef`; startup refuses a gateway whose `<outgoing>` list disagrees.
+- `Assessment:` a latent bug; Designer writes both consistently.
+
+### P11. The engine does not validate the length of `operationId`
+
+- `Workflow engine:` `src/Runtime/workflow-engine/src/WorkflowEngine.Core/Utils/ValidationUtils.cs:122-140` checks only
+  that `operationId` is not blank; the columns are `varchar(100)`
+  (`src/Runtime/workflow-engine/src/WorkflowEngine.Data/Entities/WorkflowEntity.cs:16`, `StepEntity.cs:16`). The
+  comment at `WorkflowEngine.Core/Engine.cs:497-501` notes the database error, which the retry classifier treats as
+  transient.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` keeps operation ids short (`Process next: {from} -> {to}` with BPMN ids).
+- `Assessment:` an engine bug: a long task id gives a retried enqueue instead of a 400. Not run.
+
+### P12. The engine fails a step permanently for a 2xx body it cannot read, and for a deferral without a delay
+
+- `Workflow engine:` `src/Runtime/workflow-engine-app/src/WorkflowEngine.App/Commands/AppCommand/AppCommand.cs:169-194`:
+  an empty 2xx is success, a 2xx whose body is not a JSON object of the callback response shape (`OK`, `[]`) is a
+  critical error. `src/Runtime/workflow-engine/src/WorkflowEngine.Core/WorkflowHandler.cs:440-457`: a `defer` with no
+  positive `delay` fails the step.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` always answers a JSON object with `state`.
+- `Assessment:` a quirk of the contract worth knowing; a 2xx that means "failed for good" is unusual.
+
+### P13. `altinn:flowtype` on sequence flows is read and never used
+
+- `.NET:` `Internal/Process/Elements/SequenceFlow.cs:32-33` reads it (namespace `http://altinn.no`, not
+  `http://altinn.no/process`); `Helpers/ProcessHelper.cs:104-118` `GetSequenceFlowType` has no caller. The flow type
+  comes from the action (`reject` or not).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` does not read it.
+- `Assessment:` dead code.
+
+### P14. `currentTask.ended` is never set
+
+- `.NET:` `ProcessEngine.cs:856-982` sets `started` on a new task and `ended` on the process; the left task's
+  `ended` stays null, also in the `process_EndTask` event's `processInfo`.
+- `Shared test:` n/a.
+- `Frontend:` reads `currentTask.ended` in its type (`types/shared.ts:339-350`) but never uses it.
+- `Go port:` mirrors.
+- `Assessment:` a quirk; the event's `created` carries the end time.
+
+### P15. Hidden data is removed at task end without the user's language
+
+- `.NET:` `Commands/ProcessNext/TaskEnd/CommonTaskFinalization.cs:88-95`: `RemoveFieldsOnTaskComplete(..., string?
+  language = null)` is called without a language, although the actor's language is available. A `hidden` expression
+  that uses `["language"]` evaluates differently at submit than in the form.
+- `Shared test:` none (`hidden` with `language` at task end).
+- `Frontend:` evaluates `hidden` with the current language.
+- `Go port:` differs: passes the actor's language.
+- `Assessment:` a bug of small reach.
+
+### P16. `autoPdfTaskIds` are put into the PDF URL unescaped
+
+- `.NET:` `Internal/Pdf/PdfService.cs:182-189` appends `&{key}={value}` for each extra query parameter, without
+  escaping.
+- `Shared test:` n/a.
+- `Frontend:` reads `task=` with `URLSearchParams`.
+- `Go port:` escapes.
+- `Assessment:` harmless for BPMN ids; a bug in principle.
+
+### P17. An app's `IProcessExclusiveGateway` is silently ignored when any flow of the gateway has a condition
+
+- `.NET:` `Internal/Process/ProcessNavigator.cs:96-107`: with a condition on any outgoing flow, only the built-in
+  expression gateway runs. Startup validation does not report the unused app gateway.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` no app gateway code in M3.
+- `Assessment:` a quirk that deserves a startup warning.
+
+### P18. A gateway without `connectedDataTypeId` reads the data type of the task being left, or of the start event
+
+- `.NET:` `Internal/Process/ExpressionsExclusiveGateway.cs:82-97` uses the UI folder of
+  `instance.Process.CurrentTask.ElementId`: the task being left, also for a gateway behind a gateway, and the start
+  event's id at instantiation (which has no UI folder, so no data). A `["dataModel", "x"]` without data then throws
+  (`Features/IInstanceDataAccessor.cs:236-243`), a 500. Only a JSON boolean `true` makes a flow valid (`:106`), and no
+  hidden data is removed for gateways (`:54-59`).
+- `Shared test:` none for gateways.
+- `Frontend:` does not evaluate gateways.
+- `Go port:` mirrors.
+- `Assessment:` a quirk; the error for a missing data type should be a startup check.
+
+### P19. A `process_status_conflict` on a callback's own save is an unhandled 500
+
+- `.NET:` `Internal/Data/InstanceDataUnitOfWork.cs:876-893` maps 412 to stale (422); a 409 with problem type
+  `process_status_conflict` is mapped only by the acquire (`ProcessingStatusAcquirer.cs:111-119`). Elsewhere it is
+  retried for a day.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: 422 (permanent); the instance is not `processing` as the step expects, so a retry cannot help.
+- `Assessment:` a bug of the same kind as P7.
+
+### P20. Every 409 from `process/next` carries `"validationIssues": null`, except `concurrentTransition`
+
+- `.NET:` `Altinn.App.Api/Controllers/ProcessController.cs:417-432` writes the key always; the concurrent-transition
+  answer is built elsewhere (`:471-486`) without it. Captured: "Process is ended." is
+  `{"status":409,"detail":"Process is ended.","validationIssues":null}`, without a `title`, while the validation 409
+  has one (`docs/m3-reference/exchanges/C-09-next-on-ended.md`, `C-03-next-required-missing.md`).
+- `Shared test:` n/a.
+- `Frontend:` checks for a non-empty list (`core/queries/process/processMutations.ts:60`), so null and absent are the
+  same.
+- `Go port:` writes `validationIssues` only on the validation 409.
+- `Assessment:` a quirk.
+
+### P21. Storage replays a mutation by key and version without comparing the body, and returns the current instance
+
+- `Storage:` `src/platform/storage/src/Storage/Migration/FunctionsAndProcedures/tryreplayinstancemutation.sql:26-59`.
+  The replay answer has `replayed: true`, the stored created ids, and the instance as it is now, not as the replayed
+  save left it.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` relies on it as .NET does (design/process.md 2.9).
+- `Assessment:` by design (a retry may produce other bytes), but a client bug that reuses a key is silently absorbed.
+
+### P22. The engine retries a 404 from the front door, and the app host's non-retryable status list has no effect
+
+- `Workflow engine:` `src/Runtime/workflow-engine-app/src/WorkflowEngine.App/Commands/AppCommand/AppCommand.cs:205-216`
+  retries any 404 without the `nonRetryable` marker, including localtest's "No app is registered" and a wrong
+  callback URL in a cluster, for the retry budget (a day). `WorkflowEngine.App/appsettings.json:29` sets
+  `nonRetryableHttpStatusCodes: [400,401,403,404,422]`, which only the webhook command reads
+  (`src/Runtime/workflow-engine/src/WorkflowEngine.Commands/Webhook/WebhookCommand.cs:91-95`).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a.
+- `Assessment:` the 404 retry is deliberate (rolling deploys); the unused setting is misleading.
+
+### P23. Instantiation stamps its process events at request time, from two clock reads
+
+- `.NET:` `ProcessEngine.cs:811,849` read `DateTime.UtcNow` twice in `CreateInitialProcessState`; a `process/next`
+  stamps all its times with the acquire step's `executionReferenceTime` instead (`ProcessingStatusAcquirer.cs:78-82`).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` instantiation writes no process events yet (design/process.md D5).
+- `Assessment:` a quirk; the start event and the first task can differ by microseconds.
+
+### P24. After a service task the process ends at the time the task was entered, before its PDF exists
+
+- `.NET:` the transition after a service task is computed and stamped inside `ExecuteServiceTask`
+  (`Api/Controllers/WorkflowEngineCallbackController.cs:296-315`, `ProcessEngine.cs:1083-1109`) with that step's
+  `executionReferenceTime`, which the engine sets to `workflow.startAt ?? step.createdAt`
+  (`src/Runtime/workflow-engine-app/src/WorkflowEngine.App/Commands/AppCommand/AppCommand.cs:130`): the time the
+  workflow that entered the service task was enqueued.
+- Captured: run A, `process.ended` and the events `process_EndTask` (Task_Pdf), `process_EndEvent`, `Submited` carry
+  21:27:15.052, the PDF element was created at 15.096 (`docs/m3-reference/engine-records/A-storage-instanceevents.json`).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (design/process.md 2.8, "Stamping").
+- `Assessment:` a quirk with a visible effect: Storage's timeline shows the process ended before the receipt was
+  made. Stable across retries, which is why the reference time is used.
+
+### P25. An action that no task declares is accepted when the PDP permits it and a task type action
+
+- `.NET:` `ProcessEngineAuthorizer.cs:84-110` never compares the action with the task's `<altinn:actions>`; an action
+  that is not in the allowed set falls through to "any allowed action permitted". `ProcessEngine.cs:444-483` looks
+  for an `IUserAction` with that id and does nothing when there is none.
+- Captured: `{"action":"foo"}` on a valid Task_1 moved the process to Task_2
+  (`docs/m3-reference/exchanges/C-32-next-action-unknown-valid.md`); the localtest PDP permits everything, so a real
+  policy without `foo` would give 403 (not run).
+- `Shared test:` n/a.
+- `Frontend:` sends only actions from its components.
+- `Go port:` differs by design (Q10): 403 for an action that is neither allowed for the task type nor declared on the
+  task.
+- `Assessment:` a quirk that leans on the policy; together with P1 it makes the BPMN `actions` list advisory.
+
+### P26. In localtest a new service owner token is fetched before every call
+
+- `.NET:` the localtest branch of `Features/Maskinporten/MaskinportenClient.cs:162-163,346-369` calls
+  `GET /Home/GetTestOrgToken` and does not cache the result.
+- Captured: 91 token requests from the start of run B to the end of run C (`docs/m3-reference/README.md`,
+  "Surprises" 5); every callback save is preceded by one.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: the token is cached until shortly before `exp`.
+- `Assessment:` harmless locally, but the localtest path then never exercises the caching the Maskinporten path has.
+
+### P27. `process/history` shows only the last visit of each task, with odd times
+
+- `Storage:` `src/platform/storage/src/Storage/Controllers/ProcessController.cs` `GetProcessHistory` maps the process
+  events with `ProcessHelper.MapInstanceEventsToProcessHistory`.
+- Captured: after Task_1 → Task_2 → reject → Task_1 → Task_2 → end, the history has Task_1 and Task_2 once each, every
+  `occured` equals the process start, and the PDF task's `started` equals the process start
+  (`docs/m3-reference/exchanges/C-27-get-history.md`). The app passes Storage's answer on.
+- `Shared test:` n/a.
+- `Frontend:` does not call it.
+- `Go port:` mirrors (pass-through).
+- `Assessment:` looks like a bug in Storage's mapping; the helper was not read.
 
 ## Dropped candidates
 

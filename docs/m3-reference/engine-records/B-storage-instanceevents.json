@@ -1,0 +1,528 @@
+{
+  "instanceEvents": [
+    {
+      "id": "26359eff-560d-49f0-a1aa-a7b3ad2fd02c",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:25.131028Z",
+      "eventType": "process_StartEvent",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 1,
+          "elementId": "StartEvent_1",
+          "validated": {
+            "canCompleteTask": false
+          }
+        }
+      }
+    },
+    {
+      "id": "98fcc331-ae8a-4c83-a4db-aaa7ae17d877",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:25.132728Z",
+      "eventType": "process_StartTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "validated": {
+            "canCompleteTask": false
+          }
+        }
+      }
+    },
+    {
+      "id": "388571c1-abeb-43d5-a15a-1188922b7390",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:25.1411946Z",
+      "eventType": "Created",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.1310288Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.1327289Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "a340d940-2dd7-4388-b7cf-0d4471a5ae88",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "9881e18d-7c5a-4974-bfe5-2cbdb0a47d90",
+      "created": "2026-12-12T21:26:25.228294Z",
+      "eventType": "Created",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "orgId": "ttd",
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "processing",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "6f3ab3b8-30a0-4179-adad-e8c6e235ea6a",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "9881e18d-7c5a-4974-bfe5-2cbdb0a47d90",
+      "created": "2026-12-12T21:26:28.293378Z",
+      "eventType": "Saved",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "idle",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "a8c53993-d721-4770-88e6-457986332729",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "9881e18d-7c5a-4974-bfe5-2cbdb0a47d90",
+      "created": "2026-12-12T21:26:30.110156Z",
+      "eventType": "Saved",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "idle",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "3ca6e139-7bc1-4a33-9a36-431856274c68",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "9881e18d-7c5a-4974-bfe5-2cbdb0a47d90",
+      "created": "2026-12-12T21:26:32.350478Z",
+      "eventType": "Saved",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "idle",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "b4c3fdf9-02c0-4adf-a990-1e1c329c2ce4",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "9881e18d-7c5a-4974-bfe5-2cbdb0a47d90",
+      "created": "2026-12-12T21:26:34.229678Z",
+      "eventType": "Saved",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "idle",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "eb25b8c3-245c-49d0-bef4-a37428a21943",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "9881e18d-7c5a-4974-bfe5-2cbdb0a47d90",
+      "created": "2026-12-12T21:26:35.646848Z",
+      "eventType": "Saved",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "idle",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "883286ae-cfdc-48b1-bf26-755a0efb8a67",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:37.599647Z",
+      "eventType": "process_EndTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 2,
+          "started": "2026-12-12T21:26:25.132728Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "aa65fcb0-9e18-47b4-abaf-4599658fdd19",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:37.599647Z",
+      "eventType": "process_StartTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 3,
+          "started": "2026-12-12T21:26:37.599647Z",
+          "elementId": "Task_2",
+          "name": "Bekreftelse",
+          "altinnTaskType": "confirmation",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "831b99a5-af98-46b6-9e58-7f8e5caf3c5f",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:41.991097Z",
+      "eventType": "process_AbandonTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 3,
+          "started": "2026-12-12T21:26:37.599647Z",
+          "elementId": "Task_2",
+          "name": "Bekreftelse",
+          "altinnTaskType": "confirmation",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "4c1f2fcf-79c3-438e-ba45-6a1cc31b5380",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:41.991097Z",
+      "eventType": "process_StartTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 4,
+          "started": "2026-12-12T21:26:41.991097Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "AbandonCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "4e1f551c-e9ba-49ce-aca6-cc039075f170",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "9881e18d-7c5a-4974-bfe5-2cbdb0a47d90",
+      "created": "2026-12-12T21:26:46.894574Z",
+      "eventType": "Saved",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "idle",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 4,
+          "started": "2026-12-12T21:26:41.991097Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "AbandonCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "1ff3eb0c-baa8-44c9-97a0-4fc9162e5d2a",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:48.750344Z",
+      "eventType": "process_EndTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 4,
+          "started": "2026-12-12T21:26:41.991097Z",
+          "elementId": "Task_1",
+          "name": "Utfylling",
+          "altinnTaskType": "data",
+          "flowType": "AbandonCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "85120d49-183a-4eae-86a1-4c33484e4636",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:48.750344Z",
+      "eventType": "process_StartTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 5,
+          "started": "2026-12-12T21:26:48.750344Z",
+          "elementId": "Task_2",
+          "name": "Bekreftelse",
+          "altinnTaskType": "confirmation",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "5944398e-35c0-423e-8d25-dd90cb9ecd31",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:53.020723Z",
+      "eventType": "process_StartTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 6,
+          "started": "2026-12-12T21:26:53.020723Z",
+          "elementId": "Task_Pdf",
+          "name": "PDF",
+          "altinnTaskType": "pdf",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "625a33c6-a466-490c-9dfe-2348fcc42454",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:53.020723Z",
+      "eventType": "process_EndTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 5,
+          "started": "2026-12-12T21:26:48.750344Z",
+          "elementId": "Task_2",
+          "name": "Bekreftelse",
+          "altinnTaskType": "confirmation",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "2bdfc5c7-e80f-40eb-8618-b21f25ba0b9e",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:53.039194Z",
+      "eventType": "process_EndTask",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 6,
+          "started": "2026-12-12T21:26:53.020723Z",
+          "elementId": "Task_Pdf",
+          "name": "PDF",
+          "altinnTaskType": "pdf",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    },
+    {
+      "id": "59e3e41a-d45e-43cb-a74e-2676e261d222",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:53.039194Z",
+      "eventType": "process_EndEvent",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "ended": "2026-12-12T21:26:53.039194Z",
+        "endEvent": "EndEvent_1"
+      }
+    },
+    {
+      "id": "05324572-24f1-48ef-91bf-06898f883a85",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "created": "2026-12-12T21:26:53.039194Z",
+      "eventType": "Submited",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "userId": 30001,
+        "authenticationLevel": 3,
+        "nationalIdentityNumber": "01019050188"
+      },
+      "processInfo": {
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "ended": "2026-12-12T21:26:53.039194Z",
+        "endEvent": "EndEvent_1"
+      }
+    },
+    {
+      "id": "70bf9734-816e-4ac9-87fc-2728d7e12bb2",
+      "instanceId": "530001/52ed00fa-b727-4a89-87d0-bd145e51113b",
+      "dataId": "4b63a3e2-486e-46e3-94c0-76043b45d337",
+      "created": "2026-12-12T21:26:53.076873Z",
+      "eventType": "Created",
+      "instanceOwnerPartyId": "530001",
+      "user": {
+        "orgId": "ttd",
+        "authenticationLevel": 3
+      },
+      "processInfo": {
+        "status": "processing",
+        "started": "2026-12-12T21:26:25.131028Z",
+        "startEvent": "StartEvent_1",
+        "currentTask": {
+          "flow": 6,
+          "started": "2026-12-12T21:26:53.020723Z",
+          "elementId": "Task_Pdf",
+          "name": "PDF",
+          "altinnTaskType": "pdf",
+          "flowType": "CompleteCurrentMoveToNext"
+        }
+      }
+    }
+  ]
+}
