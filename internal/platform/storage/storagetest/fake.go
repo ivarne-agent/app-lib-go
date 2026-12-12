@@ -9,9 +9,10 @@
 package storagetest
 
 import (
-	"altinn.studio/app-lib-go/internal/guid"
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"altinn.studio/app-lib-go/instance"
+	"altinn.studio/app-lib-go/internal/guid"
 	"altinn.studio/app-lib-go/internal/httpx"
 	"altinn.studio/app-lib-go/internal/platform/storage"
 )
@@ -364,6 +366,9 @@ func (f *Fake) UpdateProcessAndEvents(ctx context.Context, id string, u instance
 	if u.State == nil {
 		return nil, &httpx.Error{Method: "PUT", URL: id, Status: http.StatusBadRequest, BodyExcerpt: "Invalid instance state"}
 	}
+	if err := storage.CheckProcessEvents(u.Events); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.enter(ctx, "UpdateProcessAndEvents", id); err != nil {
@@ -467,7 +472,7 @@ func (f *Fake) CreateData(ctx context.Context, id, dataType, contentType string,
 		ID: guid.New(), InstanceGUID: in.GUID(), DataType: dataType, ContentType: contentType, Filename: opts.Filename,
 		Size: int64(len(body)), IsRead: true, FileScanResult: instance.FileScanNotApplicable,
 		Created: &now, LastChanged: &now, CreatedBy: "fake", LastChangedBy: "fake",
-		BlobVersionID: "v1", Tags: []string{},
+		BlobVersionID: newBlobVersionID(), Tags: []string{},
 	}
 	if opts.GeneratedFromTask != "" {
 		d.References = []instance.Reference{{Value: opts.GeneratedFromTask, Relation: instance.RelationGeneratedFrom, ValueType: instance.ReferenceTypeTask}}
@@ -519,7 +524,7 @@ func (f *Fake) ReplaceData(ctx context.Context, id, dataID, contentType string, 
 	now := f.now().UTC()
 	d := &in.Data[i]
 	d.ContentType, d.Size, d.LastChanged = contentType, int64(len(body)), &now
-	d.BlobVersionID = "v" + strconv.Itoa(b.version)
+	d.BlobVersionID = newBlobVersionID()
 	if opts.Filename != "" {
 		d.Filename = opts.Filename
 	}
@@ -548,4 +553,21 @@ func (f *Fake) DeleteData(ctx context.Context, id, dataID string, _ bool) error 
 	delete(f.blobs, blobKey(id, dataID))
 	f.touch(in)
 	return nil
+}
+
+// newBlobVersionID is a blob version id of Storage's form (ST/Models/BlobVersionId.cs): a GUID's 16 bytes,
+// base64url without padding, 22 characters.
+func newBlobVersionID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	return base64.RawURLEncoding.EncodeToString(b[:])
+}
+
+// validBlobVersionID is BlobVersionId.TryDecode.
+func validBlobVersionID(s string) bool {
+	if len(s) != 22 {
+		return false
+	}
+	b, err := base64.RawURLEncoding.DecodeString(s)
+	return err == nil && len(b) == 16
 }

@@ -275,3 +275,43 @@ func capturedLog(t *testing.T) []capturedEntry {
 	}
 	return captureLog
 }
+
+// PP-7: a state of "<" grows about ninefold on its way into a callback body, so 4.5 MB of form data sealed to
+// 31.5 MB (accepted by Open) but arrived as a 40.5 MB callback body (413). Seal refuses it, and the escaped
+// envelope of whatever it accepts stays under the callback route's 33 MiB and the engine's 30,000,000 bytes.
+func TestSealRefusesStateTooLargeWhenEscaped(t *testing.T) {
+	codes := StaticCodes(devCode)
+	big := func(n int, c string) State {
+		s := testState()
+		s.FormData[0].Data = json.RawMessage(`{"navn":"` + strings.Repeat(c, n) + `"}`)
+		return s
+	}
+	if _, err := Seal(codes, big(4_500_000, "<"), t0); !errors.Is(err, ErrStateTooLarge) {
+		t.Errorf("4.5 MB of <: %v, want ErrStateTooLarge", err)
+	}
+	if _, err := Seal(codes, big(5_000_000, "ø"), t0); !errors.Is(err, ErrStateTooLarge) {
+		t.Errorf("5M ø: %v, want ErrStateTooLarge", err)
+	}
+	for _, c := range []string{"<", "a", "ø", `\"`} {
+		s := big(2_500_000/len(c), c)
+		sealed, err := Seal(codes, s, t0)
+		if err != nil {
+			t.Fatalf("%q: %v", c, err)
+		}
+		body, _ := json.Marshal(map[string]string{"state": sealed})
+		if n := escapedLen([]byte(sealed)); n > MaxEscapedStateSize || len(body) > n+20 || len(sealed) > maxSealedSize {
+			t.Errorf("%q: escaped %d, Go body %d", c, n, len(body))
+		}
+		if _, err := Open(codes, sealed, instanceID, t0); err != nil {
+			t.Errorf("%q: %v", c, err)
+		}
+	}
+}
+
+func TestEscapedLen(t *testing.T) {
+	for in, want := range map[string]int{"a": 1, `"`: 6, `\`: 2, "\n": 2, "\x01": 6, "<": 6, "ø": 6, "😀": 12, "a+b": 8} {
+		if got := escapedLen([]byte(in)); got != want {
+			t.Errorf("escapedLen(%q) = %d, want %d", in, got, want)
+		}
+	}
+}

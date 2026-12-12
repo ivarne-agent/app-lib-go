@@ -42,7 +42,8 @@ type Model struct {
 	p     *appfiles.Process
 	types TaskTypes
 	tasks []*appfiles.Task
-	conds map[string]expr.Expr // flow id -> parsed condition
+	byID  map[string]*appfiles.Task // the first task with the id
+	conds map[string]expr.Expr      // flow id -> parsed condition
 }
 
 // NewModel parses the conditions and runs the startup checks of design/process.md 5.2. pdfLayout reports whether
@@ -56,7 +57,7 @@ func NewModel(p *appfiles.Process, types TaskTypes, pdfLayout func(taskID string
 	if types == nil {
 		types = DefaultTaskTypes()
 	}
-	m := &Model{p: p, types: types, conds: map[string]expr.Expr{}}
+	m := &Model{p: p, types: types, byID: map[string]*appfiles.Task{}, conds: map[string]expr.Expr{}}
 	var findings []string
 	add := func(format string, args ...any) { findings = append(findings, fmt.Sprintf(format, args...)) }
 
@@ -77,6 +78,9 @@ func NewModel(p *appfiles.Process, types TaskTypes, pdfLayout func(taskID string
 			continue
 		}
 		m.tasks = append(m.tasks, t)
+		if _, dup := m.byID[t.ID]; !dup {
+			m.byID[t.ID] = t
+		}
 		if strings.TrimSpace(t.Type) == "" {
 			add("Task '%s' has no task type: its <altinn:taskType> is missing or blank.", t.ID)
 			continue
@@ -288,12 +292,8 @@ func (m *Model) Process() *appfiles.Process { return m.p }
 
 // Task returns the task (bpmn:task or bpmn:serviceTask) with the id.
 func (m *Model) Task(id string) (*appfiles.Task, bool) {
-	for _, t := range m.tasks {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return nil, false
+	t, ok := m.byID[id]
+	return t, ok
 }
 
 // Tasks returns the tasks for processTasks: bpmn:task elements in file order, then bpmn:serviceTask elements in

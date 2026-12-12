@@ -210,3 +210,27 @@ func TestLabelsAndKeys(t *testing.T) {
 		t.Error("step labels")
 	}
 }
+
+// PP-13: stamping a copy of a transition does not stamp the original, and events do not share the actor's user.
+func TestStampCopiesSharedState(t *testing.T) {
+	at := time.Date(2026, 12, 12, 11, 0, 0, 0, time.UTC)
+	uid := 7
+	user := instance.PlatformUser{UserID: &uid, Extra: map[string]json.RawMessage{"x": json.RawMessage(`1`)}}
+	for _, target := range []Target{{ID: "T2", Kind: TargetTask}, {ID: "E", Kind: TargetEndEvent}} {
+		tr, err := Compute(atTask("T1", "data", new(1)), target, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, _ := json.Marshal(tr)
+		cp := tr
+		cp.Stamp(at, user)
+		if after, _ := json.Marshal(tr); string(after) != string(before) {
+			t.Errorf("%s: stamping a copy changed the original:\n%s\n%s", target.ID, before, after)
+		}
+		*cp.Events[0].User.UserID = 8
+		cp.Events[0].User.Extra["x"] = json.RawMessage(`2`)
+		if uid != 7 || string(user.Extra["x"]) != "1" || *cp.Events[1].User.UserID != 7 {
+			t.Errorf("%s: events share the user: uid %d, extra %s", target.ID, uid, user.Extra["x"])
+		}
+	}
+}

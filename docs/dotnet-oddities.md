@@ -134,14 +134,24 @@ Each item has a one-line statement and a block with these lines:
 | P37 | Storage | Storage URL-decodes a multipart part's file name | n/a | n/a |
 | P38 | Storage | `PUT datavalues` bypasses the processing lock and the versions | n/a | yes |
 | P39 | Storage | A mutation's instance events may omit `instanceId`; `PUT process/instanceandevents` requires it | n/a | no |
+| P40 | Storage | `process/history` answers 500 for good after a process event without `processInfo` | n/a | no |
+| P41 | Storage | The SQL guard against unfenced writes to a processing instance never fires | n/a | yes |
+| P42 | Storage | `expectedProcessStatus` is matched case-insensitively | n/a | yes |
+| P43 | Process | A gateway loop recurses without bound | n/a | no |
+| P44 | Storage | Multipart part names are compared with their escapes intact | n/a | no |
+| P45 | Engine | A permanently failed acquire blocks the instance for good | n/a | yes |
+| P46 | Process | The release that hard-deletes is not idempotent | n/a | yes |
+| P47 | Engine | The engine's read API hands out the sealed state | n/a | n/a |
+| P48 | Process | Reading an instance depends on the workflow engine | n/a | yes |
+| P49 | Process | The PDF file name depends on the host OS | n/a | yes |
 
 Totals:
 
 - Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 7, Texts 1,
-  Calculations 10, API/other 12, Process and workflow engine 39. That is 93 in all. The P items were found while
+  Calculations 10, API/other 12, Process and workflow engine 49. That is 103 in all. The P items were found while
   designing M3 (2026-12-12), from the source and (P20, P24 to P27) from the .NET run recorded in
   `docs/m3-reference/`, and their `Go mirrors` column says what the design prescribes ("design") until the code
-  exists. P28 to P39 were recorded by the M3 implementers (WP1 to WP3, 2026-12-12) while building the Go code, so
+  exists. P28 to P49 were recorded by the M3 implementers (WP1 to WP5, 2026-12-12) while building the Go code, so
   their `Go port:` lines say what the Go code does.
 - Shared tests:
   - C9 is enforced in full, as a recorded difference: the test's `expectsBackend` pins the C# default and its
@@ -1360,6 +1370,120 @@ but are part of the same contract.
 - `Frontend:` -
 - `Go port:` differs: the client sets `instanceId` on both paths.
 - `Assessment:` a quirk: two Storage endpoints that take the same event type disagree on what is required.
+
+### P40. `process/history` answers 500 for good after a process event without `processInfo`
+
+- `.NET:` Storage `src/platform/storage/src/Storage/Helpers/ProcessHelper.cs:45` dereferences
+  `instanceEvent.ProcessInfo.Ended` for a `process_EndEvent`, and `:54` `instanceEvent.ProcessInfo.CurrentTask.ElementId`
+  for a `process_StartTask`. The `process_EndTask` branch is null-safe itself, but it adds an entry with a null
+  `ElementId`, and the next task event's `history.Find(i => i.ElementId.Equals(...))` then throws; a
+  `process_StartEvent` without `processInfo` does the same. The mutation endpoint accepts such events
+  (`InstanceMutationsController.cs` event checks only `user` and `instanceId`), so one bad save breaks the history of
+  that instance, and the running Storage put the stack trace in the 500 body (run).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: the Go client (`storage.CheckProcessEvents`, on `Mutate` and `UpdateProcessAndEvents`) refuses a
+  `process_StartEvent`, `process_StartTask`, `process_EndTask` or `process_EndEvent` without `processInfo` and its
+  element id before sending, and the storagetest fake refuses it too (PP-1). The process code always sets them.
+- `Assessment:` a bug: the instance's history is unreadable for good after one bad write.
+
+### P41. The SQL guard against unfenced writes to a processing instance never fires
+
+- `.NET:` the `process_status_conflict` branch for unfenced callers in
+  `src/platform/storage/src/Storage/Migration/FunctionsAndProcedures/applyinstancemutation.sql` (`:49`, `:144`) cannot
+  be reached from the mutation endpoint, because the controller always passes the snapshot process-state version to the
+  SQL (`InstanceMutationsController.cs:301`, `PreparedMutationWorkBuilder.Build`). A caller that sent no fence
+  therefore gets a 412 `process_state_version_mismatch` when a process write lands between the controller's read and
+  the SQL (run, from code).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors the observed behaviour in the fake.
+- `Assessment:` dead branch; the guard the SQL describes does not exist for this endpoint.
+
+### P42. `expectedProcessStatus` is matched case-insensitively
+
+- `.NET:` Storage reads the value with Newtonsoft's `StringEnumConverter`, which reads `"Idle"` as idle (run), while
+  the design and Storage's own messages speak of lowercase values.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (aligned): the Go fake now accepts it case-insensitively like Storage.
+- `Assessment:` a quirk.
+
+### P43. A gateway loop recurses without bound
+
+- `.NET:` `Altinn.App.Core/Internal/Process/ProcessNavigator.cs:145` (`NextFollowAndFilterGateways`) calls itself on
+  the chosen flow's targets with no visited set, and `ProcessTaskConfigurationValidationService.cs` has no cycle
+  check. So `G1 -> G2 -> G1`, or a gateway whose chosen flow leads back to itself, recurses until the stack overflows,
+  which ends the process (from code, not run).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: it refuses such graphs at startup and guards in `resolve`.
+- `Assessment:` a bug: a process file error takes the whole process down at runtime.
+
+### P44. Multipart part names are compared with their escapes intact
+
+- `.NET:` Storage `src/platform/storage/src/Storage/Controllers/InstanceMutationsController.cs:1548` strips the outer
+  quotes of the `name` parameter (`HeaderUtilities.RemoveQuotes`) but does not unescape `\"` or `\\`, so an
+  RFC-correct escaped name never matches its `contentPartName` (400 `Unexpected multipart part`) (run).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: Go limits part names to RFC 7230 token characters in `CheckMutation`, so it never sends an
+  escaped name (PP-3).
+- `Assessment:` a quirk; only a part name with a quote or backslash is affected.
+
+### P45. A permanently failed acquire blocks the instance for good
+
+- `.NET:` the acquire workflow uses the default `DependsOnHeads = true`
+  (`Internal/WorkflowEngine/Models/Engine/WorkflowRequest.cs:64`, built at
+  `Internal/WorkflowEngine/ProcessNextRequestFactory.cs:185-193`), and its key is per instance version. After a
+  permanent failure before the commit, Storage is still `idle`. A new `process/next` from the same version gets the
+  failed workflow back. From a newer version, its acquire is `DependencyFailed` on the failed head. A resume reruns
+  the same step with the same token, payload and state.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors; PA-1 is one way to trigger it.
+- `Assessment:` a quirk of the design; recovery needs an explicit resume.
+
+### P46. The release that hard-deletes is not idempotent
+
+- `.NET:` a repeated `ReleaseProcessingStatus` after the hard delete gets 404, which
+  `Internal/Data/InstanceDataUnitOfWork.cs:880-884` does not handle (it maps only 412), so the callback fails as
+  retryable.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (PA-3).
+- `Assessment:` a bug: a replayed step cannot succeed.
+
+### P47. The engine's read API hands out the sealed state
+
+- `.NET:` `GET {ns}/workflows?collectionKey=` and `GET {ns}/workflows/{id}` return `initialState`, the signed callback
+  state with every form data document of the instance, without authentication (seen on the localtest engine). In
+  clusters only the NetworkPolicy protects it. The callback token is not returned.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a: the engine is not part of the Go port.
+- `Assessment:` looks like a security weakness; see also P35.
+
+### P48. Reading an instance depends on the workflow engine
+
+- `.NET:` `Internal/Process/ProcessStateEnricher.cs` asks the engine for `process.workflow` on every `enriched`,
+  `GET process` and `process/next` answer, and turns a failure or the 5 s budget (`:115`) into an exception
+  (`TimeoutException`, `:145`). An engine outage therefore makes the frontend's main read a 500 even for an idle
+  instance with a current task.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors.
+- `Assessment:` a design choice with a wide reach: the read path has a hard dependency on the engine.
+
+### P49. The PDF file name depends on the host OS
+
+- `.NET:` `Helpers/Extensions/StringExtensions.cs:21`: `AsFileName(false)` replaces every character of
+  `Path.GetInvalidFileNameChars()` with `_`. That is only `/` and NUL on Linux, and also `\ : * ? " < > |` and control
+  characters on Windows. A PDF name from the same app title differs by host.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` replaces `/` and NUL, as on Linux.
+- `Assessment:` a quirk; the same instance can get another file name on another OS.
 
 ## Dropped candidates
 

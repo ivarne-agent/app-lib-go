@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -73,13 +74,14 @@ type CreateDataElement struct {
 // sets refs and the generatedFromTask reference from this update, so a caller sends the element's own back to
 // keep them. ExpectedCurrentBlobVersion makes the update conditional (412 when it differs).
 type UpdateDataElement struct {
-	DataElementID              string   `json:"dataElementId"`
-	ContentPartName            string   `json:"contentPartName,omitempty"`
-	ExpectedCurrentBlobVersion string   `json:"expectedCurrentBlobVersion,omitempty"`
-	ContentType                string   `json:"contentType,omitempty"`
-	Filename                   string   `json:"filename,omitempty"`
-	Refs                       []string `json:"refs,omitempty"`
-	GeneratedFromTask          string   `json:"generatedFromTask,omitempty"`
+	DataElementID              string `json:"dataElementId"`
+	ContentPartName            string `json:"contentPartName,omitempty"`
+	ExpectedCurrentBlobVersion string `json:"expectedCurrentBlobVersion,omitempty"`
+	ContentType                string `json:"contentType,omitempty"`
+	Filename                   string `json:"filename,omitempty"`
+	// Refs nil leaves the refs alone (sent as null, which Storage reads as absent); an empty slice clears them.
+	Refs              []string `json:"refs"`
+	GeneratedFromTask string   `json:"generatedFromTask,omitempty"`
 }
 
 // DeleteDataElement deletes a data element.
@@ -156,6 +158,11 @@ func (c *Client) Mutate(ctx context.Context, instanceID string, m Mutation, part
 	if err := CheckMutation(o, parts); err != nil {
 		return nil, err
 	}
+	if m.ProcessState != nil {
+		if err := CheckProcessEvents(m.ProcessState.Events); err != nil {
+			return nil, err
+		}
+	}
 	h, err := c.header(ctx)
 	if err != nil {
 		return nil, err
@@ -199,9 +206,15 @@ func (c *Client) Mutate(ctx context.Context, instanceID string, m Mutation, part
 	return &out, nil
 }
 
+// maxPartHeaderBytes bounds the header lines of a content part. ASP.NET's MultipartReader refuses a part whose
+// headers exceed 16 KiB (HeadersLengthLimit) with 400 "Malformed multipart body".
+const maxPartHeaderBytes = 8 << 10
+
 // CheckMutation makes the checks Mutate makes before it sends anything: positive versions, an idempotency key
-// that is a GUID and comes with IfInstanceVersion (Storage refuses both with 400), and parts with a content
-// type and unique names other than "mutation". storagetest.Fake makes the same checks.
+// that is a GUID and comes with IfInstanceVersion (Storage refuses both with 400), and parts with unique names
+// other than "mutation" made of RFC 7230 token characters (Storage compares the quoted name without unescaping
+// it), a content type that is a valid media type (no header injection), and part headers well below Storage's
+// 16 KiB limit (a long file name). storagetest.Fake makes the same checks.
 func CheckMutation(o MutationOptions, parts []MutationPart) error {
 	if o.IfInstanceVersion < 0 || o.IfProcessStateVersion < 0 {
 		return errors.New("storage mutate: versions must be positive")
@@ -219,10 +232,67 @@ func CheckMutation(o MutationOptions, parts []MutationPart) error {
 		if part.Name == "" || seen[part.Name] {
 			return fmt.Errorf("storage mutate: part name %q is empty, repeated or reserved", part.Name)
 		}
+		if !isToken(part.Name) {
+			return fmt.Errorf("storage mutate: part name %q has characters other than RFC 7230 token characters", part.Name)
+		}
 		if part.ContentType == "" {
 			return fmt.Errorf("storage mutate: part %q has no content type", part.Name)
 		}
+		if strings.ContainsAny(part.ContentType, "\r\n\x00") {
+			return fmt.Errorf("storage mutate: part %q has a control character in its content type", part.Name)
+		}
+		if _, _, err := mime.ParseMediaType(part.ContentType); err != nil {
+			return fmt.Errorf("storage mutate: part %q has an invalid content type: %w", part.Name, err)
+		}
+		if n := len(part.ContentType) + len(contentDisposition(part.Name, part.Filename)); n > maxPartHeaderBytes {
+			return fmt.Errorf("storage mutate: the headers of part %q would be %d bytes, more than %d (is the file name too long?)",
+				part.Name, n, maxPartHeaderBytes)
+		}
 		seen[part.Name] = true
+	}
+	return nil
+}
+
+// isToken reports whether s is an RFC 7230 token: no quoting or escaping is needed to send it.
+func isToken(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("!#$%&'*+-.^_`|~", c) >= 0) {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// CheckProcessEvents refuses process events that Storage stores but then cannot map: its process history
+// (ST/Helpers/ProcessHelper.cs MapInstanceEventsToProcessHistory) dereferences processInfo of an end event and
+// processInfo.currentTask of a task event, and compares element ids of earlier entries, so one such event makes
+// GET process/history answer 500 for the instance for good. Each process_StartEvent, process_StartTask,
+// process_EndTask and process_EndEvent needs processInfo with its element id (startEvent, currentTask.elementId,
+// endEvent). Mutate, UpdateProcessAndEvents and storagetest.Fake make this check.
+func CheckProcessEvents(events []instance.InstanceEvent) error {
+	for i, e := range events {
+		var id string
+		pi := e.ProcessInfo
+		switch e.EventType {
+		case "process_StartEvent":
+			if pi != nil {
+				id = pi.StartEvent
+			}
+		case "process_StartTask", "process_EndTask":
+			if pi != nil && pi.CurrentTask != nil {
+				id = pi.CurrentTask.ElementID
+			}
+		case "process_EndEvent":
+			if pi != nil {
+				id = pi.EndEvent
+			}
+		default:
+			continue
+		}
+		if strings.TrimSpace(id) == "" {
+			return fmt.Errorf("storage: event %d (%s) has no processInfo with its element id; Storage would store it and then fail every process history read", i, e.EventType)
+		}
 	}
 	return nil
 }

@@ -128,7 +128,8 @@ func TestFakeMutationRefusals(t *testing.T) {
 		{
 			name: "event without a user",
 			m: func(string) storage.Mutation {
-				return storage.Mutation{ProcessState: &instance.ProcessStateUpdate{Events: []instance.InstanceEvent{{EventType: "process_EndTask"}}}}
+				return storage.Mutation{ProcessState: &instance.ProcessStateUpdate{Events: []instance.InstanceEvent{{EventType: "process_EndTask",
+					ProcessInfo: &instance.ProcessState{CurrentTask: &instance.ProcessElementInfo{ElementID: "Task_1"}}}}}}
 			},
 			wantStatus: 400, wantBody: "Invalid user object",
 		},
@@ -169,10 +170,19 @@ func TestFakeMutationRefusals(t *testing.T) {
 		{
 			name: "stale blob version",
 			m: func(d string) storage.Mutation {
-				return storage.Mutation{UpdateDataElements: []storage.UpdateDataElement{{DataElementID: d, ContentPartName: "u", ExpectedCurrentBlobVersion: "v7"}}}
+				return storage.Mutation{UpdateDataElements: []storage.UpdateDataElement{{DataElementID: d, ContentPartName: "u", ExpectedCurrentBlobVersion: "AAAAAAAAAAAAAAAAAAAAAA"}}}
 			},
 			parts:      []storage.MutationPart{{Name: "u", ContentType: "application/json", Content: []byte(`{}`)}},
 			wantStatus: 412, wantBody: "blob version did not match",
+		},
+		{
+			// Storage refuses a version that is not of its form before comparing it (TryNormalizeExpectedCurrentBlobVersion).
+			name: "malformed blob version",
+			m: func(d string) storage.Mutation {
+				return storage.Mutation{UpdateDataElements: []storage.UpdateDataElement{{DataElementID: d, ContentPartName: "u", ExpectedCurrentBlobVersion: "v7"}}}
+			},
+			parts:      []storage.MutationPart{{Name: "u", ContentType: "application/json", Content: []byte(`{}`)}},
+			wantStatus: 400, wantBody: "must identify a blob version id",
 		},
 		{
 			name: "key used on another instance",
@@ -306,9 +316,11 @@ func TestFakeMutationEffects(t *testing.T) {
 		}
 	}
 
+	cur, _ := f.GetInstance(ctx, id)
+	v1 := cur.Data[0].BlobVersionID
 	upd, err := f.Mutate(ctx, id, storage.Mutation{
 		ExpectedProcessStatus:   instance.ProcessStatusProcessing,
-		UpdateDataElements:      []storage.UpdateDataElement{{DataElementID: dataID, ContentPartName: "update-1", ExpectedCurrentBlobVersion: "v1", GeneratedFromTask: "Task_1"}},
+		UpdateDataElements:      []storage.UpdateDataElement{{DataElementID: dataID, ContentPartName: "update-1", ExpectedCurrentBlobVersion: v1, GeneratedFromTask: "Task_1"}},
 		DataValues:              map[string]*string{"navn": strp("Kari")},
 		AddCompleteConfirmation: true,
 	}, []storage.MutationPart{{Name: "update-1", ContentType: "application/json", Content: []byte(`{"navn":"Kari"}`)}}, storage.MutationOptions{})
@@ -316,7 +328,7 @@ func TestFakeMutationEffects(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := upd.Instance.Data[0]
-	if d.BlobVersionID != "v2" || d.Size != 15 || len(d.References) != 1 || d.References[0].Value != "Task_1" ||
+	if d.BlobVersionID == v1 || len(d.BlobVersionID) != 22 || d.Size != 15 || len(d.References) != 1 || d.References[0].Value != "Task_1" ||
 		upd.Instance.DataValues["navn"] != "Kari" || len(upd.Instance.CompleteConfirmations) != 1 || upd.Versions.ProcessState != v0.ProcessState+1 {
 		t.Errorf("update = %+v %+v", upd.Instance, upd.Versions)
 	}
@@ -409,5 +421,90 @@ func TestFakeVersionsCountWrites(t *testing.T) {
 	_, _ = f.UpdateDataValues(ctx, in.ID, map[string]string{"a": "b"})
 	if _, v, _ = f.GetInstanceVersioned(ctx, in.ID); v != (storage.Versions{Instance: 3, ProcessState: 2}) {
 		t.Errorf("after data values = %+v", v)
+	}
+}
+
+// PP-1: Storage stores a process event without processInfo and then answers 500 to every process/history read
+// of the instance (ProcessHelper.cs). The fake refuses such events, on both write paths, as the client does.
+func TestFakeRefusesProcessEventsWithoutProcessInfo(t *testing.T) {
+	ctx := context.Background()
+	user := &instance.PlatformUser{OrgID: "ttd"}
+	for _, e := range []instance.InstanceEvent{
+		{EventType: "process_StartTask", User: user},
+		{EventType: "process_StartTask", User: user, ProcessInfo: &instance.ProcessState{}},
+		{EventType: "process_EndTask", User: user},
+		{EventType: "process_EndEvent", User: user, ProcessInfo: &instance.ProcessState{}},
+		{EventType: "process_StartEvent", User: user},
+	} {
+		f, id, _ := newInTask(t)
+		m := storage.Mutation{ProcessState: &instance.ProcessStateUpdate{Events: []instance.InstanceEvent{e}}}
+		if _, err := f.Mutate(ctx, id, m, nil, storage.MutationOptions{}); err == nil || !strings.Contains(err.Error(), "processInfo") {
+			t.Errorf("Mutate with %s %+v: %v, want refused", e.EventType, e.ProcessInfo, err)
+		}
+		u := instance.ProcessStateUpdate{State: &instance.ProcessState{StartEvent: "StartEvent_1"}, Events: []instance.InstanceEvent{e}}
+		if _, err := f.UpdateProcessAndEvents(ctx, id, u); err == nil {
+			t.Errorf("UpdateProcessAndEvents with %s: accepted", e.EventType)
+		}
+		if h, err := f.ProcessHistory(ctx, id); err != nil || string(h) != `{"processHistory":[]}` {
+			t.Errorf("history = %s, %v", h, err)
+		}
+	}
+	// Events that history does not map need no processInfo.
+	f, id, _ := newInTask(t)
+	m := storage.Mutation{ProcessState: &instance.ProcessStateUpdate{Events: []instance.InstanceEvent{{EventType: "Submited", User: user}}}}
+	if _, err := f.Mutate(ctx, id, m, nil, storage.MutationOptions{}); err != nil {
+		t.Errorf("Submited: %v", err)
+	}
+}
+
+// Storage reads expectedProcessStatus case-insensitively (Newtonsoft StringEnumConverter).
+func TestFakeExpectedProcessStatusIgnoresCase(t *testing.T) {
+	ctx := context.Background()
+	f, id, _ := newInTask(t)
+	if _, err := f.Mutate(ctx, id, storage.Mutation{ExpectedProcessStatus: "Idle", DataValues: map[string]*string{"a": strp("b")}}, nil, storage.MutationOptions{}); err != nil {
+		t.Errorf("Idle: %v", err)
+	}
+	if _, err := f.Mutate(ctx, id, storage.Mutation{ExpectedProcessStatus: "PROCESSING", DataValues: map[string]*string{"a": strp("c")}}, nil, storage.MutationOptions{}); !httpx.IsStatus(err, 409) {
+		t.Errorf("PROCESSING while idle: %v, want 409", err)
+	}
+}
+
+// PP-5: an empty Refs clears the refs, as "refs":[] does in Storage; nil leaves them.
+func TestFakeUpdateRefs(t *testing.T) {
+	ctx := context.Background()
+	f, id, dataID := newInTask(t)
+	set := storage.Mutation{UpdateDataElements: []storage.UpdateDataElement{{DataElementID: dataID, Refs: []string{guid.New()}}}}
+	if _, err := f.Mutate(ctx, id, set, nil, storage.MutationOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	keep := storage.Mutation{UpdateDataElements: []storage.UpdateDataElement{{DataElementID: dataID, Filename: "a.json"}}}
+	r, err := f.Mutate(ctx, id, keep, nil, storage.MutationOptions{})
+	if err != nil || len(r.Instance.Data[0].Refs) != 1 {
+		t.Fatalf("nil refs: %+v, %v", r, err)
+	}
+	clear := storage.Mutation{UpdateDataElements: []storage.UpdateDataElement{{DataElementID: dataID, Refs: []string{}}}}
+	r, err = f.Mutate(ctx, id, clear, nil, storage.MutationOptions{})
+	if err != nil || len(r.Instance.Data[0].Refs) != 0 {
+		t.Fatalf("empty refs: %+v, %v", r, err)
+	}
+}
+
+// PP-12: changing the created ids a caller got does not change what a replay returns.
+func TestFakeReplayCreatedIDsAreCopies(t *testing.T) {
+	ctx := context.Background()
+	f, id, _ := newInTask(t)
+	_, v, _ := f.GetInstanceVersioned(ctx, id)
+	m := storage.Mutation{CreateDataElements: []storage.CreateDataElement{{DataType: "x", ContentPartName: "create-0"}}}
+	parts := []storage.MutationPart{{Name: "create-0", ContentType: "text/plain", Content: []byte("a")}}
+	o := storage.MutationOptions{IfInstanceVersion: v.Instance, IdempotencyKey: guid.New()}
+	first, err := f.Mutate(ctx, id, m, parts, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := first.CreatedDataElementIDs[0]
+	first.CreatedDataElementIDs[0] = "tampered"
+	again, err := f.Mutate(ctx, id, m, parts, o)
+	if err != nil || !again.Replayed || again.CreatedDataElementIDs[0] != want {
+		t.Errorf("replay = %+v, %v, want created %s", again, err, want)
 	}
 }

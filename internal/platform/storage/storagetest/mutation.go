@@ -122,6 +122,8 @@ func (f *Fake) Mutate(ctx context.Context, id string, m storage.Mutation, parts 
 	if err := storage.CheckMutation(o, parts); err != nil {
 		return nil, err
 	}
+	// Storage reads expectedProcessStatus with Newtonsoft's StringEnumConverter, which ignores case.
+	m.ExpectedProcessStatus = instance.ProcessStatus(strings.ToLower(string(m.ExpectedProcessStatus)))
 	if err := checkMutationRequest(id, m, o); err != nil {
 		return nil, err
 	}
@@ -166,7 +168,7 @@ func (f *Fake) Mutate(ctx context.Context, id string, m storage.Mutation, parts 
 		return nil, err
 	}
 	for _, u := range m.UpdateDataElements {
-		if u.ExpectedCurrentBlobVersion != "" && u.ExpectedCurrentBlobVersion != in.Data[plan.updates[u.DataElementID]].BlobVersionID {
+		if v := strings.TrimSpace(u.ExpectedCurrentBlobVersion); v != "" && v != in.Data[plan.updates[u.DataElementID]].BlobVersionID {
 			return nil, &httpx.Error{Method: "POST", URL: mutationURL(id), Status: http.StatusPreconditionFailed, Header: versionHeader(cur),
 				BodyExcerpt: "Data element " + u.DataElementID + " current blob version did not match expected version."}
 		}
@@ -179,7 +181,7 @@ func (f *Fake) Mutate(ctx context.Context, id string, m storage.Mutation, parts 
 	}
 	now := *f.versions[k]
 	if o.IdempotencyKey != "" {
-		f.replays[strings.ToLower(o.IdempotencyKey)] = replayRecord{instanceKey: k, previousVersion: o.IfInstanceVersion, producedVersion: now.Instance, createdElementID: created}
+		f.replays[strings.ToLower(o.IdempotencyKey)] = replayRecord{instanceKey: k, previousVersion: o.IfInstanceVersion, producedVersion: now.Instance, createdElementID: slices.Clone(created)}
 	}
 	out := clone(*in)
 	out.Data = visibleData(out.Data)
@@ -232,6 +234,10 @@ func checkMutationRequest(id string, m storage.Mutation, o storage.MutationOptio
 			"processState.state cannot be combined with data element creates, updates or deletes.", nil)
 	}
 	if m.ProcessState != nil {
+		// Storage accepts these and then fails every process history read (P40); the client refuses them.
+		if err := storage.CheckProcessEvents(m.ProcessState.Events); err != nil {
+			return err
+		}
 		for _, e := range m.ProcessState.Events {
 			u := e.User
 			if u == nil || (u.UserID == nil && strings.TrimSpace(u.OrgID) == "" && u.SystemUserID == "" && u.EndUserSystemID == nil) ||
@@ -297,6 +303,9 @@ func (f *Fake) planElements(id string, in *instance.Instance, m storage.Mutation
 			return nil, err
 		}
 		p.updates[u.DataElementID] = i
+		if v := strings.TrimSpace(u.ExpectedCurrentBlobVersion); v != "" && !validBlobVersionID(v) {
+			return nil, problem(id, http.StatusBadRequest, "", "Bad Request", "expectedCurrentBlobVersion must identify a blob version id.", nil)
+		}
 		content := strings.TrimSpace(u.ContentPartName) != ""
 		if content {
 			if err := expect(u.ContentPartName); err != nil {
@@ -372,7 +381,7 @@ func (f *Fake) apply(in *instance.Instance, id string, m storage.Mutation, p *el
 			ContentType: firstNonEmpty(c.ContentType, part.ContentType), Filename: firstNonEmpty(c.Filename, part.Filename),
 			Size: int64(len(part.Content)), Refs: slices.Clone(c.Refs), References: generatedFrom(c.GeneratedFromTask),
 			IsRead: true, FileScanResult: instance.FileScanNotApplicable, Created: &now, LastChanged: &now,
-			CreatedBy: "fake", LastChangedBy: "fake", BlobVersionID: "v1", Tags: []string{},
+			CreatedBy: "fake", LastChangedBy: "fake", BlobVersionID: newBlobVersionID(), Tags: []string{},
 		}
 		in.Data = append(in.Data, d)
 		f.blobs[blobKey(id, d.ID)] = &blob{contentType: d.ContentType, version: 1, bytes: slices.Clone(part.Content)}
@@ -406,7 +415,7 @@ func (f *Fake) apply(in *instance.Instance, id string, m storage.Mutation, p *el
 			}
 			b.version++
 			b.contentType, b.bytes = d.ContentType, slices.Clone(part.Content)
-			d.BlobVersionID = "v" + strconv.Itoa(b.version)
+			d.BlobVersionID = newBlobVersionID()
 		}
 		d.LastChanged = &now
 	}

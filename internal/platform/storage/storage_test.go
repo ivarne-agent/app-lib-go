@@ -171,13 +171,13 @@ func TestCalls(t *testing.T) {
 			call: func(c *storage.Client) error {
 				_, err := c.UpdateProcessAndEvents(ctxWithToken(), iid, instance.ProcessStateUpdate{
 					State:  &instance.ProcessState{StartEvent: "StartEvent_1"},
-					Events: []instance.InstanceEvent{{EventType: "process_StartEvent"}},
+					Events: []instance.InstanceEvent{{EventType: "process_StartEvent", ProcessInfo: &instance.ProcessState{StartEvent: "StartEvent_1"}}},
 				})
 				return err
 			},
 			resp:       stub{status: 200, contentType: "application/json", body: instJSON},
 			wantMethod: "PUT", wantPath: "/storage/api/v1/instances/" + iid + "/process/instanceandevents", wantQuery: "deleteGeneratedElements=false",
-			wantBody: `{"state":{"startEvent":"StartEvent_1"},"events":[{"instanceId":"` + iid + `","eventType":"process_StartEvent"}]}`, wantCT: "application/json",
+			wantBody: `{"state":{"startEvent":"StartEvent_1"},"events":[{"instanceId":"` + iid + `","eventType":"process_StartEvent","processInfo":{"startEvent":"StartEvent_1"}}]}`, wantCT: "application/json",
 		},
 		{
 			name: "update data values",

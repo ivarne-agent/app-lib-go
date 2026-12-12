@@ -80,9 +80,21 @@ func Compute(in *instance.Instance, target Target, action string) (Transition, e
 }
 
 // Stamp sets started/ended and every event's created and user (ProcessEngine.ApplyExecutionContext). at is the
-// executionReferenceTime of the step that enqueues the transition.
+// executionReferenceTime of the step that enqueues the transition. It first copies New and the events, so a
+// copy of t made before (cp := t; cp.Stamp(...)) and the user are not changed, and no two events share a user.
 func (t *Transition) Stamp(at time.Time, user instance.PlatformUser) {
 	at = at.UTC()
+	t.New = *cloneState(t.New)
+	events := make([]instance.InstanceEvent, len(t.Events))
+	for i, e := range t.Events {
+		e.Extra = maps.Clone(e.Extra)
+		e.RelatedUser = cloneUser(e.RelatedUser)
+		if e.ProcessInfo != nil {
+			e.ProcessInfo = cloneState(*e.ProcessInfo)
+		}
+		events[i] = e
+	}
+	t.Events = events
 	if t.New.CurrentTask != nil {
 		t.New.CurrentTask.Started = cloneTime(&at)
 	} else if t.New.EndEvent != "" {
@@ -91,8 +103,7 @@ func (t *Transition) Stamp(at time.Time, user instance.PlatformUser) {
 	for i := range t.Events {
 		e := &t.Events[i]
 		e.Created = cloneTime(&at)
-		u := user
-		e.User = &u
+		e.User = cloneUser(&user)
 		if e.ProcessInfo == nil {
 			continue
 		}
@@ -141,6 +152,24 @@ func (t *Transition) UnmarshalJSON(data []byte) error {
 		}
 	}
 	return nil
+}
+
+func cloneUser(u *instance.PlatformUser) *instance.PlatformUser {
+	if u == nil {
+		return nil
+	}
+	c := *u
+	c.Extra = maps.Clone(u.Extra)
+	c.UserID, c.EndUserSystemID = cloneInt(u.UserID), cloneInt(u.EndUserSystemID)
+	return &c
+}
+
+func cloneInt(p *int) *int {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }
 
 func cloneTime(t *time.Time) *time.Time {

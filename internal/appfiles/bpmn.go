@@ -1,16 +1,28 @@
 package appfiles
 
 import (
+	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
+	"slices"
 	"strings"
 )
 
+// The namespaces of process.bpmn: BPMN's model and Altinn's extension elements.
+const (
+	bpmnNS   = "http://www.omg.org/spec/BPMN/20100524/MODEL"
+	altinnNS = "http://altinn.no/process"
+)
+
 // Process is config/process/process.bpmn as read: the elements of the bpmn:process with their Altinn extension
-// elements, and the sequence flows. Reading is lenient (any element whose name ends in Task is a task, unknown
-// elements are kept as KindOther); internal/process checks the graph at startup and navigates it.
+// elements, and the sequence flows. Elements and attributes are matched by namespace as .NET's XmlSerializer
+// matches them (Internal/Process/Elements): the root must be bpmn:definitions, elements of other namespaces are
+// ignored, and BPMN attributes are unqualified. Within that, reading is lenient (any element whose name ends in
+// Task is a task, unknown BPMN elements are kept as KindOther); internal/process checks the graph at startup and
+// navigates it. A Process is not changed after ParseProcess.
 type Process struct {
 	// ID is the id of the bpmn:process element.
 	ID string
@@ -33,6 +45,11 @@ type Process struct {
 
 	first    *Task
 	firstErr error
+
+	// Indexes built by parseProcess, so lookups do not scan the file (PP-11).
+	flowsFrom map[string][]SequenceFlow
+	gateways  map[string]int // id -> index in Gateways, the first one wins
+	tasks     map[string]int // id -> index in Tasks, the first one wins
 }
 
 // ElementKind is the BPMN element type of an Element.
@@ -116,10 +133,8 @@ type Action struct {
 
 // Task returns the task with the id, or nil.
 func (p *Process) Task(id string) *Task {
-	for i := range p.Tasks {
-		if p.Tasks[i].ID == id {
-			return &p.Tasks[i]
-		}
+	if i, ok := p.tasks[id]; ok {
+		return &p.Tasks[i]
 	}
 	return nil
 }
@@ -145,66 +160,137 @@ func (p *Process) Element(id string) (Element, bool) {
 
 // Gateway returns the exclusive gateway with the id, or nil.
 func (p *Process) Gateway(id string) *Gateway {
-	for i := range p.Gateways {
-		if p.Gateways[i].ID == id {
-			return &p.Gateways[i]
-		}
+	if i, ok := p.gateways[id]; ok {
+		return &p.Gateways[i]
 	}
 	return nil
 }
 
 // FlowsFrom returns the sequence flows whose sourceRef is id, in file order.
 func (p *Process) FlowsFrom(id string) []SequenceFlow {
-	var out []SequenceFlow
-	for _, f := range p.Flows {
-		if f.Source == id {
-			out = append(out, f)
-		}
-	}
-	return out
+	return slices.Clone(p.flowsFrom[id])
 }
 
 type bpmnText struct {
 	Text string `xml:",chardata"`
 }
 
+// The structs below name every element with its namespace. Attributes are read from Attrs with attr, which
+// takes only unqualified ones: encoding/xml would match an attribute of any namespace by its local name.
 type bpmnElement struct {
 	XMLName   xml.Name
-	ID        string    `xml:"id,attr"`
-	Name      string    `xml:"name,attr"`
-	Source    string    `xml:"sourceRef,attr"`
-	Target    string    `xml:"targetRef,attr"`
-	Default   string    `xml:"default,attr"`
-	Incoming  []string  `xml:"incoming"`
-	Outgoing  []string  `xml:"outgoing"`
-	Condition *bpmnText `xml:"conditionExpression"`
+	Attrs     []xml.Attr `xml:",any,attr"`
+	Incoming  []string   `xml:"http://www.omg.org/spec/BPMN/20100524/MODEL incoming"`
+	Outgoing  []string   `xml:"http://www.omg.org/spec/BPMN/20100524/MODEL outgoing"`
+	Condition *bpmnText  `xml:"http://www.omg.org/spec/BPMN/20100524/MODEL conditionExpression"`
 	Ext       struct {
 		TaskExt struct {
-			TaskType string `xml:"taskType"`
+			TaskType string `xml:"http://altinn.no/process taskType"`
 			Actions  struct {
 				Action []struct {
-					Value string `xml:",chardata"`
-					Type  string `xml:"type,attr"`
-				} `xml:"action"`
-			} `xml:"actions"`
+					Value string     `xml:",chardata"`
+					Attrs []xml.Attr `xml:",any,attr"`
+				} `xml:"http://altinn.no/process action"`
+			} `xml:"http://altinn.no/process actions"`
 			PDF *struct {
-				FilenameTextResourceKey string `xml:"filenameTextResourceKey"`
+				FilenameTextResourceKey string `xml:"http://altinn.no/process filenameTextResourceKey"`
 				AutoPDFTaskIDs          struct {
-					TaskID []string `xml:"taskId"`
-				} `xml:"autoPdfTaskIds"`
-			} `xml:"pdfConfig"`
-		} `xml:"taskExtension"`
+					TaskID []string `xml:"http://altinn.no/process taskId"`
+				} `xml:"http://altinn.no/process autoPdfTaskIds"`
+			} `xml:"http://altinn.no/process pdfConfig"`
+		} `xml:"http://altinn.no/process taskExtension"`
 		GatewayExt struct {
-			ConnectedDataTypeID string `xml:"connectedDataTypeId"`
-		} `xml:"gatewayExtension"`
-	} `xml:"extensionElements"`
+			ConnectedDataTypeID string `xml:"http://altinn.no/process connectedDataTypeId"`
+		} `xml:"http://altinn.no/process gatewayExtension"`
+	} `xml:"http://www.omg.org/spec/BPMN/20100524/MODEL extensionElements"`
+}
+
+type xmlProcess struct {
+	Attrs    []xml.Attr    `xml:",any,attr"`
+	Elements []bpmnElement `xml:",any"`
 }
 
 type bpmnDefinitions struct {
-	Process struct {
-		ID       string        `xml:"id,attr"`
-		Elements []bpmnElement `xml:",any"`
-	} `xml:"process"`
+	XMLName   xml.Name     `xml:"http://www.omg.org/spec/BPMN/20100524/MODEL definitions"`
+	Processes []xmlProcess `xml:"http://www.omg.org/spec/BPMN/20100524/MODEL process"`
+}
+
+// attr returns the unqualified attribute with the local name, as XmlSerializer reads [XmlAttribute("name")].
+func attr(attrs []xml.Attr, local string) string {
+	for _, a := range attrs {
+		if a.Name.Space == "" && a.Name.Local == local {
+			return a.Value
+		}
+	}
+	return ""
+}
+
+// actionType reads the type of an altinn:action: .NET declares it in the Altinn namespace (AltinnAction.cs:50), and
+// XmlSerializer takes the unqualified form too, as the apps write it.
+func actionType(attrs []xml.Attr) string {
+	t := attr(attrs, "type")
+	for _, a := range attrs {
+		if t == "" && a.Name.Space == altinnNS && a.Name.Local == "type" {
+			t = a.Value
+		}
+	}
+	if strings.EqualFold(t, "serverAction") {
+		return "ServerAction"
+	}
+	return "ProcessAction"
+}
+
+// checkDocument makes the checks encoding/xml does not: the root is bpmn:definitions, there is at most one
+// bpmn:process, and no element repeats an attribute (not well-formed XML, which .NET's XmlReader refuses;
+// encoding/xml keeps the last one).
+func checkDocument(data []byte) error {
+	d := xml.NewDecoder(bytes.NewReader(data))
+	depth, processes := 0, 0
+	for {
+		tok, err := d.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			seen := make(map[xml.Name]bool, len(t.Attr))
+			for _, a := range t.Attr {
+				if seen[a.Name] {
+					return fmt.Errorf("line %d: element <%s> repeats the attribute %s", lineOf(data, d.InputOffset()), t.Name.Local, qualified(a.Name))
+				}
+				seen[a.Name] = true
+			}
+			if depth == 0 && t.Name != (xml.Name{Space: bpmnNS, Local: "definitions"}) {
+				return fmt.Errorf("the root element is <%s> in namespace %q, not <definitions> in %q", t.Name.Local, t.Name.Space, bpmnNS)
+			}
+			if depth == 1 && t.Name == (xml.Name{Space: bpmnNS, Local: "process"}) {
+				if processes++; processes > 1 {
+					return errors.New("the file has more than one <bpmn:process>; the runtime supports one")
+				}
+			}
+			depth++
+		case xml.EndElement:
+			depth--
+		}
+	}
+	return nil
+}
+
+func qualified(n xml.Name) string {
+	if n.Space == "" {
+		return n.Local
+	}
+	return "{" + n.Space + "}" + n.Local
+}
+
+func lineOf(data []byte, offset int64) int {
+	if offset > int64(len(data)) {
+		offset = int64(len(data))
+	}
+	return bytes.Count(data[:offset], []byte("\n")) + 1
 }
 
 func isTaskElement(name string) bool { return name == "task" || strings.HasSuffix(name, "Task") }
@@ -241,53 +327,72 @@ func trimAll(s []string) []string {
 func ParseProcess(data []byte) (*Process, error) { return parseProcess(data) }
 
 func parseProcess(data []byte) (*Process, error) {
+	if err := checkDocument(data); err != nil {
+		return nil, err
+	}
 	var defs bpmnDefinitions
 	if err := xml.Unmarshal(data, &defs); err != nil {
 		return nil, err
 	}
-	p := &Process{ID: defs.Process.ID, Elements: map[string]Element{}}
+	if len(defs.Processes) == 0 {
+		return nil, errors.New("the file has no <bpmn:process>")
+	}
+	proc := defs.Processes[0]
+	p := &Process{ID: attr(proc.Attrs, "id"), Elements: map[string]Element{},
+		flowsFrom: map[string][]SequenceFlow{}, gateways: map[string]int{}, tasks: map[string]int{}}
 	seen := map[string]bool{}
-	for _, e := range defs.Process.Elements {
+	for _, e := range proc.Elements {
+		if e.XMLName.Space != bpmnNS {
+			continue // XmlSerializer ignores elements of other namespaces
+		}
 		name := e.XMLName.Local
-		if e.ID != "" {
-			if seen[e.ID] {
-				p.DuplicateIDs = append(p.DuplicateIDs, e.ID)
+		id, elName := attr(e.Attrs, "id"), attr(e.Attrs, "name")
+		if id != "" {
+			if seen[id] {
+				p.DuplicateIDs = append(p.DuplicateIDs, id)
 			}
-			seen[e.ID] = true
+			seen[id] = true
 		}
 		if name == "sequenceFlow" {
-			f := SequenceFlow{ID: e.ID, Source: strings.TrimSpace(e.Source), Target: strings.TrimSpace(e.Target)}
+			f := SequenceFlow{ID: id, Source: strings.TrimSpace(attr(e.Attrs, "sourceRef")), Target: strings.TrimSpace(attr(e.Attrs, "targetRef"))}
 			if e.Condition != nil {
 				f.Condition = json.RawMessage(strings.TrimSpace(e.Condition.Text))
 			}
 			p.Flows = append(p.Flows, f)
+			p.flowsFrom[f.Source] = append(p.flowsFrom[f.Source], f)
 			continue
 		}
 		kind := elementKind(name)
-		if e.ID != "" {
-			if _, dup := p.Elements[e.ID]; !dup {
-				p.Elements[e.ID] = Element{ID: e.ID, Name: e.Name, Kind: kind, Tag: name,
+		if id != "" {
+			if _, dup := p.Elements[id]; !dup {
+				p.Elements[id] = Element{ID: id, Name: elName, Kind: kind, Tag: name,
 					Incoming: trimAll(e.Incoming), Outgoing: trimAll(e.Outgoing)}
 			}
 		}
 		switch {
 		case kind == KindStartEvent:
 			if p.StartEvent == "" {
-				p.StartEvent = e.ID
+				p.StartEvent = id
 			}
 		case kind == KindEndEvent:
-			p.EndEvents = append(p.EndEvents, e.ID)
+			p.EndEvents = append(p.EndEvents, id)
 		case kind == KindExclusiveGateway:
-			p.Gateways = append(p.Gateways, Gateway{ID: e.ID, Name: e.Name, Default: strings.TrimSpace(e.Default),
+			if _, dup := p.gateways[id]; !dup {
+				p.gateways[id] = len(p.Gateways)
+			}
+			p.Gateways = append(p.Gateways, Gateway{ID: id, Name: elName, Default: strings.TrimSpace(attr(e.Attrs, "default")),
 				ConnectedDataTypeID: strings.TrimSpace(e.Ext.GatewayExt.ConnectedDataTypeID)})
 		case isTaskElement(name):
-			t := Task{ID: e.ID, Name: e.Name, Type: strings.TrimSpace(e.Ext.TaskExt.TaskType), Kind: kind}
+			t := Task{ID: id, Name: elName, Type: strings.TrimSpace(e.Ext.TaskExt.TaskType), Kind: kind}
 			for _, a := range e.Ext.TaskExt.Actions.Action {
-				t.Actions = append(t.Actions, Action{ID: strings.TrimSpace(a.Value), Type: actionType(a.Type)})
+				t.Actions = append(t.Actions, Action{ID: strings.TrimSpace(a.Value), Type: actionType(a.Attrs)})
 			}
 			if pc := e.Ext.TaskExt.PDF; pc != nil {
 				t.PDF = &PDFConfig{FilenameTextResourceKey: strings.TrimSpace(pc.FilenameTextResourceKey),
 					AutoPDFTaskIDs: trimAll(pc.AutoPDFTaskIDs.TaskID)}
+			}
+			if _, dup := p.tasks[id]; !dup {
+				p.tasks[id] = len(p.Tasks)
 			}
 			p.Tasks = append(p.Tasks, t)
 		}
@@ -297,10 +402,8 @@ func parseProcess(data []byte) (*Process, error) {
 	}
 
 	var targets []string
-	for _, f := range p.Flows {
-		if f.Source == p.StartEvent {
-			targets = append(targets, f.Target)
-		}
+	for _, f := range p.flowsFrom[p.StartEvent] {
+		targets = append(targets, f.Target)
 	}
 	switch {
 	case len(targets) == 0:
@@ -316,11 +419,4 @@ func parseProcess(data []byte) (*Process, error) {
 		p.firstErr = fmt.Errorf("process.bpmn: the start event leads to %q, which is not a task", targets[0])
 	}
 	return p, nil
-}
-
-func actionType(t string) string {
-	if strings.EqualFold(t, "serverAction") {
-		return "ServerAction"
-	}
-	return "ProcessAction"
 }

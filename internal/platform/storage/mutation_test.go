@@ -338,6 +338,19 @@ func TestCheckMutation(t *testing.T) {
 		{"part without name", storage.MutationOptions{}, []storage.MutationPart{{ContentType: "a/b"}}, false},
 		{"part twice", storage.MutationOptions{}, []storage.MutationPart{pdf, pdf}, false},
 		{"part without content type", storage.MutationOptions{}, []storage.MutationPart{{Name: "create-0"}}, false},
+		// PP-2: no header injection through the content type or the name.
+		{"content type with CRLF", storage.MutationOptions{}, []storage.MutationPart{{Name: "create-0", ContentType: "application/pdf\r\nX-Injected: yes"}}, false},
+		{"content type with LF", storage.MutationOptions{}, []storage.MutationPart{{Name: "create-0", ContentType: "application/pdf\nX-Injected: yes"}}, false},
+		{"content type with parameters", storage.MutationOptions{}, []storage.MutationPart{{Name: "create-0", ContentType: "application/json; charset=utf-8"}}, true},
+		{"name with CRLF", storage.MutationOptions{}, []storage.MutationPart{{Name: "a\r\nX-Injected: yes", ContentType: "a/b"}}, false},
+		// PP-3: Storage does not unescape a quoted name, so only names that need no escaping are sent.
+		{"name with quote", storage.MutationOptions{}, []storage.MutationPart{{Name: `a"b`, ContentType: "a/b"}}, false},
+		{"name with backslash", storage.MutationOptions{}, []storage.MutationPart{{Name: `a\b`, ContentType: "a/b"}}, false},
+		{"name with space", storage.MutationOptions{}, []storage.MutationPart{{Name: "a b", ContentType: "a/b"}}, false},
+		{"generated names", storage.MutationOptions{}, []storage.MutationPart{{Name: "update-0b2ad3c05c4f4b8e9a396c4f2b8e9a39", ContentType: "a/b"}}, true},
+		// PP-4: Storage refuses part headers over 16 KiB.
+		{"long non-ASCII file name", storage.MutationOptions{}, []storage.MutationPart{{Name: "create-0", ContentType: "a/b", Filename: strings.Repeat("ø", 3000)}}, false},
+		{"long-ish file name", storage.MutationOptions{}, []storage.MutationPart{{Name: "create-0", ContentType: "a/b", Filename: strings.Repeat("ø", 500) + ".pdf"}}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -376,11 +389,48 @@ func TestMutateMultipartFileNameAndEventInstanceID(t *testing.T) {
 	}
 
 	c, got = serve(t, stub{status: 200, contentType: "application/json", body: `{"instance":` + instJSON + `}`})
-	ps := &instance.ProcessStateUpdate{State: &instance.ProcessState{}, Events: []instance.InstanceEvent{{EventType: "process_EndTask"}}}
+	ps := &instance.ProcessStateUpdate{State: &instance.ProcessState{}, Events: []instance.InstanceEvent{{EventType: "process_EndTask",
+		ProcessInfo: &instance.ProcessState{CurrentTask: &instance.ProcessElementInfo{ElementID: "Task_1"}}}}}
 	if _, err := c.Mutate(ctxWithToken(), iid, storage.Mutation{ProcessState: ps}, nil, storage.MutationOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains((*got)[0].body, `"instanceId":"`+iid+`"`) || ps.Events[0].InstanceID != "" {
 		t.Errorf("body = %s; caller's event changed: %q", (*got)[0].body, ps.Events[0].InstanceID)
+	}
+}
+
+// PP-1: a process event without processInfo is refused before anything is sent, on both write paths; Storage
+// would store it and then answer 500 to every process/history read of the instance.
+func TestProcessEventsWithoutProcessInfoAreNotSent(t *testing.T) {
+	for _, e := range []instance.InstanceEvent{
+		{EventType: "process_StartEvent"},
+		{EventType: "process_StartTask", ProcessInfo: &instance.ProcessState{}},
+		{EventType: "process_EndTask"},
+		{EventType: "process_EndEvent", ProcessInfo: &instance.ProcessState{StartEvent: "S"}},
+	} {
+		c, got := serve(t, stub{status: 200, contentType: "application/json", body: `{"instance":` + instJSON + `}`})
+		ps := &instance.ProcessStateUpdate{State: &instance.ProcessState{}, Events: []instance.InstanceEvent{e}}
+		if _, err := c.Mutate(ctxWithToken(), iid, storage.Mutation{ProcessState: ps}, nil, storage.MutationOptions{}); err == nil {
+			t.Errorf("Mutate with %s accepted", e.EventType)
+		}
+		if _, err := c.UpdateProcessAndEvents(ctxWithToken(), iid, *ps); err == nil {
+			t.Errorf("UpdateProcessAndEvents with %s accepted", e.EventType)
+		}
+		if len(*got) != 0 {
+			t.Errorf("%s: %d requests sent", e.EventType, len(*got))
+		}
+	}
+}
+
+// PP-5: nil Refs leaves the refs alone (null), and an empty Refs clears them ([]).
+func TestUpdateDataElementRefsOnTheWire(t *testing.T) {
+	for _, tt := range []struct {
+		refs []string
+		want string
+	}{{nil, `"refs":null`}, {[]string{}, `"refs":[]`}, {[]string{"a"}, `"refs":["a"]`}} {
+		b, err := json.Marshal(storage.UpdateDataElement{DataElementID: did, Refs: tt.refs})
+		if err != nil || !strings.Contains(string(b), tt.want) {
+			t.Errorf("refs %#v: %s, %v, want %s", tt.refs, b, err, tt.want)
+		}
 	}
 }

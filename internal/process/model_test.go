@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"altinn.studio/app-lib-go/internal/appfiles"
 	"altinn.studio/app-lib-go/internal/expr"
@@ -71,9 +72,12 @@ func newModel(t *testing.T, body string) *Model {
 func unchecked(t *testing.T, body string) *Model {
 	t.Helper()
 	p := parse(t, body)
-	m := &Model{p: p, types: DefaultTaskTypes(), conds: map[string]expr.Expr{}}
+	m := &Model{p: p, types: DefaultTaskTypes(), byID: map[string]*appfiles.Task{}, conds: map[string]expr.Expr{}}
 	for i := range p.Tasks {
 		m.tasks = append(m.tasks, &p.Tasks[i])
+		if _, dup := m.byID[p.Tasks[i].ID]; !dup {
+			m.byID[p.Tasks[i].ID] = &p.Tasks[i]
+		}
 	}
 	for _, f := range p.Flows {
 		if f.Condition != nil {
@@ -358,4 +362,40 @@ func TestMalformedProcessIsAnError(t *testing.T) {
 			}
 		})
 	}
+}
+
+// PP-11: flows and gateways are looked up by id, so startup and Next are linear in the size of the file. With a
+// linear scan per lookup they were quadratic: 2,000 gateways took 29 ms to check and 14 ms to navigate, 8,000
+// took 0.56 s and 0.25 s, and 32,000 took 7.5 s and 3.5 s. The test compares 2,000 with 16,000 gateways: about 8
+// times the time when linear, 64 times when quadratic.
+func TestLongGatewayChainIsLinear(t *testing.T) {
+	run := func(n int) time.Duration {
+		var b strings.Builder
+		b.WriteString(startToT1 + task("T1", "data", "f0") + flow("f0", "T1", "G0"))
+		for i := range n {
+			next := fmt.Sprintf("G%d", i+1)
+			if i == n-1 {
+				next = "E"
+			}
+			fmt.Fprintf(&b, `<bpmn:exclusiveGateway id="G%d"><bpmn:outgoing>g%d</bpmn:outgoing></bpmn:exclusiveGateway>`, i, i)
+			b.WriteString(flow(fmt.Sprintf("g%d", i), fmt.Sprintf("G%d", i), next))
+		}
+		p := parse(t, b.String())
+		start := time.Now()
+		m, err := NewModel(p, DefaultTaskTypes(), nil, func(string) bool { return true })
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := m.Next(context.Background(), "T1", conds(nil))
+		if err != nil || got.ID != "E" {
+			t.Fatalf("Next = %+v, %v", got, err)
+		}
+		return time.Since(start)
+	}
+	small := min(run(2_000), run(2_000), run(2_000))
+	large := run(16_000)
+	if large > 25*small && large > 200*time.Millisecond {
+		t.Errorf("2,000 gateways took %v, 16,000 took %v: more than linear", small, large)
+	}
+	t.Logf("2,000 gateways %v, 16,000 %v", small, large)
 }

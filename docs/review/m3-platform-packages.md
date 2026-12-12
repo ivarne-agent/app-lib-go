@@ -106,3 +106,43 @@ checks ran against the localtest stack's Storage (`localtest-storage:sha-ed6d018
    outer quotes of the `name` parameter (`HeaderUtilities.RemoveQuotes`) but does not unescape `\"` or `\\`, so an
    RFC-correct escaped name never matches its `contentPartName` (400 `Unexpected multipart part`) [run]. Go: PP-3.
    Area: Storage.
+
+## Fixes
+
+Fixed 2026-12-13 on `m0-spike`, not yet committed. Each regression test below fails on the code at `d35ebd0` and
+passes now, except `TestFakeUpdateRefs`, `TestFakeEnqueueAcceptsValid` and `TestParseProcessKnownFiles`, which
+guard that valid input is still accepted. `gofmt -l .`, `go vet ./...` and `go test -race -count=1 ./...` are clean.
+
+| Id | What changed | Regression test |
+| --- | --- | --- |
+| PP-1 | New `storage.CheckProcessEvents`: a `process_StartEvent`, `process_StartTask`, `process_EndTask` or `process_EndEvent` needs `processInfo` with its element id (`startEvent`, `currentTask.elementId`, `endEvent`). The client runs it in `Mutate` and `UpdateProcessAndEvents` before sending, and the fake on both write paths, so a fake-backed test fails where production would break history. Production code cannot send such an event: events come only from `process.Compute`, which always sets `processInfo` (the task events carry the old or new current task, the end event its id), and `readAcquirePayload` (`internal/api/callbacks.go`) refuses a payload event without `processInfo`. | `TestProcessEventsWithoutProcessInfoAreNotSent`, `TestFakeRefusesProcessEventsWithoutProcessInfo` |
+| PP-2 | `CheckMutation` refuses CR, LF and NUL in a part's content type and requires `mime.ParseMediaType` to accept it; part names must be RFC 7230 tokens. | `TestCheckMutation` (content type and name cases) |
+| PP-3 | Covered by the token rule: a name with `"` or `\` is refused before sending, and the fake (which runs `CheckMutation`) refuses it too. `quote` stays as it is; it now only ever sees tokens. | `TestCheckMutation` ("name with quote", "name with backslash") |
+| PP-4 | `CheckMutation` refuses a part whose `Content-Type` plus `Content-Disposition` exceed 8 KiB, half of ASP.NET's 16 KiB `HeadersLengthLimit`. That is about 1,100 non-ASCII characters of file name; refused, not truncated, so no file is stored under another name than the app gave. | `TestCheckMutation` ("long non-ASCII file name") |
+| PP-5 | `UpdateDataElement.Refs` is sent without `omitempty`: `nil` goes out as `null` (Storage reads it as absent, as before) and an empty slice as `[]`, which clears the refs. The fake already treated the two apart. | `TestUpdateDataElementRefsOnTheWire`, `TestFakeUpdateRefs` |
+| PP-6 | `workflowengine.Fake` runs the engine's enqueue checks (1 to 100 workflows, 1 to 50 steps, non-blank `operationId` of at most 100 characters on workflows and steps, command type `app` with a `commandKey`, the context's org, app, `instanceOwnerPartyId`, `instanceGuid` and `callbackToken`, duplicate refs, self-references, cycles, `dependsOn` naming a ref in the batch or an existing workflow, labels and collection key limits) and answers 400 as an `*httpx.Error`. `Resume` answers 404 for an unknown and 409 for a non-resumable workflow; `Cancel` 404 for an unknown and 409 for a finished one, nil when repeated. `ListWorkflows` filters on `Role`. No caller test needed changing. A non-GUID id gives the client's own "not a GUID" error, as the client refuses it before sending. | `TestFakeEnqueueRefusesWhatEngineRefuses`, `TestFakeResumeAndCancelStatuses`, `TestFakeListWorkflowsRole`, `TestFakeEnqueueAcceptsValid` |
+| PP-7 | `workflow.Seal` measures the envelope as System.Text.Json's default encoder would write it inside a JSON string (`"`, `&`, `'`, `+`, `<`, `>`, `` ` ``, controls and every non-ASCII UTF-16 unit as `\uXXXX`; Go's encoder never writes more) and refuses more than `MaxEscapedStateSize` (28,000,000 bytes) with `ErrStateTooLarge`. That is below the engine's 30,000,000-byte request limit (2 MB left for the rest of the enqueue), the callback route's 33 MiB and `Open`'s 32 MiB, like `MintToken` refusing an oversized token. In `process/next` the user's request fails before anything is enqueued (`process.go` maps it to its generic 500; a clearer status is for the owner of that file). In a callback, `callbackFailed` now answers a permanent 422 "State Too Large" instead of a retryable 500. That seal comes after the callback's save, so the instance stays `processing` as before, now with a reason in the engine. | `TestSealRefusesStateTooLargeWhenEscaped`, `TestEscapedLen` |
+| PP-8 | `bpmn.go` matches elements by namespace: `bpmnDefinitions` has an `XMLName` in the BPMN namespace, every BPMN element tag names it and the Altinn extension elements name `http://altinn.no/process`. Child elements of the process in other namespaces are skipped, and attributes are read from `,any,attr` taking only unqualified ones. The one exception is `altinn:action`'s `type`: .NET declares it in the Altinn namespace (`AltinnAction.cs:50`) while every app writes it unqualified, so both forms are read, the unqualified one first. A pre-pass (`checkDocument`) requires the root to be `{BPMN}definitions`. | `TestParseProcessNamespaces` |
+| PP-9 | `checkDocument` refuses a second `bpmn:process` child of the root; `process` is decoded as a slice. A `bpmn:collaboration` beside one process is still accepted. | `TestParseProcessRefusesSecondProcessAndDuplicateAttributes` |
+| PP-10 | `checkDocument` refuses any element that repeats an attribute's expanded name, anywhere in the file, with the line number. | `TestParseProcessRefusesSecondProcessAndDuplicateAttributes` |
+| PP-11 | `parseProcess` builds `flowsFrom`, `gateways` and `tasks` maps (first id wins, as before), and `process.Model` indexes its tasks by id. `FlowsFrom` returns a copy. The chain test now takes about 11 times as long for 8 times the gateways. | `TestLongGatewayChainIsLinear` (2,000 vs 16,000 gateways: before 40 ms vs 2.5 s) |
+| PP-12 | The replay record stores `slices.Clone(created)`. | `TestFakeReplayCreatedIDsAreCopies` |
+| PP-13 | `Stamp` copies `New` and the events (with their `processInfo`, `Extra` and `relatedUser`) before writing, and gives each event its own copy of the user (`UserID`, `EndUserSystemID`, `Extra`). | `TestStampCopiesSharedState` |
+
+The BPMN changes were checked against every `process.bpmn` there is: the examples, `internal/testdata`,
+`internal/api/testdata/*`, `docs/m3-reference` and the 13 test apps in `altinn-studio/src/test/apps`. A dump of the
+parsed `Process` (elements, tasks with types, actions and PDF config, flows with conditions, gateways, first task)
+was byte-identical before and after for all of them. `TestParseProcessKnownFiles` keeps parsing them (the Studio apps
+when the checkout is beside this one).
+
+The two places where the fake was stricter than Storage are aligned:
+
+- **`expectedProcessStatus`** is lower-cased before it is compared, so `"Idle"` is accepted and `"PROCESSING"` while
+  idle is still a 409 (`TestFakeExpectedProcessStatusIgnoresCase`).
+- **Blob versions.** The fake's blob version ids now have Storage's form (a GUID's 16 bytes, base64url, 22 characters)
+  instead of `"v1"`. A malformed `expectedCurrentBlobVersion` is a 400 `expectedCurrentBlobVersion must identify a
+  blob version id.`, a well-formed one that differs is still a 412, and the value is trimmed as Storage trims it
+  ("malformed blob version" and "stale blob version" in `TestFakeMutationRefusals`).
+
+The five items above are P40 to P44 in `docs/dotnet-oddities.md`. The behaviour changes users may notice are
+rows in `docs/to-discuss.md`.

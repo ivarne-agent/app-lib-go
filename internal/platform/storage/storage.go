@@ -327,6 +327,9 @@ func (c *Client) UpdateProcessAndEvents(ctx context.Context, instanceID string, 
 	if err != nil {
 		return nil, err
 	}
+	if err := CheckProcessEvents(update.Events); err != nil {
+		return nil, err
+	}
 	update.Events = append([]instance.InstanceEvent(nil), update.Events...)
 	for i := range update.Events {
 		update.Events[i].InstanceID = instanceID
