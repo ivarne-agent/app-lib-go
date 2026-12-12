@@ -1,0 +1,688 @@
+# .NET app library behaviours that look odd or like bugs
+
+One list of behaviours of the .NET app library (Altinn.App.Core and Altinn.App.Api) that the Go port ran into and that
+look odd or wrong. It is meant for deciding, item by item, whether .NET should change. Some of these behaviours are
+mirrored in Go on purpose and some are not. Compiled on 2026-12-12 from the M0 to M2 notes and the reviews. Every item
+was checked again against the source.
+
+Sources and path conventions:
+
+- .NET: `Altinn/altinn-studio` at `c2519eb667`. Paths are relative to `src/App/backend/src/`.
+- Frontend: paths are relative to `src/App/frontend/src/` of the same commit.
+- Designer's C# model generator: paths are relative to `src/Designer/backend/src/DataModeling/`.
+- Go: paths are relative to this repository.
+- `Altinn.Common.PEP` (A2, A4, A5) is a NuGet package (5.0.0, `Directory.Packages.props:8`) and is not in the commit.
+  Those items were read in a vendored copy of `Altinn.Authorization.PEP` whose exact version is not known.
+
+Numeric claims were run on .NET 8, 10 and 11 in a scratch console app and on Node 24: `round` ties, -0, number
+formatting, `Enum.TryParse` and invariant-culture `Contains`.
+
+Each item has a one-line statement and a block with these lines:
+
+- `.NET:` where the behaviour is and what the code does.
+- `Shared test:` whether `testdata/expression-tests` (an unchanged copy of the shared frontend/backend tests, 824
+  files) pins the behaviour. The status is one of three:
+  - **enforced by shared test**: changing the behaviour is a contract change for both frontend and backend.
+  - **contradicted/disabled**: a test exists, but has `disabledFrontend` or `disabledBackend`.
+  - **no shared test**: the line says what was searched.
+  - Items outside expressions, the layout model and validation say "n/a".
+- `Frontend:` what the app frontend does, where it was found.
+- `Go port:` whether Go mirrors the .NET behaviour or differs, and how.
+- `Assessment:` whether it looks like a bug or only a quirk.
+
+`go test ./internal/sharedtests/ ./internal/expr/...` was green when this list was written.
+
+## Summary
+
+| ID | Area | Behaviour | Shared test | Go mirrors |
+| --- | --- | --- | --- | --- |
+| E1 | Expressions | `round` uses .NET `N` format: thousands separators, negative precision gives "N-5" | none | yes |
+| E2 | Expressions | `round` rounds exact ties to even (2.5 gives "2") | none | yes |
+| E3 | Expressions | Decimal arithmetic can return -0, so `equals(plus(-5,5), 0)` is false | none | yes |
+| E4 | Expressions | Numbers as text use .NET exponent form (`1E-05`, `1E+17`) | none | yes |
+| E5 | Expressions | Numeric and comma-separated function names parse (`"1"` is `dataModel`) | none | no |
+| E6 | Expressions | An unknown function parses and fails only when evaluated; the frontend falls back to the default | message only (invalid/, functions/unknown/) | yes |
+| E7 | Expressions | String functions compare with the invariant culture, not ordinally | none | no |
+| E8 | Expressions | `stringSlice` with end before start throws ArgumentOutOfRangeException | none | yes |
+| E9 | Expressions | `formatDate` `a` gives AM for 12:00-12:59 | none | yes |
+| E10 | Expressions | `formatDate` `H`, `m`, `s` give "" at zero | none | no |
+| E11 | Expressions | `formatDate` has no quoting; unknown letters are copied literally | none | yes |
+| E12 | Expressions | A timestamp without offset is read in the server's local zone | none | no |
+| E13 | Expressions | An object or array as text escapes non-ASCII (`å`) | none | no |
+| E14 | Expressions | `gatewayAction` and `language` ignore extra arguments | none | yes |
+| L1 | Layout | Mutually dependent `hidden` expressions or `text` variables overflow the stack | none | no |
+| L2 | Layout | Layouts are parsed into components on every use, so a semantic error appears at the first request | timing not tested | no |
+| V1 | Expression validation | A field whose value is null is skipped (the frontend validates it) | contradicted/disabled (`ignore-value-null.json`) | yes |
+| V2 | Expression validation | Hidden check is a string prefix: hidden `form.name` also hides `form.nameExtra` | none | yes |
+| V3 | Expression validation | Validates every field in the data, also fields no component shows | none | yes |
+| V4 | Expression validation | `validation.json` is parsed on every validation run; config errors appear then | none | no |
+| V5 | Expression validation | A definition can only `ref` a definition earlier in the file | none | yes |
+| R1 | Required | A whitespace-only string is empty (the frontend: filled) | none | yes |
+| R2 | Required | Every binding of a required component is checked (the frontend: only `simpleBinding` for option components) | none | yes |
+| R3 | Required | `componentTitle` is left out when the title is an expression (TODO in code) | none | yes |
+| S1 | DataAnnotations | `code`, `description` and `customTextKey` are all the English attribute message | n/a | no |
+| S2 | DataAnnotations | `[Required]` is generated only for value types | n/a | no |
+| S3 | DataAnnotations | `pattern` must match the whole value; the frontend searches | n/a | no |
+| S4 | DataAnnotations | The generator adds checks that are not in the schema; the gMonth and gDay regexes are malformed | n/a | no |
+| S5 | DataAnnotations | `totalDigits` is enforced by .NET only | n/a | yes |
+| S6 | DataAnnotations | `enum`, `const`, `maxItems`, `exclusiveMinimum`/`exclusiveMaximum`, `multipleOf` and `format*` are not enforced | n/a | no |
+| S7 | DataAnnotations | A schema `errorMessage` never reaches the attribute | n/a | no |
+| T1 | Texts | A text resource whose value is null translates to its key | none | no |
+| A1 | API/other | `AuthorizeActions` on PDP failure returns an empty map, then KeyNotFoundException (500) | n/a | no |
+| A2 | API/other | A `urn:altinn:resource` claim is stored in the party id slot | n/a | yes |
+| A3 | API/other | Multi-decision: echoed actions that were never requested become true | n/a | yes |
+| A4 | API/other | An unparsable authentication level obligation throws (500) | n/a | no |
+| A5 | API/other | PDP null response: 403 in controllers, 500 in the policy handler | n/a | no |
+| A6 | API/other | `GET api/jsonschema/{unknown}` is a 500 | n/a | no |
+| A7 | API/other | JSON resources are returned as `Ok(string)`, so the content type depends on negotiation | n/a | partly |
+| A8 | API/other | Option files are deserialized per request | n/a | no |
+| A9 | API/other | Party lookup at instantiation: the 401 branch is dead; every failure is a 404 that echoes the error | n/a | no |
+| A10 | API/other | CSRF is checked only for the `AltinnStudioRuntime` cookie | n/a | no |
+| A11 | API/other | A binary data element without a file name is served inline with its stored content type | n/a | yes |
+
+Totals:
+
+- Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 7, Texts 1,
+  API/other 11. That is 43 in all.
+- Shared tests:
+  - None enforces an odd behaviour in full.
+  - E6 is pinned only in its error message.
+  - V1 has a test that is disabled for the frontend.
+  - The other expression, layout and validation items have no shared test.
+
+## Expressions
+
+### E1. `round` formats with .NET `N`: thousands separators, and a negative precision is literal text
+
+- `.NET:` `Altinn.App.Core/Internal/Expressions/ExpressionEvaluator.cs:649-670`,
+  `number.ToString($"N{precision}", CultureInfo.InvariantCulture)` (669).
+  - `["round", 1234567.891, 2]` gives "1,234,567.89".
+  - `["round", 2.5, -5]` gives "N-5".
+  - `["round", -3.2, -5]` gives "-N-5".
+- `Shared test:` no shared test. `evaluation/functions/round/` has 12 files, all with values under 10 and precision
+  null, 0 or 2.
+- `Frontend:` `features/expressions/expression-functions.ts:622-626` uses `toFixed`.
+  - There is no separator: "1234567.89".
+  - A negative precision throws a RangeError.
+- `Go port:` mirrors (`internal/expr/round.go`; `internal/expr/eval_test.go:225,229-230`).
+- `Assessment:` a bug. A function named `round` that returns a number with grouping separators cannot be read back as
+  a number (`ParseNumber` rejects the comma), and it disagrees with the frontend.
+
+### E2. `round` rounds exact binary ties to even
+
+- `.NET:` same line (669). Runs on .NET 8, 10 and 11 gave the same results:
+  - `2.5` with precision 0 gives "2".
+  - `-2.5` gives "-2".
+  - `0.125` with precision 2 gives "0.12".
+- `Shared test:` no shared test (same folder, no tie).
+- `Frontend:` `toFixed` rounds an exact tie away from zero: "3", "-3", "0.13" (Node 24).
+- `Go port:` mirrors (`internal/expr/round.go:66`; `internal/expr/eval_test.go:220-222`).
+- `Assessment:` a bug for users: the frontend shows "3" where the backend computes "2" for the same data.
+
+### E3. Decimal arithmetic can return negative zero
+
+- `.NET:` `ExpressionEvaluator.cs:915-919` (`Plus`) and `1122-1136` (`PerformArithmeticWithReducer`).
+  - The arithmetic runs in `decimal` and is cast back to `double`.
+  - `-5m + 5m` keeps the sign, so the result is the double -0. The same holds for `["minus", -5, -5]` and
+    `["multiply", -5, 0]`.
+  - `ToStringForEquals` writes it as "-0" (`ExpressionValue.cs:384`).
+  - So `["equals", ["plus", -5, 5], 0]` is false, and `concat` gives "-0".
+- `Shared test:` no shared test.
+  - The plus, minus and multiply cases that expect 0 never produce -0 in .NET, and the runners compare numbers by
+    value.
+  - No test passes an arithmetic result into `equals`, `notEquals` or `concat`.
+- `Frontend:` `expression-functions.ts:377-379` (decimal.js). `equals` casts numbers with `JSON.stringify`
+  (`features/expressions/index.ts:274`), which writes -0 as "0", so the frontend gives true.
+- `Go port:` mirrors (`internal/expr/decimal.go:13`; `internal/expr/eval_test.go:195`).
+- `Assessment:` a bug. A sum that cancels out to zero is "not equal to 0" only on the backend.
+
+### E4. Numbers as text use .NET's exponent form
+
+- `.NET:` `ExpressionValue.cs:384`, `Number.ToString(CultureInfo.InvariantCulture)`.
+  - This is used by `equals`, `concat` and the string functions.
+  - 0.00001 gives "1E-05", 1e17 gives "1E+17" and 1e21 gives "1E+21". A plain form is used only from 1E-04 to 1E+16.
+- `Shared test:` no shared test. A search for exponent-form expectations and large or small literals found only
+  exponent inputs to arithmetic (`divide`, `average`, `greaterThan` etc.), never a number turned into text.
+- `Frontend:` `JSON.stringify` (`features/expressions/index.ts:274`) gives "0.00001", "100000000000000000" and
+  "1e+21". So `["equals", 0.00001, "0.00001"]` is true in the frontend and false in .NET.
+- `Go port:` mirrors (`internal/expr/value.go:301` `FormatNumber`; `internal/expr/eval_test.go:186,314-319`).
+- `Assessment:` a quirk with a real disagreement. It is rarely hit (amounts are seldom that small or large).
+
+### E5. Numeric and comma-separated function names are accepted
+
+- `.NET:` `Altinn.App.Core/Models/Expressions/ExpressionConverter.cs:119-127` uses
+  `Enum.TryParse<ExpressionFunction>(name, ignoreCase: false, ...)`, which accepts numbers and comma lists.
+  - `"1"` is `dataModel` (`ExpressionFunction.cs:19-25`: `LITERAL_VALUE = -1`, `INVALID = 0`, then the functions).
+  - `"a, b"` is the bitwise OR of two members.
+  - `"99"` parses to an undefined value and then throws `UnreachableException` at evaluation
+    (`ExpressionEvaluator.cs:131`).
+- `Shared test:` no shared test.
+  - `functions/unknown/` and `invalid/` test unknown names, a wrong case and a non-string name, but no numeric name.
+- `Frontend:` the name must be a key of the function table; anything else is "Function "1" not implemented"
+  (`features/expressions/validation.ts:178`).
+- `Go port:` differs. These names are unknown functions.
+- `Assessment:` a bug (an artefact of `Enum.TryParse`), harmless in practice.
+
+### E6. An unknown function, or a wrong argument count, is found only when the expression is evaluated
+
+- `.NET:` the converter turns an unknown name into `INVALID` without an error (`ExpressionConverter.cs:103-107`). The
+  error comes at evaluation: `ExpressionEvaluator.cs:128-130`, "Function ... not implemented in backend".
+  - A layout or `validation.json` with such an expression loads fine.
+  - The error is a failed request (validation, PDF, process next) the first time that expression is evaluated, and
+    only if it is evaluated at all.
+- `Shared test:` enforced only in its message.
+  - `evaluation/invalid/func-not-implemented.json`, `invalid/wrong-function-capitalization.json` and
+    `functions/unknown/*.json` (3 files) expect `Function "<name>" not implemented`.
+  - No test says when the error is raised or what happens to the component.
+- `Frontend:` validates the expression before evaluating it.
+  - On an error it logs (`features/expressions/validation.ts:241-259`) and uses the property's default value
+    (`features/expressions/evaluateDescriptor.ts:33-35`), for example "not hidden".
+  - So the frontend shows the form, and the backend fails the request.
+- `Go port:` mirrors (`internal/expr/expr.go:31`, `internal/expr/eval.go:120-122`). The layouts and `validation.json`
+  are parsed at startup (`internal/api/validation.go`), but the function name is still only checked when evaluated.
+- `Assessment:` a quirk with a real disagreement. An app with a typo works in the browser and fails on the server.
+  Checking names at load time would be a small, safe change.
+
+### E7. String functions compare with the invariant culture
+
+- `.NET:` `ExpressionEvaluator.cs`:
+  - `contains` (317), `endsWith` (513), `startsWith` (534) and `stringIndexOf` (582) use
+    `StringComparison.InvariantCulture`.
+  - `commaContains` (555) uses `StringComparer.InvariantCulture`.
+  - `stringReplace` (601) uses `StringComparison.InvariantCulture`.
+  - A soft hyphen and NUL are ignored, and a combining sequence equals its precomposed form. On .NET 11, `"abc"`
+    contains `"a­b"`, and `"abc".IndexOf("­")` is 0.
+  - `equals` is ordinal (`ExpressionEvaluator.cs:984`), so `contains(a, b)` can be true where `equals(a, b)` is false.
+- `Shared test:` no shared test. `contains/case-sensitivity.json` and `startsWith/case-sensitivity.json` pin case
+  sensitivity only, which both comparisons share. No test has an ignorable or combining character.
+- `Frontend:` ordinal `includes`, `startsWith`, `endsWith` and `indexOf` (`expression-functions.ts:705-729,753-768`).
+- `Go port:` differs. Go compares ordinally (`internal/expr/functions_string.go:12`).
+- `Assessment:` a bug. Culture-sensitive matching is not what a form rule expects, and the frontend disagrees.
+
+### E8. `stringSlice` with an end before the start throws a .NET exception
+
+- `.NET:` `ExpressionEvaluator.cs:604-647`.
+  - After clamping, `subject.Substring(start, end - start)` (646) gets a negative length.
+  - `["stringSlice", "hello", 3, 1]` throws `ArgumentOutOfRangeException`, not an expression error.
+- `Shared test:` no shared test. `stringSlice/end-before-start.json` (`"hello", 0, -8`) clamps the end to 0, which
+  equals the start, so its length is 0.
+- `Frontend:` `String.prototype.slice` gives "" (`expression-functions.ts:739-751`).
+- `Go port:` mirrors, with the .NET message (`internal/expr/eval_test.go:164`).
+- `Assessment:` a bug (a missing clamp of `end` to `start`).
+
+### E9. `formatDate` token `a` treats 12:00-12:59 as AM
+
+- `.NET:` `Altinn.App.Core/Internal/Expressions/UnicodeDateTimeTokenConverter.cs:106-107`,
+  `when.Value.Hour <= 12 ? "AM" : "PM"` (and "a.m."/"p.m." for nb and nn).
+- `Shared test:` no shared test. `formatDate/valid-lowercase-a-{en,nb,nn,noLanguage}.json` use 05:06 and 15:06 only.
+- `Frontend:` `utils/dateUtils.ts:71,133` uses `Intl.DateTimeFormat('en', {hour12: true})`, which gives PM for
+  12:30.
+- `Go port:` mirrors (`internal/expr/datefmt/format.go:55-63`; `format_test.go:56,58`).
+- `Assessment:` a bug (off by one: should be `< 12`).
+
+### E10. `formatDate` single-letter `H`, `m` and `s` give an empty string at zero
+
+- `.NET:` `UnicodeDateTimeTokenConverter.cs:116`, `converted.TrimStart('0')` on the two-digit value. Midnight with
+  `H` gives "", and `m` at :00 gives "".
+- `Shared test:` no shared test. `formatDate/valid-uppercase-h.json` uses 05. No single-letter `m` or `s` test has a
+  zero value.
+- `Frontend:` `utils/dateUtils.ts:116` strips one leading zero from `H`, giving "0". `m` and `s` come from
+  `Intl.DateTimeFormat` with `minute: 'numeric'`, which gives "0" (Node 24).
+- `Go port:` differs on purpose: "0" (`internal/expr/datefmt/format.go:77-83`).
+- `Assessment:` a bug.
+
+### E11. `formatDate` has no quoting, and unknown letters are copied literally
+
+- `.NET:` `UnicodeDateTimeTokenConverter.cs:87-145`.
+  - The pattern is cut into runs of one letter.
+  - A run without a mapping, including `'`, is appended as it is (139).
+  - A known letter inside quotes is still formatted, so `"'at' HH"` becomes `'AMt' 05`.
+  - `uuu` maps to `yyy` (33), unlike `u`, `uu` and `uuuu` (`yyyy`).
+- `Shared test:` no shared test. No `formatDate` file has a quote or an unsupported letter.
+  `valid-lowercase-uuu.json` expects "2023", which both mappings give for a four-digit year.
+- `Frontend:` `utils/dateUtils.ts:52-76` splits on non-alphanumerics. An unknown token becomes `Unsupported: ...`, which
+  `formatDate` turns into an error (`expression-functions.ts:611-613`).
+- `Go port:` mirrors (`internal/expr/datefmt/doc.go:13`).
+- `Assessment:` a quirk. LDML quoting is standard, and the two sides disagree (literal output against an error).
+
+### E12. A timestamp without an offset is read in the server's local time zone
+
+- `.NET:` `UnicodeDateTimeTokenConverter.cs:184-190`, `DateTimeOffset.TryParse(..., DateTimeStyles.RoundtripKind)`.
+  - A value without an offset gets the machine's offset.
+  - On a machine in Europe/Oslo, `2023-03-26T02:30:00`, which does not exist there, gives `+01:00` without an error.
+  - This matters only for comparisons (`isBefore` etc.) of two offset-less values across a DST change.
+  - The result depends on the host's TZ setting.
+- `Shared test:` no shared test (no DST case in `compare-*`).
+- `Frontend:` treats them as browser-local, and refuses to compare a local timestamp with a zoned one, as .NET does
+  (`expression-functions.ts:1120-1126`).
+- `Go port:` differs. It uses UTC wall clock (`docs/m2-expressions-notes.md` section 3, Dates).
+- `Assessment:` a quirk. The result depends on the host, which is unusual for a server.
+
+### E13. An object or array as text escapes non-ASCII
+
+- `.NET:` `ExpressionValue.cs:385-386`, `JsonSerializer.Serialize(this)` with the default encoder. `{"a":"blåbær"}`
+  becomes `{"a":"blåbær"}` in `concat`, in `equals` against a string, and in error messages.
+- `Shared test:` no shared test. `object/object.json` has non-ASCII, but compares the object as JSON, not as text.
+- `Frontend:` `JSON.stringify` keeps the characters.
+- `Go port:` differs. It writes UTF-8 unescaped.
+- `Assessment:` a quirk, rarely visible.
+
+### E14. `gatewayAction` and `language` ignore their arguments
+
+- `.NET:` `ExpressionEvaluator.cs:114-115` call the state without checking `args.Length`.
+- `Shared test:` no shared test. `language/*.json` and `gatewayAction/*.json` call them without arguments.
+- `Frontend:` both are declared with `args()` (`expression-functions.ts:159-162,223-226`), so an extra argument is a
+  validation error ("Expected 0 argument(s)").
+- `Go port:` mirrors (`internal/expr/eval.go:234`).
+- `Assessment:` a quirk. Every other function checks its argument count.
+
+## Layout model and hidden
+
+### L1. Mutually dependent `hidden` expressions, or `text` variables that refer to each other, overflow the stack
+
+- `.NET:` the hidden state is memoised only after it is computed.
+  - `Altinn.App.Core/Models/Expressions/ComponentContext.cs:93-104` sets `_isHidden` after `Component.IsHidden`
+    returns.
+  - A `component` lookup evaluates the target's hidden state (`ExpressionEvaluator.cs:276`).
+  - So A hidden by `["component", "b"]` and B hidden by `["component", "a"]` recurse without end.
+  - The same happens for a text variable with `dataSource: "text"` that points back
+    (`Altinn.App.Core/Internal/Texts/TranslationService.cs:252,317`, no depth limit).
+  - A StackOverflowException cannot be caught in .NET, so this ends the process, not just the request.
+- `Shared test:` no shared test. `context-lists/recursiveGroups/*` are nested groups, not cycles. No test has
+  mutually dependent hidden expressions or text resources.
+- `Frontend:` not checked.
+- `Go port:` differs. It returns an error, "the hidden expression of component X depends on itself"
+  (`internal/layout/context.go:139-146`), and limits text nesting to 32 levels (`internal/layout/text.go:10-27`).
+- `Assessment:` a bug. An app configuration mistake can crash the app process.
+
+### L2. Layouts are parsed into components on every use, so a semantic error shows at the first request, not at startup
+
+- `.NET:` at startup `Altinn.App.Core/Internal/App/AppFilesLoader.cs:153-165` checks only that every JSON file parses.
+  - Calculations are an exception: they are fully parsed at load (166-178).
+  - The layouts are turned into components on each `GetLayoutModelForFolder`
+    (`Altinn.App.Core/Implementation/AppResourcesSI.cs:194-212`), with `JsonDocument.Parse` and `PageComponent.Parse`
+    per page (273-274).
+  - A page that is listed but missing, both `$Pages.Order` and `$Pages.Groups`, a duplicate component id or a
+    malformed component fails then (`AppResourcesSI.cs:247-269`).
+  - Also: the parsed model is not cached, so every validation re-parses every page of every folder.
+- `Shared test:` no shared test of the timing. `invalid/two-components-same-id.json`, `invalid/two-groups-same-child.json`
+  and `invalid/group-missing-child.json` (`disabledFrontend`) pin the error message, not when it appears.
+- `Frontend:` parses the layouts when the form loads.
+- `Go port:` differs. It parses the layouts once at startup and refuses to start on an error
+  (`internal/api/validation.go`, `newValidators`).
+- `Assessment:` a quirk, plus a performance cost. Calculations already show that load-time parsing is the intended
+  direction.
+
+## Expression validation
+
+### V1. A field whose value is null is not validated
+
+- `.NET:` `Altinn.App.Core/Features/Validation/Default/ExpressionValidator.cs:173-176`,
+  `if (formDataWrapper.Get(resolvedField.Field) == null) return;` with the comment "Assume that the required
+  validator will catch empty fields."
+- `Shared test:` contradicted/disabled: `validation/ignore-value-null.json`.
+  - It has `disabledFrontend: true`.
+  - It has a rule with `condition: true` on `personer.navn`, where every row's value is null.
+  - It expects no issues.
+- `Frontend:` `features/validation/deriveValidationState.ts:104-152` (`getExpressionValidations`) evaluates the
+  condition whatever the value is. So the same rule shows three errors in the browser and none from the backend.
+- `Go port:` mirrors (`internal/validate/expression.go:324`).
+- `Assessment:` the two sides disagree, and the shared test records the disagreement instead of resolving it.
+  - Rules like "if X is checked, Y must be filled" (a condition on a null value) are silently backend-only no-ops.
+  - Whichever side is right, one of them has a bug.
+
+### V2. The hidden-field check is a plain string prefix
+
+- `.NET:` `ExpressionValidator.cs:126-133`,
+  `resolvedField.Field.StartsWith(d.Field, StringComparison.InvariantCulture)`.
+  - A hidden component bound to `form.name` also suppresses rules on `form.nameExtra`.
+  - A hidden `people[1]` also suppresses `people[10]` to `people[19]`.
+  - The prefix is needed for groups and rows, but there is no check for a `.` or `[` after it.
+- `Shared test:` no shared test.
+  - None of the 11 `validation/*.json` files has a field that is a string prefix of another.
+  - The .NET-only `Features/Validators/expression-validation-tests/backend/hidden-*.json` (copied to
+    `internal/sharedtests/testdata/dotnet-validation-backend/`) do not have one either.
+- `Frontend:` skips by the node's own hidden state (`deriveValidationState.ts:413`), not by path.
+- `Go port:` mirrors (`internal/validate/expression.go:361`).
+- `Assessment:` a bug.
+
+### V3. Every field in the data is validated, including fields no component shows
+
+- `.NET:` `ExpressionValidator.cs:118-123` expands each configured field over the data with `GetResolvedKeys`. It runs
+  the rules for every row unless a hidden component covers the field (V2).
+  - A field that is in the data model but not bound to any component is validated.
+  - A field on a page that is not in the page order is validated too.
+- `Shared test:` no shared test. In all 11 `validation/*.json` files every validated field is bound to a component.
+- `Frontend:` runs expression validations per component node for that node's bindings only
+  (`deriveValidationState.ts:104-112,303-308`). An unbound field is never validated in the browser.
+- `Go port:` mirrors (`internal/validate/expression.go:292-307`).
+- `Assessment:` likely a bug.
+  - `process/next` can be blocked by an error the user cannot see or fix in the form.
+  - A third-party or system-filled field is the typical case.
+
+### V4. `validation.json` is parsed on every validation run, so a configuration error appears only then
+
+- `.NET:`
+  - `ExpressionValidator.cs:90-95` reads the file for each data element at each validation.
+  - `ParseExpressionValidationConfig` (`375-440`, called at 116) resolves definitions and deserializes every rule
+    each time.
+  - An expression that does not parse, or a severity other than `error`, `warning`, `info` or `success`, throws then:
+    the first `PATCH`, `validate` or `process/next` fails, not startup. At load only JSON syntax is checked
+    (`AppFilesLoader.cs:153-165`).
+  - Two more effects of building the result before resolving it:
+    - The list entry of a field is created before its rules are resolved (420-424), so a field whose every rule was
+      skipped is still expanded over the data.
+    - A malformed field name still throws.
+- `Shared test:` no shared test.
+- `Frontend:` resolves the config once when the data model loads (`features/customValidation/customValidationUtils.ts:120`).
+- `Go port:` differs. It parses once at startup and fails there (`internal/validate/expression.go:57`,
+  `internal/api/validation.go`). What .NET only logs is collected in `Skipped()` and logged.
+- `Assessment:` a quirk with a cost: repeated parsing, and late failure of a broken app. It matches E6 and L2.
+
+### V5. A definition can only refer to a definition earlier in the file
+
+- `.NET:`
+  - `ExpressionValidator.cs:235` looks the `ref` up in the definitions resolved so far.
+  - A forward reference is logged ("Could not resolve reference ...") and the definition is dropped.
+  - The result depends on JSON property order.
+- `Shared test:` no shared test. `override.json`, `many-errors.json` and `many-errors-direct.json` use refs only from
+  `validations` to `definitions`.
+- `Frontend:` the same rule, with the log text "Make sure it is defined before it is referenced"
+  (`features/customValidation/customValidationUtils.ts:21-27`).
+- `Go port:` mirrors.
+- `Assessment:` a quirk that both sides share. Low priority.
+
+## Required validation
+
+### R1. "Empty" differs from the frontend: a whitespace-only string is empty in .NET
+
+- `.NET:` `Altinn.App.Core/Internal/Expressions/LayoutEvaluator.cs:154-158` treats as empty:
+  - null,
+  - `string.IsNullOrWhiteSpace`,
+  - an `ICollection` with `Count == 0`.
+- `Shared test:` no shared test. The shared tests have no Required validation (`validation/` is expression validation
+  only).
+- `Frontend:` `features/validation/nodeValidation/emptyFieldValidation.ts:30-36`.
+  - A value is filled when `String(value).length > 0` for a string, number or boolean.
+  - So `"  "` is filled.
+  - An object or a non-empty list counts as empty there.
+- `Go port:` mirrors .NET (`internal/validate/required.go:83-90`).
+- `Assessment:` a quirk. The two sides disagree: a user who types a space sees no error and is then stopped at
+  `process/next`.
+
+### R2. Every binding of a required component is checked
+
+- `.NET:` `LayoutEvaluator.cs:151` loops over all `DataModelBindings`. For an option component that includes `label`
+  and `metadata`.
+- `Shared test:` no shared test (as R1).
+- `Frontend:` checks only `simpleBinding` (`validateEmptyFieldOnlyOneBinding`) for Dropdown, RadioButtons,
+  LikertItem, PersonLookup, OrganizationLookup and BrokerFileTransfer (`layout/*/index.tsx`, for example
+  `layout/Dropdown/index.tsx:58-60`). Checkboxes, MultipleSelect, List and ImageUpload have their own checks.
+- `Go port:` mirrors (`internal/validate/required.go:66`).
+- `Assessment:` a bug. A required Dropdown with an empty `label` binding fails `process/next` with no error shown in
+  the form.
+
+### R3. `componentTitle` is left out when the title is an expression
+
+- `.NET:` `LayoutEvaluator.cs:164-173`. A non-literal `title` reaches `// TODO: consider evaluating the expression and
+  translate the result`, and the parameter stays null.
+- `Shared test:` no shared test.
+- `Frontend:` evaluates the title for its own required message.
+- `Go port:` mirrors (`internal/validate/required.go:27`).
+- `Assessment:` a known gap (the TODO), not a bug.
+
+## Schema and DataAnnotations validation
+
+These concern the `DataAnnotations` validator: MVC model validation on the C# model that Designer generates. The Go
+port replaces it with JSON Schema validation that follows the frontend (`docs/m2-schema-validation-notes.md`).
+"Go mirrors" is therefore "no" except where noted.
+
+### S1. `code`, `description` and `customTextKey` are all the English attribute message
+
+- `.NET:` `Altinn.App.Core/Features/Validation/Helpers/ModelStateHelpers.cs:48,51,52` set all three to the message,
+  for example "The field X must be between A and B."
+  - Severity comes from configurable prefixes (`GeneralSettings` soft, fixed, info and success prefixes), which are
+    stripped (62-102).
+- `Shared test:` n/a.
+- `Frontend:` uses `customTextKey` as a text key, with the fallback `description || code || customTextKey`
+  (`features/validation/backendValidation/backendValidationUtils.ts:189-196`). The user sees the raw English sentence
+  in every language.
+- `Go port:` differs. `code` is the keyword, and the text is in nb, nn or en.
+- `Assessment:` a bug for a Norwegian user. A message is used as a key.
+
+### S2. `[Required]` is generated only for value types
+
+- `.NET (Designer):` `Converter/Csharp/JsonMetadataToCsharpConverter.cs:246-249` (also 221-224 with the comment
+  `// Why [Required] only on value types?`, and 419-422).
+  - A property that is required and not nillable (or has `minItems` > 0) gets `[Required]` only if it is int,
+    decimal, bool, DateTime and similar.
+  - It is never added for a string, an object or a list.
+  - The value-type property is emitted nullable (`int?`, 253), so the attribute does fire on null.
+- `Shared test:` n/a.
+- `Frontend:` drops the schema `required` keyword. Required is left to the layout's `required`.
+- `Go port:` differs. There is no issue for `required` (layout `required` only, as the frontend).
+- `Assessment:` an inconsistency that the generator's own comment questions: an empty required string passes and an
+  empty required number fails.
+
+### S3. `pattern` must match the whole value
+
+- `.NET (Designer):` `JsonMetadataToCsharpConverter.cs:484-485,515-516` copy `pattern` into
+  `[RegularExpression(@"...")]` without anchors.
+  - The BCL `RegularExpressionAttribute` accepts only a match that starts at 0 and covers the whole string. This is
+    from the BCL documentation; it was not read in this repository.
+- `Shared test:` n/a.
+- `Frontend:` Ajv tests the pattern unanchored, as JSON Schema specifies.
+- `Go port:` differs. It is unanchored, as Ajv.
+- `Assessment:` a bug against the JSON Schema meaning. A pattern without `^...$` is stricter on the backend.
+
+### S4. The generator adds checks that are not in the schema; two of its regexes are malformed
+
+- `.NET (Designer):` `JsonMetadataToCsharpConverter.cs:571-628`, applied when the schema has no range (445-450).
+  - `[Range]` for `@xsdType` integer types: Int32 or Int64 bounds; `positiveInteger` at least 1, and so on
+    (630-657).
+  - Regexes for gYear, gYearMonth, gMonth, gDay, time, duration and date.
+  - gMonth `^0[1-9]|1[0-2]$` (596) and gDay `^0[1-9]|[1,2][0-9]|3[0,1]$` (600) anchor only the outer alternatives, and
+    use `[1,2]` and `[0,1]`, which also match a comma (so "3," passes as a gDay).
+- `Shared test:` n/a.
+- `Frontend:` none of these checks exist.
+- `Go port:` differs. They are not made (`docs/m2-schema-validation-notes.md` section 4, ".NET" row d).
+- `Assessment:` the range checks are a deliberate quirk. The two regexes are bugs, masked partly by the whole-value
+  match of S3.
+
+### S5. `totalDigits` is enforced only by .NET
+
+- `.NET (Designer):` `JsonMetadataToCsharpConverter.cs:495-506` and `Utils/RestrictionsHelper.cs:29,36` build a
+  `[RegularExpression]` from `totalDigits`.
+- `Shared test:` n/a.
+- `Frontend:` Ajv ignores the keyword. There is no `totalDigits` anywhere in `src/App/frontend/src`.
+- `Go port:` mirrors .NET: it is enforced, so `process/next` keeps rejecting what the frontend accepts.
+- `Assessment:` a quirk with a real disagreement: an error appears only after submit.
+
+### S6. Many schema keywords are not enforced by .NET
+
+- `.NET (Designer):` the generator writes attributes for these keywords only:
+  - `minLength` and `maxLength` (461-469),
+  - `minimum`/`maximum` (or `minInclusive`/`maxInclusive`) (470-474),
+  - `pattern`,
+  - `totalDigits`,
+  - `readOnly` (`[BindNever]`, 440-443),
+  - `required`/`minItems` (S2).
+  - `exclusiveMinimum` and `exclusiveMaximum` are collected (`Converter/Metadata/MetamodelRestrictionUtils.cs:26-27`)
+    but never read.
+  - `enum`, `const`, `maxItems`, `multipleOf`, `format` and the `format*` limits have no mapping.
+- `Shared test:` n/a.
+- `Frontend:` enforces all of them through Ajv.
+- `Go port:` differs. It enforces them, as the frontend does.
+- `Assessment:` a gap. A client other than the app frontend (API, system user) can store values the schema forbids.
+
+### S7. A schema `errorMessage` never reaches the C# attribute
+
+- `.NET (Designer):` `JsonMetadataToCsharpConverter.cs:433-436` would add `ErrorMessage = "..."` from
+  `element.Texts`. Nothing in `DataModeling` fills `Texts` (`ElementMetadata.cs:20,94`).
+- `Shared test:` n/a.
+- `Frontend:` uses `errorMessage` as the text key (`features/validation/schemaValidation/SchemaValidation.tsx:72-73`).
+- `Go port:` differs. It uses `errorMessage` as `customTextKey`, as the frontend does.
+- `Assessment:` dead code in the generator. Low priority.
+
+## Texts
+
+### T1. A text resource whose value is null translates to its key
+
+- `.NET:`
+  - `Altinn.App.Core/Internal/Texts/TranslationService.cs:202-222` returns null for a null `value`.
+  - `Altinn.App.Core/Internal/Expressions/LayoutEvaluatorState.cs:371` turns null into the key.
+  - So `text`, `pageName` and `componentTitle` show `some.key`.
+- `Shared test:` no shared test. No `text/*.json` file has a null value.
+- `Frontend:` not checked.
+- `Go port:` differs. A null value reads as "" (`internal/layout/data.go:40`, `internal/layout/text.go:33`).
+- `Assessment:` a quirk. "Missing" and "explicitly null" look the same to the user.
+
+## API and other
+
+### A1. `AuthorizeActions` on a PDP failure returns an empty map, and the caller then crashes
+
+- `.NET:`
+  - `Altinn.App.Core/Infrastructure/Clients/Authorization/AuthorizationClient.cs:184-190` returns
+    `new Dictionary<string, bool>()`.
+  - `Altinn.App.Core/Internal/Auth/AuthorizationService.cs:125` indexes it, `authDecisions[action.Value]`, which
+    throws KeyNotFoundException. That is a 500 from the process state enricher.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. Every requested action is false, and `ErrPDPUnavailable` is returned
+  (`internal/authorization/authorizer.go:69-85`).
+- `Assessment:` a bug. The single-action call returns false for the same failure (`AuthorizationClient.cs:166`).
+
+### A2. A `urn:altinn:resource` claim is put in the party id slot
+
+- `.NET (Altinn.Common.PEP):` `Helpers/DecisionHelper.cs:287-295`. The `IsResourceClaim` branch assigns
+  `partyIdAttribute = CreateXacmlJsonAttribute(AltinnXacmlUrns.ResourceId, ...)`.
+  - A later party id claim overwrites it.
+  - The resource id identity can never be sent on its own.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/authorization/subject.go:173-174`, "// .NET quirk").
+- `Assessment:` a bug (wrong variable name). Narrow impact.
+
+### A3. Multi-decision: echoed actions that were never requested become true
+
+- `.NET:` `Altinn.App.Core/Helpers/MultiDecisionHelper.cs:69-71`, `actions[attribute.Value] = true;`, adds keys the
+  request did not have.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/authorization/decision.go:160-175`).
+- `Assessment:` a quirk. Callers read only requested keys.
+
+### A4. An authentication level obligation that is not an integer throws
+
+- `.NET (Altinn.Common.PEP):` `Helpers/DecisionHelper.cs:685` (also 693, 703, 719) use `Convert.ToInt32(...)`. A value
+  like "abc" or "3.0" throws FormatException, which is a 500.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It denies and reports the raw value as the required level
+  (`internal/authorization/decision.go:117-127`).
+- `Assessment:` a robustness quirk. It fails closed, and only a broken policy triggers it.
+
+### A5. A null PDP response is a 403 in the controllers and a 500 in the policy handler
+
+- `.NET:` the controllers' `AuthorizeAction` goes through `AuthorizationClient.cs:160-166` and returns false, which is
+  a 403.
+  - `Altinn.Common.PEP` `Authorization/AppAccessHandler.cs:54-57` (and `ResourceAccessHandler.cs:56`) throw
+    `InvalidOperationException("PDP returned null-response")`, which is a 500. These handlers serve the `Instance*`
+    policies.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. There is one path: a denied `Decision` plus `ErrPDPUnavailable`, which handlers map to 403
+  (`internal/authorization/authorizer.go:14-16`).
+- `Assessment:` an inconsistency. Both fail closed.
+
+### A6. `GET api/jsonschema/{unknown}` is a 500
+
+- `.NET:` `Altinn.App.Core/Implementation/AppResourcesSI.cs:89-91` throw `FileNotFoundException`.
+  `Altinn.App.Api/Controllers/ResourceController.cs:33` does not catch it.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It answers a 404 problem (`internal/api/resources.go:97-102`).
+- `Assessment:` a bug (an unknown id is a client error).
+
+### A7. JSON resources are returned as `Ok(string)`
+
+- `.NET:` `Altinn.App.Api/Controllers/ResourceController.cs`:
+  - jsonschema (34), layouts (67), layoutsettings (83), footer (121) and validationconfig (137) return the JSON as a
+    string.
+  - There is no `[Produces]`, so MVC negotiation picks `text/plain`, or a JSON-quoted string for
+    `Accept: application/json`.
+- `Shared test:` n/a.
+- `Frontend:` reads the body as text and parses it, so it works.
+- `Go port:` partly mirrors.
+  - It returns the JSON unquoted as `text/plain` for jsonschema, layouts, layoutsettings and footer.
+  - It returns `application/json` for validationconfig (`internal/api/resources.go:13-15,103-153`).
+  - `docs/m0-runtime-notes.md` says `application/json` for all five. That note is out of date.
+- `Assessment:` a quirk. A JSON client that sends `Accept: application/json` gets double-encoded JSON.
+
+### A8. Option files are deserialized per request
+
+- `.NET:`
+  - JSON syntax is checked at load (`AppFilesLoader.cs:153-165`).
+  - `Altinn.App.Core/Features/Options/AppOptionsFileHandler.cs:27-32` deserializes into `List<AppOption>` on every
+    call.
+  - A file with valid JSON but the wrong shape fails only at `GET api/options/{id}`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It parses at load (`internal/appfiles/files.go:155-158`, `documents.go:178-186`).
+- `Assessment:` a quirk, the same pattern as L2 and V4.
+
+### A9. Party lookup at instantiation: the 401 branch is dead, and every failure is a 404 that echoes the error
+
+- `.NET:`
+  - `Altinn.App.Api/Controllers/InstancesController.cs:434-444` returns 403 only for a `ServiceException` with 401.
+  - `LookupParty` (1915-2018) wraps every failure in `ServiceException(BadRequest, ...)`, so the 401 branch cannot be
+    reached.
+  - The response is `NotFound($"Cannot lookup party: {message}")` with the inner exception text, including the
+    Register body and the SSN or org number.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. A 401 gives 403 and other failures give 404 (`docs/review/c-verified.md:44-47`; not re-checked
+  in code).
+- `Assessment:` a bug (dead branch and information leak).
+
+### A10. CSRF is checked only when the `AltinnStudioRuntime` cookie is present
+
+- `.NET:` `Altinn.App.Api/Infrastructure/Filters/ValidateAntiforgeryTokenIfAuthCookieAuthorizationFilter.cs:77-79`
+  validates only when that cookie exists.
+  - A request authenticated by the `.ALTINNTOKEN` cookie is never CSRF-checked.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It checks for both cookies (`internal/api/csrf.go:92-99`).
+- `Assessment:` a security gap if `.ALTINNTOKEN` is ever sent to the app. Exploitability is not shown
+  (`docs/review/b-verified.md`, B1).
+
+### A11. A binary data element without a file name is served inline with its stored content type
+
+- `.NET:` `Altinn.App.Api/Controllers/DataController.cs:907`,
+  `File(dataStream, dataElement.ContentType, dataElement.Filename)`. `Content-Disposition: attachment` is sent only
+  when there is a file name, so a stored `text/html` without one renders in the app's origin.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/api/data.go:331-334`).
+- `Assessment:` an unsafe pattern (stored XSS), limited by which content types Storage and the data type accept
+  (`docs/review/b-verified.md`, B6).
+
+## Dropped candidates
+
+- "A group binding that is not a list counts the characters of a string"
+  (`docs/m2-expressions-notes.md`, Layout): refuted.
+  - The live path `IFormDataWrapper.GetRowCount` (`Altinn.App.Core/Internal/Data/IFormDataWrapper.cs:273-281`) counts
+    only `ICollection<T>`, and a string gives null, so 0 rows.
+  - Only the unused `DataModelWrapper.GetModelDataCount` (`Altinn.App.Core/Helpers/DataModel/DataModelWrapper.cs:39-52`)
+    would count characters.
+- `and`, `or` and `if` do not short-circuit: the frontend evaluates every argument as well, so it is shared behaviour
+  and not odd.
+- The dead code in `ReferenceComponent.ClaimChildren` and `GetFormDataWrapper` (`docs/m2-expressions-notes.md`) is not
+  a behaviour.
+- "Options are parsed per request" (`docs/review/b-verified.md`, B15) is narrowed to A8: at `c2519eb667` JSON syntax is
+  checked at load.
+
+## How to add to this list
+
+Add an item under its area with the next free id, fill in all five lines after checking the .NET source at the
+commit in the introduction, and add a row to the summary table and to the totals.
