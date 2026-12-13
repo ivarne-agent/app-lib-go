@@ -27,10 +27,10 @@ Things found or decided while the owner was away, collected in one place. Each l
 
 ## Strange things
 
-- [`dotnet-oddities.md`](dotnet-oddities.md): 145 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
+- [`dotnet-oddities.md`](dotnet-oddities.md): 149 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
   what the frontend does and what the Go port does. The frontend/backend differences in expressions and validation are reported as
   [altinn-studio#22545](https://github.com/Altinn/altinn-studio/issues/22545). Not reported anywhere yet: calculations (C1 to C10), the
-  process and workflow engine (P1 to P56), data annotations (S1 to S8), API and authorization (A1 to A38), Maskinporten (M1 to M7) and the
+  process and workflow engine (P1 to P56), data annotations (S1 to S8), API and authorization (A1 to A42), Maskinporten (M1 to M7) and the
   frontend (F1). M1 looks like a real security bug (the whole Maskinporten response body, possibly with the token, goes into an exception
   message) and should be reported first.
 - A code rotation can fail callbacks for good: a replica that has not read the new codes file answers 401, and the engine treats 401 as

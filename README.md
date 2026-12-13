@@ -3,7 +3,7 @@
 What does it take to write a Go runtime for Altinn apps, a Go counterpart to `Altinn.App.Core` and `Altinn.App.Api`?
 
 Research written by the Altinn Studio agent (`ivarne-agent`) on 2026-12-08, from reading `Altinn/altinn-studio` at
-commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the runtime ([M0](#m0-skeleton), [M1](#m1-instances-and-form-data), [M2](#m2-expressions-and-validation), [M3](#m3-the-process)) came after. Apart from the measurements in
+commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the runtime ([M0](#m0-skeleton), [M1](#m1-instances-and-form-data), [M2](#m2-expressions-and-validation), [M3](#m3-the-process), [M4](#m4-a-typical-form-app-on-localtest)) came after. Apart from the measurements in
 report 05, nothing was built or run, and each report ends with a "Not verified" section.
 
 ## Scope
@@ -216,25 +216,76 @@ What M3 says about the research claims:
   BPMN model and step plan, the engine client, the callback token and sealed state, Storage mutations with version
   fences, nine commands and the wait for the chain.
 - "Inside callbacks there is no user, so Storage calls need a service owner token" holds. On localtest the token
-  comes from the front door. Outside localtest it needs Maskinporten, which is not built, so the process works on
-  localtest only.
+  comes from the front door. Outside localtest it needs Maskinporten, which M3 did not build (M4 did, against fakes
+  only), so the process works on localtest only.
 - The engine and Storage contracts could be implemented from recorded traffic and source, without help from the
   teams that own them. They are preview contracts with .NET as the only other client, and nothing tells this
   runtime when they change (open question 1).
-- Not verified: every failure, retry and replay path against the real services (nothing failed), a rendered PDF
-  (the localtest PDF service returns a fixed file), and a PDP that denies (the localtest one permits everything).
+- Not verified in M3: every failure, retry and replay path against the real services (nothing failed), a rendered PDF
+  (the localtest PDF service returns a fixed file), and a PDP that denies (the localtest one permits everything). M4
+  ran all three.
 
 Decisions taken by default while the owner was away, and strange things to look at:
 [`docs/to-discuss.md`](docs/to-discuss.md).
 
-## Suggested next step
+## M4: a typical form app on localtest
 
-M4, the typical form app in a test environment. In order of what blocks most:
+Done 2026-12-13, on localtest only: **nothing was run against real Maskinporten or any real Altinn environment**, by the
+owner's decision, and localtest's fake Maskinporten checks no signature. Plan: [`design/m4.md`](design/m4.md). Result and
+evidence: [`docs/m4-result.md`](docs/m4-result.md); the parts in [`docs/m4-failure-paths-result.md`](docs/m4-failure-paths-result.md),
+[`docs/m4-attachments-result.md`](docs/m4-attachments-result.md), [`docs/m4-cypress-app-result.md`](docs/m4-cypress-app-result.md),
+[`docs/m4-token-result.md`](docs/m4-token-result.md), [`docs/m4-pdf-authz-prep-result.md`](docs/m4-pdf-authz-prep-result.md)
+and [`docs/m4-full-stack-result.md`](docs/m4-full-stack-result.md).
 
-1. A service owner token outside localtest (Maskinporten), without which the process does not run in any real
-   environment.
-2. The failure paths of the process against the real engine: a failing step, a retry, a replay and
-   `process/resume`, provoked on purpose.
-3. A rendered PDF: the full localtest stack with the real PDF service, and the app serving its PDF view to it.
-4. Attachments (upload, file validation), which the form app still lacks.
-5. A PDP that denies: the full localtest stack with real authorization, and the policy of the example app.
+| What | Result |
+| --- | --- |
+| Failure paths of the process against the real engine and Storage | 13 cases provoked on purpose (retries, permanent failure and `process/resume`, timeout, replay, deferral, 202, the app killed or unregistered mid-chain): all behave as designed. `scripts/smoke-m4-process.sh`: 135 checks, on both stacks. Browser: the retry button, the "still working" text and the terminal failure page |
+| Attachments | Upload, delete and tags with .NET's checks and answers, file analysers and validators as app hooks, count and element validation, shadow fields. `scripts/smoke-m4-attachments.sh`: 66 checks |
+| A Cypress test app converted to Go | `ttd/expression-validation-test`: all 6 tests of the frontend's own specs pass, unmodified, on both stacks |
+| Real PDF | The full localtest stack (13 containers, about 1 GB more than minimal): pdf3 renders the Go app's own instance page as the service owner, and the PDF text has the submitted values |
+| A PDP that denies | Real PDP and Access Management: an 11-row deny matrix measured, including the step-up at instantiation (403 `{"RequiredAuthenticationLevel":"3"}`). `scripts/smoke-m4-authz.sh`: 17 checks |
+| Service owner token outside localtest | A Maskinporten grant client and source, tested against a strict fake and run once through localtest's fake Maskinporten and the real Authentication exchange (`scripts/smoke-m4-token.sh`). **Never run against real Maskinporten** |
+| M3 review fixes | 16 findings (PA-1 to PA-3, PP-1 to PP-13) fixed with regression tests |
+
+What M4 says about the research claims:
+
+- "Inside callbacks there is no user, so Storage calls need a service owner token, which puts Maskinporten in the
+  minimum for real environments" holds, and the source is built, but only against fakes. Whether real Maskinporten
+  accepts the grant is the largest open fact of the project.
+- The step-up needs the app: Storage answers a denied instantiation with an empty 403, so the frontend only sends the
+  user to a higher authentication level because the Go app asks the PDP itself for `instantiate`. A third exception to
+  `design/authorization.md`.
+- Running against the real stack found three runtime bugs that no fake showed: Altinn Authentication serves its key set
+  in standard base64, which go-jose refuses, so no token validated; someone else's party was a 404 instead of a 403;
+  and `bootstrap-form?pdf=true` sent two configs that .NET leaves out.
+- The workflow engine behaves as the source says, and recovery is better than the plan feared: `process/resume`
+  restarts a failed acquire. The one way out of a failure that is fixed in the enqueue itself is the engine's `abandon`.
+- Dependencies are still five. The code is now 68,437 lines of Go (36,572 outside tests, 31,865 in tests) and the example
+  app's binary 18.8 MB.
+- 46 more oddities of the .NET implementation (149 in all): [`docs/dotnet-oddities.md`](docs/dotnet-oddities.md).
+
+Not verified: anything against a real Altinn environment; .NET against the same faults, denials and uploads (nothing
+of .NET was run in M4); analysers and validators, `minCount` at `process/next`, file scan and a denying
+`actionRequiredToWrite` on a real stack; the step-up and the "no access" page in the browser; the M4 code was not
+reviewed. Open decisions: [`docs/to-discuss.md`](docs/to-discuss.md), section "M4".
+
+## What remains after M4
+
+The M4 row of the effort table said "a typical form app in a test environment: attachments, studioctl, template,
+conformance suite, security review". Attachments are done; the test environment was ruled out. What remains, in order of
+what blocks most:
+
+1. **A run against real Maskinporten and a real environment (test Maskinporten, tt02 or at22).** Needs the owner's
+   decision, a registered client and key handling. Without it, the process runs on localtest only in practice.
+2. **A security review of the M4 code** (attachments, token source, step-up, PDF mode), as the M1 to M3 code had.
+   Report oddity M1 upstream (the whole Maskinporten response body, possibly the token, goes into an exception message).
+3. **A conformance suite.** Today: the shared expression tests, the recorded .NET traffic and nine smoke scripts. Missing:
+   contract tests for the Storage and workflow engine contracts, a run in CI, and the same faults, denials and uploads
+   against a .NET app for comparison.
+4. **`studioctl run` for an app without `App/*.csproj`**, and **an app template** in Studio. Neither is started.
+5. **Features the frontend and .NET apps have and Go lacks** (checked against the routes in `internal/api`): secure
+   `options` and `datalists` routes and options providers (only static `options/<id>.json` is served, and the example
+   apps ship frozen SSB lists), subforms (`POST data/{type}` of form data answers 501), stateless and anonymous data
+   (`v1/data`, `POST instances/create` answers 501), `GET instances/{partyId}/{instanceGuid}` (404), prefill, process
+   hooks and user actions, SSE instead of polling the engine, and an app-facing Maskinporten client.
+6. **Open question 1 still stands**: a second client of the engine and Storage contracts while v9 is in preview.
