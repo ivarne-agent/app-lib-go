@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"altinn.studio/app-lib-go/instance"
 	"altinn.studio/app-lib-go/validation"
@@ -62,10 +63,14 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 	layouts := s.files.Layouts(folder)
 	types, options := analyzeLayouts(layouts, defaultType)
 
+	// pdf is the bool query parameter, which ASP.NET binds ignoring case. A PDF render gets no validation and no
+	// validation or calculation config (FormBootstrapService.GetInstanceFormBootstrap and LoadInstanceDataModels).
+	pdf := strings.EqualFold(r.URL.Query().Get("pdf"), "true")
+
 	// Initial validation, as LoadAndPartitionInitialValidations: not for PDF, and only in a task.
 	byElement := map[string][]validation.Issue{}
 	var taskIssues []validation.Issue
-	if taskID := currentTaskID(in); taskID != "" && r.URL.Query().Get("pdf") != "true" {
+	if taskID := currentTaskID(in); taskID != "" && !pdf {
 		work := DataWork{Instance: in, TaskID: taskID, Language: r.URL.Query().Get("language"), Docs: docSource{s}}
 		work.Loader = s.newLoader(in, &work)
 		pairs, err := s.runValidation(r.Context(), work, validationRequest{onlyIncremental: new(true)})
@@ -121,7 +126,7 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 			if len(files.JSONSchema) > 0 {
 				info.Schema = files.JSONSchema
 			}
-			if info.Writable {
+			if info.Writable && !pdf {
 				if len(files.Validation) > 0 {
 					info.ExpressionValidationConfig = files.Validation
 				}

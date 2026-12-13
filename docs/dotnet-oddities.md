@@ -3,7 +3,7 @@
 One list of behaviours of the .NET app library (Altinn.App.Core and Altinn.App.Api) that the Go port ran into and that
 look odd or wrong. It is meant for deciding, item by item, whether .NET should change. Some of these behaviours are
 mirrored in Go on purpose and some are not. Compiled on 2026-12-12 from the M0 to M2 notes and the reviews, and extended
-on 2026-12-13 with the M4 items (A13 to A34, S8, M1 to M7, F1, P50 to P56) from `docs/m4-*-result.md` and
+on 2026-12-13 with the M4 items (A13 to A38, S8, M1 to M7, F1, P50 to P56) from `docs/m4-*-result.md` and
 `design/m4.md`. Every item was checked again against the source; where a line reference of an M4 note was wrong it was
 corrected, and "line not verified" marks the ones that could not be found.
 
@@ -124,6 +124,10 @@ Each item has a one-line statement and a block with these lines:
 | A32 | API/other | `DELETE data/{id}` with no current task is a 500 | n/a | no |
 | A33 | API/other | Storage's `PUT data/{id}` writes `/filename` from the header; every upload's file name is URL-decoded | n/a | n/a |
 | A34 | API/other | The `ContentTypeNotAllowed` issue can come twice | n/a | yes |
+| A35 | API/other | Instantiate's PDP check: 403 whether the PDP denies or is down | n/a | differs (Storage decides) |
+| A36 | API/other | `ValidateInstantiation` checks nothing for a service owner | n/a | yes |
+| A37 | API/other | `GET parties` ignores `allowedToInstantiateFilter` for an organisation or a service owner | n/a | yes |
+| A38 | API/other | `bootstrap-form` with two data elements of one referenced data type answers 500, not 400 | n/a | no (400) |
 | M1 | Maskinporten | **Security:** the grant's error and parse paths put the whole response body, possibly the token, in the exception message | n/a | no |
 | M2 | Maskinporten | The JWK's `alg` and `use` are required, and then `alg` is ignored (always RS256) | n/a | yes |
 | M3 | Maskinporten | An authority without a trailing slash loses its last path segment in the well-known lookup | n/a | yes |
@@ -192,8 +196,8 @@ Each item has a one-line statement and a block with these lines:
 Totals:
 
 - Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 8, Texts 1,
-  Calculations 10, API/other 34, Maskinporten 7, Frontend 1, Process and workflow engine 56. That is 141 in all (103
-  before the M4 additions of 2026-12-13: A13 to A34, S8, M1 to M7, F1 and P50 to P56, whose `Go mirrors` column says
+  Calculations 10, API/other 38, Maskinporten 7, Frontend 1, Process and workflow engine 56. That is 145 in all (103
+  before the M4 additions of 2026-12-13: A13 to A38, S8, M1 to M7, F1 and P50 to P56, whose `Go mirrors` column says
   what the Go code does; "not checked" means the M4 notes only have the planning entry). The P items were found while
   designing M3 (2026-12-12), from the source and (P20, P24 to P27) from the .NET run recorded in
   `docs/m3-reference/`, and their `Go mirrors` column says what the design prescribes ("design") until the code
@@ -991,7 +995,8 @@ can record a result for the backend alone, so an "enforced" test may pin a behav
 
 The items A13 to A34 and S8 come from the M4 attachments work package (A1 to A5, 2026-12-13,
 `docs/m4-attachments-result.md`) and from the planning list in `design/m4.md`, part 3 and 5 (A13 to A26 were earmarked
-there; the plan's A27 and A28 are M6 and M7 below). Where the Go port line says "mirrors", the Go code does what .NET
+there; the plan's A27 and A28 are M6 and M7 below). A35 to A38 come from the PDF and authorization preparation
+(`docs/m4-pdf-authz-prep-result.md`). Where the Go port line says "mirrors", the Go code does what .NET
 does on purpose. Storage paths use `ST/` for `src/platform/storage/src/Storage/`.
 
 ### A13. The file name of an upload is never percent-decoded, so the frontend's encoded name is stored
@@ -1228,6 +1233,62 @@ does on purpose. Storage paths use `ST/` for `src/platform/storage/src/Storage/`
 - `Frontend:` shows both messages.
 - `Go port:` mirrors; the Go runtime has no `MimeTypeValidator`.
 - `Assessment:` a quirk.
+
+### A35. Instantiate's PDP check: 403 whether the PDP denies or is down
+
+- `.NET:` `Altinn.App.Api/Controllers/InstancesController.cs:447-458` (`Post`) asks the PDP itself
+  (`AuthorizeAction(..., "instantiate", ...)`, local method at `:1875`) and answers `Forbidden(enforcementResult)`.
+  - `Forbidden` (`:2207-2214`) gives 403 with the failed obligations as body when there are any
+    (`{"RequiredAuthenticationLevel":"3"}`), otherwise an empty 403.
+  - A PDP failure becomes a deny in two steps. `PDPAppSI.GetDecisionForRequest` (`Altinn.Common.PEP` NuGet, read in the
+    vendored `Altinn.Authorization.PEP`: `Implementation/PDPAppSI.cs`, exact version not known) catches every
+    exception except cancellation, logs it and returns null. Then `InstancesController.cs:1897-1905` returns an empty
+    `EnforcementResult` for a null response, which is not authorized, so the result is the plain empty 403 (same
+    mechanism as A5).
+  - The caller therefore cannot tell a deny from an outage.
+- `Shared test:` n/a.
+- `Frontend:` the empty 403 is not a step-up; only the body with `RequiredAuthenticationLevel` starts a login
+  (`utils/maybeAuthenticationRedirect.ts:7,17`).
+- `Go port:` differs, on purpose (design/m4.md O13). `internal/api/instances_stepup.go:19-40`
+  (`instantiateStepUp`, called at `internal/api/instances.go:118`) asks the PDP only to learn a level shortfall and
+  answers `{"RequiredAuthenticationLevel":"3"}` as .NET. A plain deny and a PDP error (logged) both go on to Storage,
+  whose answer decides; Storage's 403 is `instance_forbidden` with no level
+  (`src/platform/storage/src/Storage/Authorization/AuthorizationProblems.cs:35-41`). The client sees a 403 either way.
+- `Assessment:` a quirk that fails closed. A plain deny with no body and an outage with no body are different
+  conditions that cannot be told apart.
+
+### A36. `ValidateInstantiation` checks nothing for a service owner
+
+- `.NET:` `Altinn.App.Api/Controllers/PartiesController.cs:150-153` answers `Valid = true` for any `partyId` without
+  looking up the party. An organisation is checked against its own party and `partyTypesAllowed` (`:122-149`). The
+  endpoint is obsolete.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/api/parties.go:162-176`, the service owner and organisation branches).
+- `Assessment:` a quirk. The party is checked at the real `POST instances`.
+
+### A37. `GET parties` ignores `allowedToInstantiateFilter` for an organisation or a service owner
+
+- `.NET:` `Altinn.App.Api/Controllers/PartiesController.cs:55-64` answers the caller's own party, whatever the filter,
+  also when `partyTypesAllowed` excludes organisations. Only a user's list (`:52`) honours the filter.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/api/parties.go:82-88`, `handleParties`).
+- `Assessment:` a quirk. The list says "allowed to instantiate" for a party the instantiate check refuses
+  (`InstantiationHelper.IsPartyAllowedToInstantiate`, `InstancesController.cs:454`).
+
+### A38. `bootstrap-form` with two data elements of one referenced data type answers 500, not 400
+
+- `.NET:` `Altinn.App.Core/Features/Bootstrap/FormBootstrapService.cs:249-257` takes the elements of a data type
+  referenced by the layouts and throws `InvalidOperationException("Multiple data elements found for data type '...'")`
+  (`:256`) when there are two or more. `Altinn.App.Api/Controllers/FormBootstrapController.cs:130-146` turns only a
+  `ServiceException` into a problem response with the title "Failed to load form data"; the general catch (`:147-155`)
+  logs and rethrows, so this exception is a 500. Not specific to PDF mode.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. `internal/api/bootstrap.go:105-108` answers 400 with the title "Failed to load form data" and the
+  detail "Multiple data elements found for data type '...'".
+- `Assessment:` a bug (a state of the instance answered as a server error), the same pattern as A32.
 
 ## Maskinporten and service owner token
 

@@ -106,6 +106,8 @@ type procEnv struct {
 	drv     *driver
 	files   *appfiles.Files
 	userTok string
+	// soTok is a service owner token (serviceOwnerClaims) the app accepts: what the PDF generator's browser sends.
+	soTok string
 
 	xsrfOnce    sync.Once
 	xsrfCookies []*http.Cookie
@@ -174,6 +176,7 @@ func newProcEnv(t *testing.T, o procOpts) *procEnv {
 	}
 	e.userTok = idp.Token(t, authtest.UserClaims(time.Now().Add(time.Hour), map[string]any{
 		"urn:altinn:userid": "30001", "urn:altinn:partyid": "530001", "urn:altinn:username": "gunnar"}))
+	e.soTok = idp.Token(t, authtest.UserClaims(time.Now().Add(time.Hour), serviceOwnerClaims))
 
 	// The test user of the capture: Gunnar Skjema, user 30001, party 530001.
 	owner := &register.Party{PartyID: 530001, PartyUUID: new("00000000-0000-0000-0000-000000530001"), PartyTypeName: register.PartyTypePerson,
@@ -194,7 +197,7 @@ func newProcEnv(t *testing.T, o procOpts) *procEnv {
 	}
 	h, err := api.New(api.Deps{Config: cfg, Files: e.files, Validator: auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
 		Log: slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{Level: slog.LevelDebug})), Storage: e.store,
-		Register: register.NewFake(owner), Parties: accessmanagement.NewFake(*owner),
+		Register: register.NewFake(owner, new(digdirParty())), Parties: accessmanagement.NewFake(*owner),
 		Profile: profile.NewFake(&profile.UserProfile{UserID: 30001, PartyID: 530001, Party: owner,
 			ProfileSettingPreference: &profile.ProfileSettingPreference{Language: new("nb")}}),
 		Engine: engineSpy{e.eng, e.drv}, Codes: testCodes, OrgToken: fakeOrgToken{}, PDF: e.pdf, Authorizer: authz,

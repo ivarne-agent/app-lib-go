@@ -1,7 +1,8 @@
 # M4 P1 (PDF prerequisites) and Z1 (authorization preparation): result
 
-Written 2026-12-13. Stopped early because the usage limit was reached. The sections below separate what was done
-from what is left. Nothing is committed.
+Written 2026-12-13. The first session stopped early because the usage limit was reached; a second session the same
+night finished the open items (section "Continuation" at the end). The checklist for the full-stack switch is current
+as of the continuation. The sections up to "State at stop" are the first session's record, kept as written.
 
 ## Built
 
@@ -79,48 +80,53 @@ The script lives in the session scratchpad and is not kept in the repo; the step
 
 ## Checklist for the agent that switches to the full stack (S2)
 
-1. After `localtest-up.sh --full --switch`, run `FORMAPP_TEST_FAULTS=1 scripts/run-example.sh`. Check that the
-   registration report has no test-data load warning for the new org or user (`GET register/api/localtest/apps`): the
-   real Register checks mod-11 (both pass the check) and merges the app's file with the seed, which already has Digdir
-   500006. A merge conflict on party 500006 / org 991825827 is possible. If one is reported, remove the `orgs` entry
-   (the seed provides it in full mode).
-2. Measure O13. Run `AUTH_LEVEL=2`, user 30001, `POST instances?instanceOwnerPartyId=530001` → expect 403
-   `{"RequiredAuthenticationLevel":"3"}` from the app. Also call Storage `POST storage/api/v1/instances?appId=ttd/go-form-app`
-   directly with the level-2 token and record its body (expected `instance_forbidden`, no level).
-3. Check that the real PDP's obligation carries level 3 for `instantiate` (policy.xml:124-135), so `Decision.RequiredAuthenticationLevel`
-   is "3", not empty. If it is empty, the step-up never fires and Storage's 403 is returned.
-4. Run `scripts/smoke-m4-authz.sh` (no FORCE). Every row except 10 and 11 must PASS. Row 6 needs user 30003 known to the
-   real Access Management (Access Management refresh after registration).
+Current after the continuation. Before the switch: go-form-app runs on 5005 without fault injection, nothing runs on
+5006, no test instance of this work is left.
+
+1. After `localtest-up.sh --full --switch`, run `scripts/run-example.sh` (add `FORMAPP_TEST_FAULTS=1` only for step 6b).
+   Check that the registration report has no test-data load warning for the new org or user (`GET
+   register/api/localtest/apps`): the real Register checks mod-11 (both pass) and merges the app's file with the
+   seed, which already has Digdir 500006. A merge conflict on party 500006 / org 991825827 is possible. If one is
+   reported, remove the `orgs` entry from `examples/form-app/App/wwwroot/testData.json` (the seed provides it in full
+   mode) and re-register.
+2. Measure O13. `AUTH_LEVEL=2`, user 30001, `POST instances?instanceOwnerPartyId=530001` → expect 403
+   `{"RequiredAuthenticationLevel":"3"}` from the app, and no instance in Storage. Also call Storage `POST
+   storage/api/v1/instances?appId=ttd/go-form-app` directly with the level-2 token and record its body (expected
+   `{type: instance_forbidden, title: Forbidden, status: 403}`, no level). Keep both bodies in `docs/m4-evidence/authz/`.
+3. Check that the real PDP's obligation carries level 3 for `instantiate` (`policy.xml:124-135`), so
+   `Decision.RequiredAuthenticationLevel` is "3", not empty. If it is empty, step 2 gives Storage's 403 instead, and
+   `authorization.Decision.ForbiddenBody` / the client's obligation parsing is what to look at.
+4. Run `scripts/smoke-m4-authz.sh` (no FORCE). Every row except 10 and 11 must PASS. Expected answers, as the handler
+   tests pin them (`internal/api/deny_matrix_test.go`): row 3 (level 2 `process/next`) 403 "User is not authorized…"
+   with no level body; row 4 (level 2 `enriched`) 403 from Storage's read, or 200 with `read`/`write` false if
+   Storage lets level 2 read; row 5 instantiate on 530002: Register knows it in full mode, the step-up check is a plain
+   deny, so the 403 is Storage's (`instance_forbidden`), not the step-up body; row 6 (30003) the same; row 8 org `ttd`
+   `confirm` on Task_2 403 "…Action: confirm." from the PDP (the actor check passes for a service owner). Row 6 needs
+   user 30003 known to the real Access Management (AM refresh after registration).
 5. Check that 30003 with role `seln` really has no `priv` on its own party in Access Management. If AM derives `priv`
    for a person's own party, row 6 permits and the test user must change (for example a role only on another party).
-6. PDF with the real pdf3: submit an instance (smoke-m3 run A) and check that the PDF task completes, that `docker logs
-   localtest-v2-pdf3` has one request and no `ErrElementNotReady`, and that the app log shows the 2.2 requests as the
-   service owner, all 2xx: index, `enriched`, `parties?allowedtoinstantiatefilter=true`, `bootstrap-form/Task_1`.
-   Then run `pdftotext` on `ref-data-as-pdf` (WP P2).
-7. Org party in full mode: the real Register must resolve 991825827. The org token is ttd/Digdir; see localtest-research
-   `cb7a2541`, which is not in image `sha-ed6d018`.
-8. Re-run smoke-m0..m3 on the full stack.
+6. PDF with the real pdf3.
+   a. Submit an instance (smoke-m3 run A) and check that the PDF task completes, that `docker logs localtest-v2-pdf3`
+      has one request and no `ErrElementNotReady`, and that the app log shows, as the service owner, all 2xx: the
+      index, `enriched` (twice while the workflow is `processing`), `parties?allowedtoinstantiatefilter=true`,
+      `bootstrap-form/Task_1?pdf=true&language=nb` and the layout schema. Then run `pdftotext` on `ref-data-as-pdf`
+      (WP P2): it must contain the submitted values (on minimal it is the 602-byte stub, "Minimal PDF without content").
+   b. Optional, to compare with the minimal-stack evidence: park an instance at Task_Pdf with
+      `FORMAPP_TEST_FAULTS=1` and a `defer` fault on `ExecuteServiceTask` (count 0, delay `01:00:00`), as described
+      under "Continuation"; to delete it afterwards, clear the fault and `process/resume` first (Storage refuses a hard
+      delete while the process status is `processing`). Restart without fault injection at the end.
+7. Org party in full mode: the real Register must resolve 991825827 (index page `selectedParty` 500006). The org
+   token is ttd/Digdir; see localtest-research `cb7a2541`, which is not in image `sha-ed6d018`.
+8. Re-run smoke-m0..m3 on the full stack, and `go test -tags integration ./internal/authorization` against the real
+   PDP (written for the permit-all emulation: it checks the wire contract; a failure there that is a deny, not a wire
+   error, is expected policy behaviour to record).
+9. Afterwards: record the PDP-down row (11) by hand: point the app's `PlatformSettings__ApiAuthorizationEndpoint` at a
+   dead URL: `process/next` 403, `enriched` 500, instantiate goes on to Storage (201 when Storage's own PDP call works).
 
-## For docs/dotnet-oddities.md
+## For docs/dotnet-oddities.md and docs/to-discuss.md
 
-- **Instantiate's PDP check: 403 whether the PDP denies or is down.** .NET `InstancesController.Post` asks the PDP
-  itself and answers 403 for a plain deny (empty body) and for a PDP failure
-  (`src/App/backend/src/Altinn.App.Api/Controllers/InstancesController.cs:447-458,2207-2214`). Go asks only to learn the
-  level shortfall and otherwise lets Storage decide, so a plain deny and a PDP outage both get Storage's answer.
-- **`ValidateInstantiation` checks nothing for a service owner.** It answers valid for any `partyId` without looking up
-  anything (`Altinn.App.Api/Controllers/PartiesController.cs:150-153`). An organisation is checked against its own
-  party and `partyTypesAllowed` (`:123-148`). Go mirrors this.
-- **`GET parties` ignores the filter for an organisation or a service owner.** `allowedToInstantiateFilter` is ignored,
-  and the org's own party is returned even when `partyTypesAllowed` excludes organisations
-  (`PartiesController.cs:54-63`). Go mirrors this.
-
-## For docs/to-discuss.md
-
-- O13 as built is an exception to `design/authorization.md` ("the app has no PDP client on its request path"),
-  limited to `instantiate` and to the step-up hint. Storage still decides every other deny. `design/authorization.md`
-  has not been updated (it is also outdated about process/next and enriched, which already ask the PDP).
-- Test data: should the example's `testData.json` keep the Digdir org once the localtest image includes `cb7a2541`
-  (service owners are always parties)? It is redundant there and may conflict with the seed in full mode.
+Merged in the continuation: A35 to A38 in `docs/dotnet-oddities.md`, and the subsection "Authorization and PDF (P1,
+Z1)" in `docs/to-discuss.md`. The text that was here is there, with the line numbers checked.
 
 ## Command results
 
@@ -128,3 +134,99 @@ The script lives in the session scratchpad and is not kept in the repo; the step
 - `scripts/smoke-m0.sh` … `smoke-m3.sh`: PASS, PASS, PASS, PASS.
 - `scripts/smoke-m4-authz.sh` on minimal: SKIP, exit 0.
 - Headless render: ready in 777 ms, 0 failed requests, 0 console errors.
+
+## Continuation (2026-12-13, second session)
+
+### Deny matrix completed (`internal/api/deny_matrix_test.go`)
+
+The `t.Skip` placeholder is replaced. All rows of design/m4.md 4.2 that can be expressed with the fakes are covered:
+
+| Test | Row | Asserts |
+| --- | --- | --- |
+| `TestDenyMatrixInstantiateLeftToStorage` (8 subtests) | instantiate with a plain deny (also 30003, `seln`), PDP down (error wrapping `ErrPDPUnavailable`), an unwrapped PDP error, no Authorizer; each with Storage permitting and with Storage 403 | the app never denies on its own: Storage's `CreateInstance` is always called; Storage 403 → 403 problem without the step-up body; Storage permits → 201; the PDP is asked except without an Authorizer |
+| `TestDenyMatrixInstantiateOtherParty` | 30001 on 530002 | with the fake Register (which does not know 530002) "Cannot lookup party." 404 before PDP or Storage; the full-stack answer is Storage's 403 (checklist 4) |
+| `TestDenyMatrixProcessNextLevel2` (3 subtests) | `process/next` at level 2; PDP down; unwrapped PDP error | 403 `Unauthorized` "…Task ID: Task_1. Task type: data. Action: none." with no level body and nothing enqueued; PDP down the same 403; unwrapped error 500 "Process next failed."; the PDP request (write, party, guid, Task_1) |
+| `TestDenyMatrixEnriched` | `enriched` with actions denied, and with the PDP down | Task_2: 200, `read` true, `write`/`confirm`/`reject` false in `actions` and `userActions`; one multi request for read, write, confirm, reject on Task_2; PDP down 500 |
+| `TestDenyMatrixServiceOwnerConfirm` | org `ttd` `confirm` on Task_2 (bearer token) | 403 "…Task ID: Task_2. Task type: confirmation. Action: confirm." from the PDP (asked for confirm on Task_2), nothing enqueued; when the PDP permits, 200 (the actor check passes for a service owner) |
+| `TestDenyMatrixOrganisationProcessNext` | an organisation (no `urn:altinn:org`) on `process/next` | permitted by the PDP, refused by the actor check: 403 with `ErrActorForbidden`'s text, nothing enqueued |
+
+The undeclared action row is `TestProcessNextForbidden`; the Storage-403 rows are
+`TestDenyMatrixStorage403OnInstanceRead`. Rows 10 (policy variant) and 11 (PDP unreachable, live) stay on the
+checklist. No runtime bug was found by these tests. A mutation check (treating `ErrPDPUnavailable` as an error in
+`permits`) makes `TestDenyMatrixProcessNextLevel2/PDP_down` fail, so the wrapping note above is pinned.
+
+### PDF mode with a service owner (`internal/api/pdfmode_test.go`)
+
+`TestPDFModeServiceOwnerInstanceAtTask1` and `TestPDFModeServiceOwnerInstanceAtTaskPdf` (the second parks the
+instance at Task_Pdf by pausing the fake engine before `ExecuteServiceTask`) send what the PDF browser sends (the
+service owner cookie and `X-Altinn-IsPdf: true`) and check that every Storage call carries the service owner's token
+and only reads: the index page (200, no redirect, `selectedParty` 500006, no `userProfile`), `enriched` (Task_Pdf in
+`processTasks` as `pdf`/`ServiceTask`; `workflow.status` `processing` at Task_Pdf, which makes the frontend poll
+`enriched`), `bootstrap-form/Task_1?pdf=true&language=nb`, `parties?allowedtoinstantiatefilter=true` (`[500006]`),
+`texts/en`, `applicationmetadata`, `applicationsettings` and `footer`. `procEnv` got `soTok` and the Digdir party in its
+Register fake.
+
+**Bug fixed:** `bootstrap-form?pdf=true` sent `expressionValidationConfig` and `calculationConfig` for a writable
+element; .NET leaves both out in PDF mode (`FormBootstrapService.cs:271,283`). `internal/api/bootstrap.go` now leaves
+them out and matches `pdf` ignoring case, as ASP.NET binds a bool. It did not break the render (the automatic PDF
+form is read-only), but it was a wire difference.
+
+Per-route comparison with .NET for a service owner in PDF mode (.NET at `c2519eb667`):
+
+| Route | .NET | Go |
+| --- | --- | --- |
+| index `instance/{p}/{g}/Task_Pdf?pdf=1…` | no party redirect (`HomeController.cs:248-263`); `userProfile` null (`BootstrapGlobalService.cs:94-104`); `selectedParty` from the org (`:133-137`) | same, 200 |
+| `parties?allowedtoinstantiatefilter=true` | `[org party]`, filter ignored (`PartiesController.cs:42-64`, A37); any error is fatal in the frontend | same, 200 |
+| `enriched` | PDP `read` first (403 on deny or outage), no read-status update for the app's own org (`InstancesController.cs:231-307`) | 200; no read-status call at all; flags from the multi decision |
+| `bootstrap-form/Task_1?pdf=true` | no validation, no calculation dependencies, no save, no configs (`FormBootstrapService.cs:111-114,139-142,270-283,572-576`) | same after the fix; no calculation-dependency loading in any mode (to-discuss) |
+| `texts/{lang}` (only when `lang` differs), `applicationmetadata`, `applicationsettings`, `footer`, layout schema | served | 200 |
+| `keepAlive` | not called in PDF mode (`core/queries/auth/index.tsx:53-55`) | n/a |
+| `options/{id}` on the instance, `datalists` | served | not registered (404); no example uses them, frontend handling not checked |
+
+The frontend's fatal-error guards in `ProcessWrapper.tsx:143-240` do not run for the automatic PDF: `PdfWrapper` sits
+outside `ProcessWrapper` (`routes/task/task.route.tsx:13-21`) and all those guards have `!isPdfMode`. `ReadyForPrint`
+waits only for loaders and `[data-fatal-error]`, and every route answers 200.
+
+### Rendered at Task_Pdf with form values (minimal stack)
+
+- Parked: go-form-app restarted with `FORMAPP_TEST_FAULTS=1 APP_PROCESS_WAIT_TIMEOUT=15s`; as user 30001 (level 3) an
+  instance was created and filled by one PATCH (navn `Kari-PDFTEST`, etternavn `Nordmann-PDFTEST`, alder 47,
+  harKommentar `nei`, two `varer` rows); a `defer` fault on `ExecuteServiceTask` (count 0, delay `01:00:00`) was set
+  before `process/next`, which answered 202. `GET process`: current task Task_Pdf, workflow `processing`, 4 of 5 steps
+  done. That is exactly the state in which the real PDF service opens the page.
+- Opened exactly the generator's URL (`pdfPageURL`, `internal/api/pdftask.go`):
+  `http://local.altinn.cloud:8000/ttd/go-form-app/instance/530001/{guid}/Task_Pdf?pdf=1&lang=nb&task=Task_1`, with the
+  setup above (org cookie, A4, 0.75in).
+- Result: `#readyForPrint` in 796 ms; 13 requests, **0 failed, 0 responses ≥ 400, 0 console errors**. `pdftotext`
+  contains every value: "Kari-PDFTEST", "Nordmann-PDFTEST", 47, "Nei", "Eple-PDFTEST" 3, "Pære-PDFTEST" 2, the
+  calculated "Antall totalt 5", "Fullt navn Kari-PDFTEST NORDMANN-PDFTEST", "Initialer KN", and the receipt header.
+- Evidence: `docs/m4-evidence/pdf/go-form-app-taskpdf.{pdf,png,requests.txt,txt}`.
+- `examples/expression-validation-test` on 5006 (user 12345, party 512345): it has a PDF task `PdfTask_Task_1`, but no
+  fault injection, so the instance was at Task_1 when the generator's URL `…/PdfTask_Task_1?pdf=1&lang=nb&task=Task_1`
+  was opened. Ready in 710 ms, 14 requests, 0 failed, 0 ≥ 400, 0 console errors; the PDF text has the entered values.
+  Evidence: `docs/m4-evidence/pdf/expression-validation-test-task1.{pdf,png,requests.txt,txt}`. Its process/next then
+  ended the instance with the minimal stack's stub PDF (602 bytes).
+- Cleanup: faults cleared; the parked instance could not be hard-deleted while `processing` (Storage 409), so it was
+  resumed and then deleted; both instances hard-deleted; 5006 deregistered and stopped; go-form-app restarted without
+  fault injection (`_test/faults` 404); browsers closed. The render script is in the session scratchpad, not kept.
+
+### Documents
+
+- `design/authorization.md` now matches the code: a section "Where the app asks the PDP today" with the three
+  exceptions (`process/next`/`resume`; the task flags of `enriched`, `GET process` and the `process/next` answer; the
+  instantiate step-up), what each asks, its answer on deny, PDP down and no PDP, and why it exists; the operations
+  table and "State of the code" are corrected. One correction to O14: .NET's `enriched` answers 403, not 500, when the
+  PDP is down, because its own `read` check comes first (`InstancesController.cs:245-257,1895-1903`).
+- `docs/dotnet-oddities.md`: A35 to A38 (145 items). `docs/to-discuss.md`: "Authorization and PDF (P1, Z1)".
+
+### Still open
+
+- Everything on the checklist (full stack).
+- `GET instances/{p}/{g}` (plain instance read) is not a Go route (404); the frontend does not use it in PDF mode.
+- `scripts/run-example.sh` still prints only users 30001 and 30002 in its hint.
+
+### Command results (continuation)
+
+- `gofmt -l .`: empty. `go vet ./...`: ok. `go test -race -count=1 ./...`: all ok.
+- After rebuilding go-form-app (with the `bootstrap.go` fix, no fault injection): `smoke-m0` … `smoke-m3` PASS;
+  `smoke-m4-authz.sh` SKIP (minimal).

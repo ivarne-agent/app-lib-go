@@ -27,10 +27,10 @@ Things found or decided while the owner was away, collected in one place. Each l
 
 ## Strange things
 
-- [`dotnet-oddities.md`](dotnet-oddities.md): 141 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
+- [`dotnet-oddities.md`](dotnet-oddities.md): 145 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
   what the frontend does and what the Go port does. The frontend/backend differences in expressions and validation are reported as
   [altinn-studio#22545](https://github.com/Altinn/altinn-studio/issues/22545). Not reported anywhere yet: calculations (C1 to C10), the
-  process and workflow engine (P1 to P56), data annotations (S1 to S8), API and authorization (A1 to A34), Maskinporten (M1 to M7) and the
+  process and workflow engine (P1 to P56), data annotations (S1 to S8), API and authorization (A1 to A38), Maskinporten (M1 to M7) and the
   frontend (F1). M1 looks like a real security bug (the whole Maskinporten response body, possibly with the token, goes into an exception
   message) and should be reported first.
 - A code rotation can fail callbacks for good: a replica that has not read the new codes file answers 401, and the engine treats 401 as
@@ -51,8 +51,8 @@ Things found or decided while the owner was away, collected in one place. Each l
 ## M4 (2026-12-13)
 
 From the M4 result documents (`docs/m4-cypress-app-result.md`, `docs/m4-failure-paths-result.md`,
-`docs/m4-attachments-result.md`, `docs/m4-token-result.md`). The "oddities" they found are in
-[`dotnet-oddities.md`](dotnet-oddities.md) (A13 to A34, S8, M1 to M7, F1, P50 to P56).
+`docs/m4-attachments-result.md`, `docs/m4-token-result.md`, `docs/m4-pdf-authz-prep-result.md`). The "oddities" they found are in
+[`dotnet-oddities.md`](dotnet-oddities.md) (A13 to A38, S8, M1 to M7, F1, P50 to P56).
 
 ### Cypress app (`examples/expression-validation-test`)
 
@@ -125,3 +125,31 @@ Strange things:
   needs the owner's explicit decision, a registered client and key handling. The token work did none of that.
 - **Report M1.** The .NET `MaskinportenClient` puts the whole response body, possibly the access token, in an exception message
   (`dotnet-oddities.md` M1). Report it upstream, privately if the repository has a security policy?
+
+### Authorization and PDF (P1, Z1)
+
+From `docs/m4-pdf-authz-prep-result.md`, `design/m4.md` (O13 and O14, the table of section 4.3) and
+`design/authorization.md`. The oddities found are A35 to A38 in [`dotnet-oddities.md`](dotnet-oddities.md).
+
+Defaults taken:
+
+| What | Default built | Where |
+| --- | --- | --- |
+| O13, step-up at instantiation | The app asks the PDP for `instantiate` after the party lookup, only to learn a level shortfall, and answers 403 `{"RequiredAuthenticationLevel":"3"}` as .NET. A plain deny or a PDP error goes on to Storage, which decides (its 403 is `instance_forbidden`, no level). An exception to `design/authorization.md`, limited to `instantiate` and to the step-up hint; Storage still decides every other deny. `design/authorization.md` was updated on 2026-12-13 and now lists the three places the app asks the PDP (`process/next` and resume; the task flags of `enriched`, `GET process` and the `process/next` answer; the instantiate step-up) and why | `design/m4.md` O13, `design/authorization.md`, `internal/api/instances_stepup.go`, A35 |
+| `enriched` when the PDP denies `read` | 200 with `currentTask.read` false; Storage's read of the instance decides access. .NET asks the PDP for `read` itself and answers 403 (`InstancesController.cs:245-257`), although Storage has already authorized the read with the same token. Overrule? | `internal/api/instances.go` `handleEnriched`, `internal/api/instances_permissions.go` `taskPermissions` |
+| PDP outage | `process/next` 403 (a deny), `enriched` 500 (O14, kept; the .NET 500 of A1 comes from the multi decision, but .NET's own `read` check, before it, would already answer 403 for an outage); `instantiate` goes on to Storage | `design/m4.md` O14, A1, A35 |
+
+Questions:
+
+- **Digdir org in the example's test data.** Should `examples/form-app/App/wwwroot/testData.json` keep the Digdir org (991825827, party
+  500006) once the localtest image includes localtest-research `cb7a2541` (service owners are always parties)? It is redundant there and may
+  conflict with the seed in full mode. The image `sha-ed6d018` does not have the commit yet.
+- **`bootstrap-form?pdf=true`** now leaves out `expressionValidationConfig` and `calculationConfig` as .NET does
+  (`FormBootstrapService.cs:271,283`) and matches `pdf` ignoring case (`internal/api/bootstrap.go:66-68`). Before, Go sent both configs
+  for a writable element. Fixed, not a question. A38 (two data elements of one type, 500 in .NET, 400 in Go) was found there.
+- **Open: no counterpart to `IncludeCalculationDependencies`** in Go (`FormBootstrapService.cs:111-114`, `:615`). Irrelevant in PDF mode.
+- **Open: secure `options` and `datalists` routes** are not registered in Go, so an app that uses them in a PDF gets 404 (the frontend's
+  handling was not checked).
+- **Open: hard delete while `processing`.** Storage refuses a hard delete (409 "Process status did not match expected status") while
+  the instance's process status is `processing`, and cancelling the engine workflow does not clear it. Observed on the minimal stack
+  while cleaning up a test instance parked at Task_Pdf (resume, then delete, worked).
