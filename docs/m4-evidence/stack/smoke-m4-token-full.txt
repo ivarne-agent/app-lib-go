@@ -1,0 +1,12 @@
+PASS throw-away key and maskinporten-settings.json written (owner-only)
+--- 0. the fake does not check signatures
+PASS a grant with a broken signature gets a token from the fake (200): the fake proves the call shape only
+--- 1. go-form-app with the Maskinporten source
+PASS app log: "service owner token source" source=maskinporten detail="client ttd-localtest at http://local.altinn.cloud:8000/localtest/api/maskinporten/, exchange at http://local.altinn.cloud:8000/authentication/api/v1/
+--- 2. smoke-m3 with that source
+PASS smoke-m3: 28 checks PASS
+PASS app: 1 service owner token(s) from the fake Maskinporten and the real exchange
+PASS app: no token error
+SMOKE M4 TOKEN: PASS (against localtest's fake Maskinporten, which does not check signatures)
+--- restoring go-form-app with the localtest token source
+     restarted

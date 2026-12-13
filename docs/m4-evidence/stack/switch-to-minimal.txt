@@ -1,0 +1,81 @@
+Stopping localtest-v2 environment...
+localtest-v2-workflow-engine: stopping
+localtest-v2-access-management: stopping
+localtest-v2-events: stopping
+localtest-v2-notifications: stopping
+localtest-v2-pdf3: stopping
+localtest-v2-pdf3: removed
+localtest-v2-access-management: removed
+localtest-v2-resource-registry: stopping
+localtest-v2-localtest: stopping
+localtest-v2-workflow-engine: removed
+localtest-v2-notifications: removed
+localtest-v2-authentication: stopping
+localtest-v2-events: removed
+localtest-v2-authorization: stopping
+localtest-v2-localtest: removed
+localtest-v2-resource-registry: removed
+localtest-v2-storage: stopping
+localtest-v2-authentication: removed
+localtest-v2-authorization: removed
+localtest-v2-profile: stopping
+localtest-v2-storage: removed
+localtest-v2-profile: removed
+localtest-v2-register: stopping
+localtest-v2-postgres: stopping
+localtest-v2-postgres: removed
+localtest-v2-register: removed
+localtest-v2_network: removing
+localtest-v2_network: removed
+Starting localtest-v2 environment...
+localtest-v2_network: creating
+localtest-v2-otel-files: pulling
+localtest-v2-workflow-engine: pulling
+localtest-v2-localtest: pulling
+localtest-v2-postgres: pulling
+localtest-v2-storage: pulling
+localtest-v2_network: ready
+localtest-v2-otel-files: image ready
+localtest-v2-otel-files: starting
+localtest-v2-storage: image ready
+localtest-v2-localtest: image ready
+localtest-v2-postgres: image ready
+localtest-v2-workflow-engine: pulling: 2440f411992a Already exists
+localtest-v2-workflow-engine: pulling: f50ae30a0811 Already exists
+localtest-v2-workflow-engine: pulling: d55df221797f Already exists
+localtest-v2-workflow-engine: pulling: 9fbf2497e93a Already exists
+localtest-v2-workflow-engine: pulling: aeb313dd6d1a Already exists
+localtest-v2-workflow-engine: pulling: 8a555659a1ee Already exists
+localtest-v2-workflow-engine: pulling: 8deaca334666 Already exists
+localtest-v2-workflow-engine: pulling: 57422dc38c22 Already exists
+localtest-v2-workflow-engine: pulling: 4f4fb700ef54 Already exists
+localtest-v2-workflow-engine: pulling: b87c95e5718a Pulling fs layer
+localtest-v2-workflow-engine: pulling: b87c95e5718a Download complete
+localtest-v2-workflow-engine: image ready
+localtest-v2-otel-files: ready
+localtest-v2-postgres: starting
+localtest-v2-localtest: starting
+localtest-v2-localtest: ready
+localtest-v2-postgres: ready
+localtest-v2-workflow-engine: starting
+localtest-v2-storage: starting
+localtest-v2-storage: ready
+localtest-v2-workflow-engine: ready
+[38;5;10mContainers started[0m
+Waiting for the front door to answer...
+[38;5;10mEnvironment healthy[0m
+
+localtest-v2 started in background.
+Access the platform at: http://local.altinn.cloud:8000
+Use 'studioctl env logs -r localtest-v2' to view logs.
+Use 'studioctl env down -r localtest-v2' to stop.
+minimal stack up after 11 s
+ok
+               total        used        free      shared  buff/cache   available
+Mem:            7949        2375        2102         308        3979        5573
+NAME                          MEM USAGE / LIMIT  CPU %
+localtest-v2-otel-files       45.32MB / 8.335GB  2.95%
+localtest-v2-localtest        22.5MB / 8.335GB   1.29%
+localtest-v2-postgres         252.3MB / 8.335GB  21.26%
+localtest-v2-workflow-engine  107.2MB / 8.335GB  57.48%
+localtest-v2-storage          153.8MB / 8.335GB  38.01%

@@ -1,0 +1,1 @@
+SKIP smoke-m4-authz: the stack is in minimal mode; the deny matrix needs the real PDP of the full stack (scripts/localtest-up.sh --full --switch, design/m4.md WP S2)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -32,6 +33,11 @@ type MaskinportenConfig struct {
 	Scopes []string
 	// HTTP options for the exchange client (tests).
 	HTTP []httpx.Option
+	// Log gets one info line per new Altinn token (never the token): which source, which client, when it expires.
+	// nil logs nothing.
+	Log *slog.Logger
+	// ClientID is only for that log line.
+	ClientID string
 }
 
 // NewMaskinporten gets a Maskinporten token with the JWT-bearer grant and exchanges it at
@@ -65,7 +71,11 @@ func NewMaskinporten(cfg MaskinportenConfig) (Source, error) {
 	if err != nil {
 		return nil, fmt.Errorf("orgtoken: %w", err)
 	}
-	s := &maskinportenSource{grant: cfg.Grant, http: hc, scopes: scopes, subscriptionKey: cfg.SubscriptionKey}
+	log := cfg.Log
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	s := &maskinportenSource{grant: cfg.Grant, http: hc, scopes: scopes, subscriptionKey: cfg.SubscriptionKey, log: log, clientID: cfg.ClientID}
 	if strings.EqualFold(cfg.Org, "ttd") {
 		s.query = url.Values{"test": {"true"}}
 	}
@@ -80,6 +90,8 @@ type maskinportenSource struct {
 	scopes          []string
 	subscriptionKey string
 	query           url.Values
+	log             *slog.Logger
+	clientID        string
 }
 
 func (s *maskinportenSource) get(ctx context.Context) (string, time.Time, error) {
@@ -103,5 +115,6 @@ func (s *maskinportenSource) get(ctx context.Context) (string, time.Time, error)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("orgtoken: exchanged token: %w", err)
 	}
+	s.log.InfoContext(ctx, "service owner token from Maskinporten and the exchange", "client", s.clientID, "expires", exp.UTC().Format(time.RFC3339))
 	return tok, exp, nil
 }

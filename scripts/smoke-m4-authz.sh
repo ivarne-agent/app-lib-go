@@ -8,7 +8,7 @@
 # Checks (numbers are the rows of 4.2): 1 control (30001 level 3: instantiate 201, PATCH 200, enriched 200);
 # 2 level 2 instantiate 403 with {"RequiredAuthenticationLevel":"3"}; 3 level 2 process/next 403; 4 level 2 enriched
 # (200 with read/write false, or 403); 5 other party (instantiate 403, GET of 30002's instance 403); 6 user 30003
-# (role seln only) instantiate 403; 7 undeclared action "foo" 403; 8 org ttd GET 200 and confirm 403 in Task_2;
+# (regna on 530001, which the policy does not grant) instantiate on 530001 403; 7 undeclared action "foo" 403; 8 org ttd GET 200 and confirm 403 in Task_2;
 # 9 other org GET 403; 10 policy variant (SKIP); 11 PDP unreachable (SKIP, manual). Every instance it creates is hard
 # deleted at the end. Prints PASS/FAIL/SKIP per check and exits non-zero when any check fails.
 # The Go app has no plain "GET instance" route, so "GET instance" rows use GET .../enriched (the app route that reads the
@@ -41,13 +41,16 @@ done
 fail=0
 tmp=$(mktemp -d)
 INSTS=() # "partyId/guid"
+# The instances are hard deleted as their owner: the example policy gives the service owner no "delete" (rule 2), so
+# the real PDP refuses an org token here (the minimal stack's permit-all PDP did not). The owner of party 5300NN is
+# user 300NN.
 cleanup() {
-  local i org="" code
-  org=$(curl -s -m 10 "$PLATFORM/Home/GetTestOrgToken?org=ttd&orgNumber=991825827&authenticationLevel=3&scopes=$SCOPES" || true)
+  local i tok code
   for i in "${INSTS[@]}"; do
     code=000
-    if [[ -n $org ]]; then
-      code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $org" "$PLATFORM/storage/api/v1/instances/$i?hard=true" || true)
+    tok=$(test_user_token "$PLATFORM" "30${i:3:3}" 2>/dev/null || true)
+    if [[ -n $tok ]]; then
+      code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $tok" "$PLATFORM/storage/api/v1/instances/$i?hard=true" || true)
     fi
     [[ $code == 200 ]] || echo "WARN could not hard delete instance $i (status $code)"
   done
@@ -151,7 +154,7 @@ if [[ -n $CTRL ]]; then
   else bad "4 level 2 enriched -> $got, want 200 (flags false) or 403"; dump; fi
 else skip "3, 4 no control instance"; fi
 
-# 5. Other party.
+# 5. Other party. The app reads the party unchecked (as .NET), so the 403 comes from the PDP/Storage, not Register.
 echo "--- 5. 30001 level 3 on party 530002"
 req "5 instantiate on party 530002" u1l3 POST "/instances?instanceOwnerPartyId=530002&language=nb" 403
 if [[ $got == 201 ]]; then INSTS+=("530002/$(pyget 'j["id"].split("/")[1]' "$tmp/body")"); fi
@@ -159,11 +162,12 @@ if ((have2)) && make u2l3 530002; then
   req "5 GET enriched of 30002's instance" u1l3 GET "/instances/530002/$GUID/enriched" 403
 else skip "5 GET of 30002's instance: could not create it"; fi
 
-# 6. No usable role.
-echo "--- 6. 30003 (role seln only) level 3"
+# 6. A relation without a usable role. Not 30003's own party: Access Management gives every person "privatperson"
+# (legacy code priv) on their own party, whatever testData.json says, so rule 1 permits there.
+echo "--- 6. 30003 (role regna on 530001 only) level 3"
 if ((have3)); then
-  req "6 instantiate on own party 530003" u3l3 POST "/instances?instanceOwnerPartyId=530003&language=nb" 403
-  if [[ $got == 201 ]]; then INSTS+=("530003/$(pyget 'j["id"].split("/")[1]' "$tmp/body")"); fi
+  req "6 instantiate on 530001 (regna, not in the policy)" u3l3 POST "/instances?instanceOwnerPartyId=530001&language=nb" 403
+  if [[ $got == 201 ]]; then INSTS+=("530001/$(pyget 'j["id"].split("/")[1]' "$tmp/body")"); fi
 else skip "6 no token for 30003 (the stack does not know the user: testData.json not loaded)"; fi
 
 # 7. Undeclared action.

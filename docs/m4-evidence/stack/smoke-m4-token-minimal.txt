@@ -1,0 +1,1 @@
+SKIP smoke-m4-token: the stack is in minimal mode; the Maskinporten exchange needs the full stack's Authentication

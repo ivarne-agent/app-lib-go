@@ -1,0 +1,36 @@
+PASS instantiate -> 201
+PASS bootstrap-form -> 200
+PASS bootstrap-form: initialValidationIssues has the required issue as .NET writes it
+PASS bootstrap-form: no task issues, the expression validation config is passed to the frontend
+PASS validate (en) -> 200
+PASS validate: the same issue, described in English
+PASS patch navn -> 200
+PASS patch navn: no validator of the app ran
+PASS patch navn: the calculation of models/skjema.calculation.json wrote initialer
+PASS patch alder 12 -> 200
+PASS patch alder 12: the app's validator asks for a comment
+PASS patch alder 12: the issue has the app's text, the element and severity error
+PASS patch alder 40 -> 200
+PASS patch alder 40: the validator ran and found nothing, so the frontend drops the issue
+PASS patch: last name like the first, age over the maximum, a forbidden row -> 200
+PASS all validators: Required, Expression, DataAnnotations and the app's
+PASS expression issues: warning and error, text key as code
+PASS schema issues: the frontend's text with the limit filled in
+PASS validate -> 200
+PASS validate: all issues of the task
+PASS validate: every issue names the data element
+PASS validate, ignoredValidators -> 200
+PASS validate with the frontend's three ignored: nothing left
+PASS validate, onlyIncrementalValidators=false -> 200
+PASS no validator of this runtime is non-incremental
+PASS patch: valid data, a too long comment while it is hidden -> 200
+PASS validate with the comment hidden -> 200
+PASS hidden data gives no schema issue
+PASS patch: show the comment -> 200
+PASS validate with the comment shown -> 200
+PASS shown data does
+PASS GET form data -> 200
+PASS validation removed nothing from the stored data
+PASS validate without a token -> 401
+PASS validate under another party in the path -> 404
+SMOKE M2: PASS

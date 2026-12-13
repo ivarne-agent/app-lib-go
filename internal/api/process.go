@@ -363,7 +363,7 @@ func (s *Server) writeProcessResult(w http.ResponseWriter, r *http.Request, p *a
 	}
 	var party *register.Party
 	if s.register != nil {
-		if party, err = s.register.GetParty(r.Context(), p.Token, ref.PartyID); err != nil {
+		if party, err = s.register.GetPartyUnchecked(r.Context(), p.Token, ref.PartyID); err != nil {
 			s.log.WarnContext(r.Context(), "owner party lookup failed", "party", ref.PartyID, "error", err)
 			writeProblem(w, http.StatusBadGateway, "The instance owner could not be looked up.", nil)
 			return

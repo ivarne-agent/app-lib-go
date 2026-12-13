@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"altinn.studio/app-lib-go/internal/httpx"
@@ -56,6 +57,11 @@ func statusError(err error) error {
 type Client interface {
 	// GetParty reads GET parties/{partyID} with the caller's token. Returns ErrPartyNotFound for 401, 404 and 400.
 	GetParty(ctx context.Context, token string, partyID int) (*Party, error)
+	// GetPartyUnchecked is .NET's IRegisterClient.GetPartyUnchecked: POST parties/partylist?fetchSubUnits=true with
+	// [partyID] and the caller's token. Register does not check that the caller may represent the party (GET
+	// parties/{id} does: 401 for anyone else's party). Returns ErrPartyNotFound for 404 or a list without the party;
+	// any other status other than 200 is a *StatusError.
+	GetPartyUnchecked(ctx context.Context, token string, partyID int) (*Party, error)
 	// LookupParty reads POST parties/lookup with {"ssn":..,"orgNo":..}. Any status other than 200 is a *StatusError.
 	LookupParty(ctx context.Context, token string, lookup Lookup) (*Party, error)
 }
@@ -121,6 +127,27 @@ func (c *HTTPClient) GetParty(ctx context.Context, token string, partyID int) (*
 		return nil, statusError(err)
 	}
 	return &p, nil
+}
+
+// GetPartyUnchecked implements Client.
+func (c *HTTPClient) GetPartyUnchecked(ctx context.Context, token string, partyID int) (*Party, error) {
+	var list []Party
+	req := c.request(http.MethodPost, "parties/partylist", token)
+	req.Query = url.Values{"fetchSubUnits": {"true"}}
+	req.Idempotent = true // a read
+	_, err := c.http.DoJSON(ctx, req, []int{partyID}, &list)
+	if err != nil {
+		if httpx.StatusOf(err) == http.StatusNotFound {
+			return nil, fmt.Errorf("%w: party %d, status 404", ErrPartyNotFound, partyID)
+		}
+		return nil, statusError(err)
+	}
+	for i := range list {
+		if list[i].PartyID == partyID {
+			return &list[i], nil
+		}
+	}
+	return nil, fmt.Errorf("%w: party %d not in the party list", ErrPartyNotFound, partyID)
 }
 
 // LookupParty implements Client.

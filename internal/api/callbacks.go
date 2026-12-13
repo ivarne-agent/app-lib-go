@@ -181,6 +181,16 @@ func (s *Server) callbackFailed(w http.ResponseWriter, r *http.Request, key, ins
 		nonRetryable(w, http.StatusUnprocessableEntity, "State Too Large", err.Error())
 		return
 	}
+	if httpx.IsStatus(err, http.StatusForbidden) {
+		// The callbacks act as the service owner, so a 403 from Storage almost always means the app's policy does not
+		// give the org read and write (as .NET's ServiceOwnerAuthorizationDiagnostics says). Seen on the full
+		// localtest stack with a policy variant without org write: retried until the user's wait times out (504).
+		s.log.ErrorContext(r.Context(), "workflow callback failed, the engine retries: Storage refused the service owner; "+
+			"check that config/authorization/policy.xml gives the org [org] read and write",
+			"instance", instanceID, "command", key, "org", s.files.Org(), "error", err)
+		writeProcessProblem(w, http.StatusInternalServerError, "Callback Failed", "The command failed and can be retried.")
+		return
+	}
 	s.log.ErrorContext(r.Context(), "workflow callback failed, the engine retries", "instance", instanceID, "command", key, "error", err)
 	writeProcessProblem(w, http.StatusInternalServerError, "Callback Failed", "The command failed and can be retried.")
 }

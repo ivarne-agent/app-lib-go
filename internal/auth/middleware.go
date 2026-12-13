@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -31,9 +32,16 @@ func Middleware(v *Validator, runtimeCookieName string, log *slog.Logger) func(h
 			token, fromCookie := TokenFromRequest(r, runtimeCookieName)
 			if token != "" {
 				p, err := v.Validate(r.Context(), token)
-				if err != nil {
+				switch {
+				case err == nil:
+				case errors.Is(err, ErrInvalidToken) || r.Context().Err() != nil:
 					log.DebugContext(r.Context(), "token rejected", "error", err)
-				} else {
+				default:
+					// The token could not be checked at all (discovery or key set unusable): every user is anonymous
+					// until it is fixed, so this must be visible.
+					log.WarnContext(r.Context(), "token not checked: signing keys unavailable", "error", err)
+				}
+				if err == nil {
 					p.FromCookie = fromCookie
 					r = r.WithContext(NewContext(r.Context(), p))
 				}

@@ -15,9 +15,13 @@ type Fake struct {
 	Err error
 
 	// GetCalls and LookupCalls record the arguments of every call.
-	GetCalls    []int
-	LookupCalls []Lookup
-	Tokens      []string // the token of every call
+	GetCalls []int
+	// UncheckedCalls records GetPartyUnchecked; Checked lists the parties GetParty refuses (401 in a real Register,
+	// ErrPartyNotFound here) while GetPartyUnchecked still serves them.
+	UncheckedCalls []int
+	Checked        map[int]bool
+	LookupCalls    []Lookup
+	Tokens         []string // the token of every call
 }
 
 var _ Client = (*Fake)(nil)
@@ -36,6 +40,21 @@ func (f *Fake) GetParty(_ context.Context, token string, partyID int) (*Party, e
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.GetCalls = append(f.GetCalls, partyID)
+	f.Tokens = append(f.Tokens, token)
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	if p, ok := f.Parties[partyID]; ok && !f.Checked[partyID] {
+		return cloneParty(p), nil
+	}
+	return nil, fmt.Errorf("%w: party %d", ErrPartyNotFound, partyID)
+}
+
+// GetPartyUnchecked implements Client. Unknown ids give ErrPartyNotFound.
+func (f *Fake) GetPartyUnchecked(_ context.Context, token string, partyID int) (*Party, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.UncheckedCalls = append(f.UncheckedCalls, partyID)
 	f.Tokens = append(f.Tokens, token)
 	if f.Err != nil {
 		return nil, f.Err

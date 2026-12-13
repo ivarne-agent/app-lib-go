@@ -1,0 +1,29 @@
+PASS instantiate -> 201
+PASS next with navn empty -> 409
+PASS validation 409: problem+json, title, detail and the required issue as .NET writes it
+PASS validation 409: content type application/problem+json
+PASS A: patch navn, harKommentar nei -> 200
+PASS A: next -> 200
+PASS A: ended, archived, one Kvittering.pdf generated from Task_Pdf
+PASS A: GET the pdf -> 200
+PASS A: the pdf starts with %PDF
+PASS A: next on the ended process -> 409
+PASS A: ended body is exactly the .NET one
+PASS B: instantiate -> 201
+PASS B: patch navn, harKommentar ja, kommentar -> 200
+PASS B: next -> 200
+PASS B: at Task_2, flow 3, CompleteCurrentMoveToNext
+PASS B: Task_2 allows confirm and reject
+PASS B: next reject -> 200
+PASS B reject: at Task_1, flow 4, AbandonCurrentMoveToNext
+PASS B: next again -> 200
+PASS B again: at Task_2, flow 5, CompleteCurrentMoveToNext
+PASS B: next confirm -> 200
+PASS B: ended, archived, one Kvittering.pdf generated from Task_Pdf
+PASS B: process history -> 200
+PASS B: process history is not empty and has Task_2
+PASS run A: engine workflows equal the .NET reference (3 workflows read)
+PASS run B: engine workflows equal the .NET reference (9 workflows read)
+PASS storage instance A: ended, EndEvent_1, no current task, archived, skjema and ref-data-as-pdf
+PASS storage instanceevents A: process events from the first EndTask equal the .NET capture
+SMOKE M3: PASS

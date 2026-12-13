@@ -1,0 +1,7 @@
+time=2026-12-13T02:59:18.361+01:00 level=INFO msg=request method=GET path=/ttd/go-form-app/instance/530001/ad00714a-f1e2-4cae-a5fc-0748773f3f3b/Task_Pdf status=200 duration=2.43575ms principal=service-owner
+time=2026-12-13T02:59:18.371+01:00 level=INFO msg=request method=GET path=/ttd/go-form-app/altinn-app-frontend/altinn-app-frontend.css status=200 duration=409.833µs principal=service-owner
+time=2026-12-13T02:59:18.377+01:00 level=INFO msg=request method=GET path=/ttd/go-form-app/altinn-app-frontend/altinn-app-frontend.js status=200 duration=5.887208ms principal=service-owner
+time=2026-12-13T02:59:18.603+01:00 level=INFO msg=request method=GET path=/ttd/go-form-app/instances/530001/ad00714a-f1e2-4cae-a5fc-0748773f3f3b/enriched status=200 duration=7.059375ms principal=service-owner pdf=true
+time=2026-12-13T02:59:18.625+01:00 level=INFO msg=request method=GET path=/ttd/go-form-app/api/v1/parties status=200 duration=1.180333ms principal=service-owner pdf=true
+time=2026-12-13T02:59:18.648+01:00 level=INFO msg=request method=GET path=/ttd/go-form-app/instances/530001/ad00714a-f1e2-4cae-a5fc-0748773f3f3b/bootstrap-form/Task_1 status=200 duration=3.532375ms principal=service-owner pdf=true
+time=2026-12-13T02:59:18.668+01:00 level=INFO msg=request method=GET path=/ttd/go-form-app/altinn-app-frontend/schemas/json/layout/layout.schema.v1.json status=200 duration=534.75µs principal=service-owner

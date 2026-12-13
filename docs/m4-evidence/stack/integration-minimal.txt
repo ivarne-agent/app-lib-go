@@ -1,0 +1,7 @@
+=== RUN   TestIntegrationPDP
+    integration_test.go:67: real PDP: false (actions map[read:true sign:true write:true])
+--- PASS: TestIntegrationPDP (0.00s)
+=== RUN   TestIntegrationPDPWrongPath
+--- PASS: TestIntegrationPDPWrongPath (0.00s)
+PASS
+ok  	altinn.studio/app-lib-go/internal/authorization	0.005s

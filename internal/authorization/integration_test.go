@@ -7,15 +7,19 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
 	"altinn.studio/app-lib-go/internal/auth"
 )
 
-// Integration tests against the running localtest-v2 stack (see docs/m0-localtest-runbook.md). The emulated PDP
-// permits everything, so these only prove the wire contract: path, JSON accepted, response parsed and the echoed
-// action ids read back. Run with: go test -tags integration ./internal/authorization
+// Integration tests against the running localtest-v2 stack (see docs/m0-localtest-runbook.md), in either mode. The
+// minimal stack's emulated PDP permits everything, so there they only prove the wire contract: path, JSON accepted,
+// response parsed and the echoed action ids read back. The full stack's real PDP evaluates the example policy
+// (examples/form-app/App/config/authorization/policy.xml): "sign" is in no rule, and both rules carry a level 3
+// obligation. The test tells the two apart by whether "sign" is permitted.
+// Run with: go test -tags integration ./internal/authorization
 
 func stackURL() string {
 	if v := os.Getenv("LOCALTEST_URL"); v != "" {
@@ -59,11 +63,42 @@ func TestIntegrationPDP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, a := range []string{"read", "write", "sign"} {
+	realPDP := !got["sign"]
+	t.Logf("real PDP: %v (actions %v)", realPDP, got)
+	for _, a := range []string{"read", "write"} {
 		if !got[a] {
-			t.Errorf("action %s not permitted (permit-all PDP): %v", a, got)
+			t.Errorf("action %s not permitted: %v", a, got)
 		}
 	}
+	if !realPDP {
+		return
+	}
+
+	// Real PDP only: the level 3 obligation reaches the Decision, which is what the instantiate step-up answers with.
+	p2 := &auth.Principal{Kind: auth.KindUser, UserID: 30001, PartyID: 530001, AuthLevel: 2, Token: testUserTokenLevel(t, "30001", 2)}
+	d, err = svc.Authorize(ctx, p2, Request{Org: "ttd", App: "go-form-app", Action: "instantiate", PartyID: 530001})
+	if err != nil || d.Authorized || d.RequiredAuthenticationLevel != "3" {
+		t.Errorf("instantiate at level 2: %+v, %v; want denied with RequiredAuthenticationLevel 3", d, err)
+	}
+	// Another person's party: a plain deny, no obligation.
+	d, err = svc.Authorize(ctx, p, Request{Org: "ttd", App: "go-form-app", Action: "instantiate", PartyID: 530002})
+	if err != nil || d.Authorized || d.RequiredAuthenticationLevel != "" {
+		t.Errorf("instantiate on 530002: %+v, %v; want a plain deny", d, err)
+	}
+}
+
+func testUserTokenLevel(t *testing.T, userID string, level int) string {
+	t.Helper()
+	resp, err := http.Get(stackURL() + "/Home/GetTestUserToken/" + userID + "?authenticationLevel=" + strconv.Itoa(level))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		t.Fatalf("no test user %s at level %d: status %d", userID, level, resp.StatusCode)
+	}
+	return string(b)
 }
 
 func TestIntegrationPDPWrongPath(t *testing.T) {

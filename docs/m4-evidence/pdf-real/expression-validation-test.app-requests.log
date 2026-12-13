@@ -1,0 +1,8 @@
+time=2026-12-13T02:59:40.477+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/instance/512345/010af11a-07ae-481a-b9ad-7371c23f2dc4/PdfTask_Task_1 status=200 duration=2.459875ms principal=service-owner
+time=2026-12-13T02:59:40.487+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/altinn-app-frontend/altinn-app-frontend.css status=200 duration=3.102125ms principal=service-owner
+time=2026-12-13T02:59:40.491+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/altinn-app-frontend/altinn-app-frontend.js status=200 duration=6.70075ms principal=service-owner
+time=2026-12-13T02:59:40.732+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/instances/512345/010af11a-07ae-481a-b9ad-7371c23f2dc4/enriched status=200 duration=8.049958ms principal=service-owner pdf=true
+time=2026-12-13T02:59:40.768+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/api/v1/parties status=200 duration=10.070125ms principal=service-owner pdf=true
+time=2026-12-13T02:59:40.782+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/instances/512345/010af11a-07ae-481a-b9ad-7371c23f2dc4/bootstrap-form/Task_1 status=200 duration=3.341125ms principal=service-owner pdf=true
+time=2026-12-13T02:59:40.805+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/altinn-app-frontend/schemas/json/layout/layout.schema.v1.json status=200 duration=506.875µs principal=service-owner
+time=2026-12-13T02:59:41.054+01:00 level=INFO msg=request method=GET path=/ttd/expression-validation-test/instances/512345/010af11a-07ae-481a-b9ad-7371c23f2dc4/enriched status=200 duration=6.904666ms principal=service-owner pdf=true

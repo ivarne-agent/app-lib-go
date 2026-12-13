@@ -80,6 +80,8 @@ func FromConfig(cfg config.Config, org string, log *slog.Logger) (src Source, ki
 		SubscriptionKey:        cfg.Platform.SubscriptionKey,
 		Org:                    org,
 		HTTP:                   []httpx.Option{httpx.WithLogger(log)},
+		Log:                    log,
+		ClientID:               settings.ClientID,
 	})
 	if err != nil {
 		return nil, KindNone, "", err

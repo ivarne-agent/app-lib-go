@@ -1,0 +1,49 @@
+Altinn Testavdeling
+Expression validation test
+
+
+Dato sendt:            13.12.2026 / 02:59
+Avsender:              018175*****-Ola Nordmann
+Mottaker:              Testdepartementet
+Referansenummer:       7371c23f2dc4
+
+
+CV for Altinn
+
+Fornavn                                                               Etternavn
+
+Kari-PDFTEST                                                          Nordmann-PDFTEST
+
+Alder                                                                 Kjønn
+
+47                                                                    Kvinne
+
+E-post                                                                Telefonnummer
+kari.pdftest@altinn.no                                                +47 987 65 432
+
+Bosted
+Stavanger
+
+Validering av vedleggstyper
+Dersom dette aktiveres kommer vi til å mase frem til du har lastet opp alle vedlegsstyper
+
+Du har ikke lagt inn informasjon her
+
+Vedlegg
+Last opp søknadsbrev, motivasjonsbrev, og vitnemål
+
+Du har ikke lagt inn informasjon her
+
+
+Du har ikke lagt inn informasjon her
+
+Skjul felter
+
+Skjul enkelt-felter
+
+Du har ikke lagt inn informasjon her
+
+Skjul rad basert på stilling                                          Skjul nøstet rad basert på prosjekt-tittel
+
+Du har ikke lagt inn informasjon her                                  Du har ikke lagt inn informasjon her
+

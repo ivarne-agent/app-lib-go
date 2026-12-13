@@ -1,0 +1,20 @@
+Sun Dec 13 03:07:01 CET 2026
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:            7949        3613        1283         690        3942        4336
+Swap:              0           0           0
+$ docker stats --no-stream
+NAME                            MEM USAGE / LIMIT  CPU %
+localtest-v2-localtest          62.1MB / 8.335GB   0.34%
+localtest-v2-postgres           165.5MB / 8.335GB  2.08%
+localtest-v2-storage            385.9MB / 8.335GB  1.11%
+localtest-v2-workflow-engine    226.9MB / 8.335GB  1.41%
+localtest-v2-pdf3               160.5MB / 8.335GB  1.51%
+localtest-v2-resource-registry  115.1MB / 8.335GB  0.49%
+localtest-v2-register           114.7MB / 8.335GB  0.47%
+localtest-v2-profile            155.1MB / 8.335GB  0.77%
+localtest-v2-authentication     109MB / 8.335GB    0.57%
+localtest-v2-access-management  359.5MB / 8.335GB  1.39%
+localtest-v2-authorization      101.2MB / 8.335GB  0.45%
+localtest-v2-events             65.36MB / 8.335GB  0.44%
+localtest-v2-notifications      78.98MB / 8.335GB  0.95%

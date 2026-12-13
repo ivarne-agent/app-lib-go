@@ -1,0 +1,49 @@
+PASS index (cookie): GET / (cookie) -> 200 text/html; charset=utf-8
+PASS index page route (cookie): GET /instance-selection (cookie) -> 200 text/html; charset=utf-8
+PASS frontend js (cookie): GET /altinn-app-frontend/altinn-app-frontend.js (cookie) -> 200 text/javascript; charset=utf-8
+PASS frontend css (cookie): GET /altinn-app-frontend/altinn-app-frontend.css (cookie) -> 200 text/css; charset=utf-8
+PASS applicationmetadata (cookie): GET /api/v1/applicationmetadata (cookie) -> 200 application/json; charset=utf-8
+PASS authorizationpolicy (cookie): GET /api/v1/meta/authorizationpolicy (cookie) -> 200 text/xml; charset=utf-8
+PASS process (cookie): GET /api/v1/meta/process (cookie) -> 200 text/xml; charset=utf-8
+PASS applicationlanguages (cookie): GET /api/v1/applicationlanguages (cookie) -> 200 application/json; charset=utf-8
+PASS texts nb (cookie): GET /api/v1/texts/nb (cookie) -> 200 application/json; charset=utf-8
+PASS applicationsettings (cookie): GET /api/v1/applicationsettings (cookie) -> 200 application/json; charset=utf-8
+PASS footer (cookie): GET /api/v1/footer (cookie) -> 200 text/plain; charset=utf-8
+PASS layouts (cookie): GET /api/layouts/Task_1 (cookie) -> 200 text/plain; charset=utf-8
+PASS layoutsettings (cookie): GET /api/layoutsettings/Task_1 (cookie) -> 200 text/plain; charset=utf-8
+PASS layoutsets is gone in v9 (cookie): GET /api/layoutsets (cookie) -> 400 text/plain; charset=utf-8
+PASS jsonschema (cookie): GET /api/jsonschema/skjema (cookie) -> 200 text/plain; charset=utf-8
+PASS jsonschema unknown (cookie): GET /api/jsonschema/nope (cookie) -> 404 application/problem+json; charset=utf-8
+PASS validationconfig (cookie): GET /api/validationconfig/skjema (cookie) -> 200 application/json; charset=utf-8
+PASS testData.json from wwwroot (cookie): GET /testData.json (cookie) -> 200 application/json
+PASS parties (cookie): GET /api/v1/parties (cookie) -> 200 application/json; charset=utf-8
+PASS active instances (cookie): GET /instances/530001/active (cookie) -> 200 application/json; charset=utf-8
+PASS index (bearer): GET / (bearer) -> 200 text/html; charset=utf-8
+PASS index page route (bearer): GET /instance-selection (bearer) -> 200 text/html; charset=utf-8
+PASS frontend js (bearer): GET /altinn-app-frontend/altinn-app-frontend.js (bearer) -> 200 text/javascript; charset=utf-8
+PASS frontend css (bearer): GET /altinn-app-frontend/altinn-app-frontend.css (bearer) -> 200 text/css; charset=utf-8
+PASS applicationmetadata (bearer): GET /api/v1/applicationmetadata (bearer) -> 200 application/json; charset=utf-8
+PASS authorizationpolicy (bearer): GET /api/v1/meta/authorizationpolicy (bearer) -> 200 text/xml; charset=utf-8
+PASS process (bearer): GET /api/v1/meta/process (bearer) -> 200 text/xml; charset=utf-8
+PASS applicationlanguages (bearer): GET /api/v1/applicationlanguages (bearer) -> 200 application/json; charset=utf-8
+PASS texts nb (bearer): GET /api/v1/texts/nb (bearer) -> 200 application/json; charset=utf-8
+PASS applicationsettings (bearer): GET /api/v1/applicationsettings (bearer) -> 200 application/json; charset=utf-8
+PASS footer (bearer): GET /api/v1/footer (bearer) -> 200 text/plain; charset=utf-8
+PASS layouts (bearer): GET /api/layouts/Task_1 (bearer) -> 200 text/plain; charset=utf-8
+PASS layoutsettings (bearer): GET /api/layoutsettings/Task_1 (bearer) -> 200 text/plain; charset=utf-8
+PASS layoutsets is gone in v9 (bearer): GET /api/layoutsets (bearer) -> 400 text/plain; charset=utf-8
+PASS jsonschema (bearer): GET /api/jsonschema/skjema (bearer) -> 200 text/plain; charset=utf-8
+PASS jsonschema unknown (bearer): GET /api/jsonschema/nope (bearer) -> 404 application/problem+json; charset=utf-8
+PASS validationconfig (bearer): GET /api/validationconfig/skjema (bearer) -> 200 application/json; charset=utf-8
+PASS testData.json from wwwroot (bearer): GET /testData.json (bearer) -> 200 application/json
+PASS parties (bearer): GET /api/v1/parties (bearer) -> 200 application/json; charset=utf-8
+PASS active instances (bearer): GET /instances/530001/active (bearer) -> 200 application/json; charset=utf-8
+PASS keepAlive (cookie): GET /api/authentication/keepAlive (cookie) -> 200 no content type
+PASS instantiate POST without owner is 400 (bearer, no csrf): POST /instances (bearer) -> 400 text/plain; charset=utf-8
+PASS anonymous index redirects to login: GET / (none) -> 302 no content type
+PASS anonymous redirect target is the platform login (goto=...)
+PASS anonymous api is 401: GET /api/v1/parties (none) -> 401 application/problem+json; charset=utf-8
+PASS garbage token is 401: GET /api/v1/parties (none) -> 401 application/problem+json; charset=utf-8
+PASS garbage bearer token -> 401
+PASS front door shows ttd/go-form-app provisioned
+SMOKE M0: PASS

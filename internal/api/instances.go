@@ -204,7 +204,9 @@ type internalError struct{ err error }
 func (e internalError) Error() string { return e.err.Error() }
 func (e internalError) Unwrap() error { return e.err }
 
-// lookupOwner is LookupParty: by party id, else by national identity or organisation number.
+// lookupOwner is LookupParty: by party id, else by national identity or organisation number. A party id is read
+// unchecked, as .NET does (InstancesController.LookupParty): whether the caller may act for the party is the PDP's and
+// Storage's question, so someone else's party is a 403 from them, not a 404 from Register.
 func (s *Server) lookupOwner(r *http.Request, p *auth.Principal, queryParty *int, tmpl *struct {
 	PartyID            *string `json:"partyId"`
 	PersonNumber       *string `json:"personNumber"`
@@ -212,13 +214,13 @@ func (s *Server) lookupOwner(r *http.Request, p *auth.Principal, queryParty *int
 }) (*register.Party, error) {
 	switch {
 	case queryParty != nil:
-		return s.register.GetParty(r.Context(), p.Token, *queryParty)
+		return s.register.GetPartyUnchecked(r.Context(), p.Token, *queryParty)
 	case tmpl != nil && tmpl.PartyID != nil:
 		id, err := strconv.Atoi(*tmpl.PartyID)
 		if err != nil {
 			return nil, fmt.Errorf("%w: partyId %q is not a number", errInvalidOwner, *tmpl.PartyID)
 		}
-		return s.register.GetParty(r.Context(), p.Token, id)
+		return s.register.GetPartyUnchecked(r.Context(), p.Token, id)
 	case tmpl != nil && tmpl.PersonNumber != nil && *tmpl.PersonNumber != "":
 		return s.register.LookupParty(r.Context(), p.Token, register.Lookup{SSN: *tmpl.PersonNumber})
 	case tmpl != nil && tmpl.OrganisationNumber != nil && *tmpl.OrganisationNumber != "":
@@ -290,7 +292,7 @@ func (s *Server) handleEnriched(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// .NET marks the instance read here (PUT readstatus); storage.API has no call for it yet.
-	party, err := s.register.GetParty(r.Context(), p.Token, ref.PartyID)
+	party, err := s.register.GetPartyUnchecked(r.Context(), p.Token, ref.PartyID)
 	if err != nil {
 		s.log.WarnContext(r.Context(), "owner party lookup failed", "party", ref.PartyID, "error", err)
 		writeProblem(w, http.StatusBadGateway, "The instance owner could not be looked up.", nil)

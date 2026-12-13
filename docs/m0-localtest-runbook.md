@@ -31,6 +31,41 @@ and would be much larger; I did not try it.
 Check **[run]**: `curl http://local.altinn.cloud:8000/health` -> `200 ok`; `curl .../localtest/api/apps` -> `[]`; `curl .../localtest/api/routes` lists the emulated services.
 `local.altinn.cloud` and its subdomains (`pdf.`, `workflow-engine.`, `app-frontend.`, `af.`, `am.ui.`) already resolve to 127.0.0.1 here.
 
+### 1.1 Full mode (added 2026-12-13, M4 S2) **[run]**
+
+```sh
+scripts/stack-mode.sh                       # minimal | full | down (from docker ps)
+scripts/localtest-up.sh --full --switch     # minimal -> full: env down, then env up -r localtest-v2 (83 s, images pulled)
+scripts/localtest-up.sh --switch            # full -> minimal
+scripts/run-example.sh                      # always re-register after a switch: nothing survives it
+```
+
+- 13 containers: localtest (front door), postgres, storage, workflow-engine, pdf3, register, profile, authentication,
+  authorization (the real PDP), access-management, resource-registry, events, notifications. `STUDIO_CA_BUNDLE` must be set
+  (`/etc/ssl/certs/ca-certificates.crt` here), or pdf3's Chromium cannot reach the front door.
+- Memory (`docker stats`, idle after the smoke runs): about **2.1 GB** for the 13 containers against **1.1 GB** for the
+  five minimal ones (same session); `free -m` available went from 5182 to about 4300 MB. Evidence:
+  `docs/m4-evidence/stack/before-minimal.txt`, `after-full.txt`. The switch needed no image pull this time
+  (the eight `sha-ed6d018` images were present).
+- What differs for a Go app (`docs/m4-full-stack-result.md`):
+  - the real Authentication's JWKS is in standard base64 (dotnet-oddities A39); the Go validator accepts it since the
+    full-stack run, before that every token was rejected silently;
+  - the real PDP evaluates `policy.xml` with the level-3 obligation; level-2 tokens are refused (instantiate answers
+    `{"RequiredAuthenticationLevel":"3"}`), and the service owner has no `delete`, so clean up as the instance owner;
+  - roles come from the real Access Management, fed from the app's `wwwroot/testData.json` at registration
+    (`GET register/api/localtest/apps` shows conflicts and warnings); every person also has `priv` on their own party (A41);
+  - the real Register refuses `GET parties/{id}` for someone else's party (A42);
+  - the real pdf3 renders the instance page as the service owner (`scripts/smoke-m4-pdf.sh`; about 0.5 s per PDF here);
+  - Authentication's `exchange/maskinporten` works with localtest's fake Maskinporten (`scripts/smoke-m4-token.sh`;
+    the fake does not check signatures).
+- `scripts/smoke-m4-authz.sh` and `smoke-m4-token.sh` SKIP outside full mode; `smoke-m4-pdf.sh` checks the 602-byte stub
+  in minimal mode and the rendered PDF in full mode. Every other script runs unchanged in both.
+- Logs: `docker logs localtest-v2-pdf3`, `-authorization`, `-access-management`, `-register`; Access Management's
+  tables are in the `authorizationdb` database (`docker exec localtest-v2-postgres psql -U postgres -d authorizationdb`,
+  schema `dbo`, tables `assignment`, `entity`, `role`).
+- `run-example.sh` knobs for full-mode tests: `APP_PDP_URL` (a dead PDP), `APP_HOSTNAME` (another host name, so the
+  Maskinporten token source is chosen).
+
 Stop the stack: `STUDIOCTL_HOME=~/m0-home ~/m0-home/bin/studioctl env down -r localtest-v2` (`env reset -r localtest-v2 --yes` also removes volumes).
 Status/logs: `... env status -r localtest-v2`, `... env logs -r localtest-v2 -c localtest`.
 
@@ -212,7 +247,7 @@ None found necessary. Notes:
 - A real Go app: nothing from `main.go`; the scripts' build step (`go build -o scripts/.run/form-app ./examples/form-app`) is untested.
 - A browser login and rendering the v9 frontend against the stack; the cookie/XSRF flow with the real frontend; that the Nov 20 bundle matches today's `main` backend contract.
 - Calling Storage (instances, data) with a platform access token minted from the PEM key; the PDP/Authorization decision call; the workflow engine.
-- Dev-server route (`frontend-dev-server`), full (default group) mode, `--with` groups, Dialogporten.
+- Dev-server route (`frontend-dev-server`), `--with` groups, Dialogporten. (Full mode: run since 2026-12-13, section 1.1.)
 - Host header the front door sends to the app on proxied requests (only the provisioning calls were observed).
 - Memory numbers are a single sample after startup, not under load.
 - `PUT /ttd/go-form-app` for a second app, or another org (`ttd` is a Studio org with a seeded service-owner entry; not checked for others).

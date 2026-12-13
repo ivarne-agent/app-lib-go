@@ -139,7 +139,7 @@ var pdpDown = fmt.Errorf("%w: dial tcp 127.0.0.1:1: connection refused", authori
 
 // TestDenyMatrixInstantiateLeftToStorage: a plain deny, a PDP outage and no PDP at all do not stop instantiation in
 // the app (O13 asks the PDP only for the level shortfall); Storage's own PEP decides. When Storage refuses, its 403
-// is the answer; when it permits (the fake), the instance is created. User 30003 (role seln only) is the plain-deny
+// is the answer; when it permits (the fake), the instance is created. User 30003 (may act for 530001 without a role; every person has priv on their own party in Access Management) is the plain-deny
 // row of 4.2.
 func TestDenyMatrixInstantiateLeftToStorage(t *testing.T) {
 	for _, tc := range []struct {
@@ -191,18 +191,49 @@ func TestDenyMatrixInstantiateLeftToStorage(t *testing.T) {
 	}
 }
 
-// TestDenyMatrixInstantiateOtherParty: 30001 instantiating for party 530002, which Register does not give the user
-// (the fake knows only 530001), is the "Cannot lookup party." 404 before the PDP or Storage is asked. On the full
-// stack Register knows 530002, the step-up check is a plain deny and Storage's 403 is the answer (smoke-m4-authz).
+// TestDenyMatrixInstantiateOtherParty: 30001 instantiating for party 530002. The party is read from Register's
+// unchecked party list, as .NET's GetPartyUnchecked does (GET parties/{id} answers 401 for someone else's party in a
+// real Register, which made this a 404 "Cannot lookup party." on the full localtest stack before the fix). The PDP's
+// plain deny leaves the answer to Storage: its 403, without the step-up body. A party Register does not know at all
+// is still the 404.
 func TestDenyMatrixInstantiateOtherParty(t *testing.T) {
-	e := newDenyEnv(t, 3, procOpts{})
-	w := e.do(http.MethodPost, "/instances?instanceOwnerPartyId=530002&language=nb", "")
-	if w.Code != http.StatusNotFound || w.Body.String() != "Cannot lookup party." {
-		t.Errorf("%d %s", w.Code, w.Body)
-	}
-	if len(e.authz.Requests) != 0 || slices.Contains(storageOps(e), "CreateInstance") {
-		t.Errorf("PDP %+v, Storage %v", e.authz.Requests, storageOps(e))
-	}
+	t.Run("someone else's party", func(t *testing.T) {
+		e := newDenyEnv(t, 3, procOpts{})
+		e.authz.Denied["instantiate"] = true
+		e.store.Fail = func(op string) error {
+			if op == "CreateInstance" {
+				return storageErr(403)
+			}
+			return nil
+		}
+		w := e.do(http.MethodPost, "/instances?instanceOwnerPartyId=530002&language=nb", "")
+		if p := problemOf(t, w); w.Code != http.StatusForbidden || p["status"] != float64(403) {
+			t.Errorf("%d %s", w.Code, w.Body)
+		}
+		if strings.Contains(w.Body.String(), "RequiredAuthenticationLevel") {
+			t.Errorf("a plain deny got the step-up body: %s", w.Body)
+		}
+		want := authorization.Request{Org: "ttd", App: "go-process-app", Action: "instantiate", PartyID: 530002}
+		if len(e.authz.Requests) != 1 || e.authz.Requests[0] != want {
+			t.Errorf("PDP requests %+v", e.authz.Requests)
+		}
+		if !slices.Contains(storageOps(e), "CreateInstance") {
+			t.Errorf("Storage %v", storageOps(e))
+		}
+		if len(e.reg.GetCalls) != 0 || !slices.Equal(e.reg.UncheckedCalls, []int{530002}) {
+			t.Errorf("Register: checked %v, unchecked %v", e.reg.GetCalls, e.reg.UncheckedCalls)
+		}
+	})
+	t.Run("unknown party", func(t *testing.T) {
+		e := newDenyEnv(t, 3, procOpts{})
+		w := e.do(http.MethodPost, "/instances?instanceOwnerPartyId=599999&language=nb", "")
+		if w.Code != http.StatusNotFound || w.Body.String() != "Cannot lookup party." {
+			t.Errorf("%d %s", w.Code, w.Body)
+		}
+		if len(e.authz.Requests) != 0 || slices.Contains(storageOps(e), "CreateInstance") {
+			t.Errorf("PDP %+v, Storage %v", e.authz.Requests, storageOps(e))
+		}
+	})
 }
 
 // TestDenyMatrixProcessNextLevel2: 30001 at level 2 on Task_1: the PDP's level obligation fails for write, and

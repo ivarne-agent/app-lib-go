@@ -3,7 +3,7 @@
 One list of behaviours of the .NET app library (Altinn.App.Core and Altinn.App.Api) that the Go port ran into and that
 look odd or wrong. It is meant for deciding, item by item, whether .NET should change. Some of these behaviours are
 mirrored in Go on purpose and some are not. Compiled on 2026-12-12 from the M0 to M2 notes and the reviews, and extended
-on 2026-12-13 with the M4 items (A13 to A38, S8, M1 to M7, F1, P50 to P56) from `docs/m4-*-result.md` and
+on 2026-12-13 with the M4 items (A13 to A42, S8, M1 to M7, F1, P50 to P56) from `docs/m4-*-result.md` and
 `design/m4.md`. Every item was checked again against the source; where a line reference of an M4 note was wrong it was
 corrected, and "line not verified" marks the ones that could not be found.
 
@@ -128,6 +128,10 @@ Each item has a one-line statement and a block with these lines:
 | A36 | API/other | `ValidateInstantiation` checks nothing for a service owner | n/a | yes |
 | A37 | API/other | `GET parties` ignores `allowedToInstantiateFilter` for an organisation or a service owner | n/a | yes |
 | A38 | API/other | `bootstrap-form` with two data elements of one referenced data type answers 500, not 400 | n/a | no (400) |
+| A39 | API/other | Altinn Authentication's JWKS encodes `n` and `e` in standard base64 with padding, not base64url | n/a | differs (accepts both since the full-stack run) |
+| A40 | API/other | The unchecked party lookup turns every Register failure except 404 into "Unauthorized for party", so an outage is a 403 at instantiation | n/a | no (502) |
+| A41 | API/other | Access Management gives every person `privatperson` (legacy `priv`) on their own party; a structural role removed from the test data stays | n/a | n/a |
+| A42 | API/other | Real Register's `GET parties/{id}` refuses (401) a party the caller cannot represent; the minimal stack's emulator serves it | n/a | n/a (Go now reads unchecked, as .NET) |
 | M1 | Maskinporten | **Security:** the grant's error and parse paths put the whole response body, possibly the token, in the exception message | n/a | no |
 | M2 | Maskinporten | The JWK's `alg` and `use` are required, and then `alg` is ignored (always RS256) | n/a | yes |
 | M3 | Maskinporten | An authority without a trailing slash loses its last path segment in the well-known lookup | n/a | yes |
@@ -196,8 +200,8 @@ Each item has a one-line statement and a block with these lines:
 Totals:
 
 - Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 8, Texts 1,
-  Calculations 10, API/other 38, Maskinporten 7, Frontend 1, Process and workflow engine 56. That is 145 in all (103
-  before the M4 additions of 2026-12-13: A13 to A38, S8, M1 to M7, F1 and P50 to P56, whose `Go mirrors` column says
+  Calculations 10, API/other 42, Maskinporten 7, Frontend 1, Process and workflow engine 56. That is 149 in all (103
+  before the M4 additions of 2026-12-13: A13 to A42, S8, M1 to M7, F1 and P50 to P56, whose `Go mirrors` column says
   what the Go code does; "not checked" means the M4 notes only have the planning entry). The P items were found while
   designing M3 (2026-12-12), from the source and (P20, P24 to P27) from the .NET run recorded in
   `docs/m3-reference/`, and their `Go mirrors` column says what the design prescribes ("design") until the code
@@ -996,7 +1000,7 @@ can record a result for the backend alone, so an "enforced" test may pin a behav
 The items A13 to A34 and S8 come from the M4 attachments work package (A1 to A5, 2026-12-13,
 `docs/m4-attachments-result.md`) and from the planning list in `design/m4.md`, part 3 and 5 (A13 to A26 were earmarked
 there; the plan's A27 and A28 are M6 and M7 below). A35 to A38 come from the PDF and authorization preparation
-(`docs/m4-pdf-authz-prep-result.md`). Where the Go port line says "mirrors", the Go code does what .NET
+(`docs/m4-pdf-authz-prep-result.md`); A39 to A42 from the run on the full localtest stack (`docs/m4-full-stack-result.md`), two of them about the platform and localtest rather than the app library. Where the Go port line says "mirrors", the Go code does what .NET
 does on purpose. Storage paths use `ST/` for `src/platform/storage/src/Storage/`.
 
 ### A13. The file name of an upload is never percent-decoded, so the frontend's encoded name is stored
@@ -1289,6 +1293,77 @@ does on purpose. Storage paths use `ST/` for `src/platform/storage/src/Storage/`
 - `Go port:` differs. `internal/api/bootstrap.go:105-108` answers 400 with the title "Failed to load form data" and the
   detail "Multiple data elements found for data type '...'".
 - `Assessment:` a bug (a state of the instance answered as a server error), the same pattern as A32.
+
+### A39. Altinn Authentication's JWKS encodes `n` and `e` in standard base64 with padding, not base64url
+
+Found on the full localtest stack (2026-12-13, `docs/m4-full-stack-result.md`). Not the app library: the platform's
+Authentication component, read in the copy that localtest-research vendors (`localtest/components/authentication/
+vendor/src/apps/Altinn.Authentication/src/Altinn.Platform.Authentication/`, vendored at `26d3b7e1` of that repository).
+
+- `.NET:` `Controllers/OpenIdController.cs:105-106` (`GetJsonWebKeySetAsync`) writes `exponent` and `modulus` with
+  `Convert.ToBase64String`, so `n` contains `+`, `/` and `==`. RFC 7518 6.3.1 requires base64url without padding. The
+  app library validates tokens through IdentityModel, which evidently accepts it (whether through a lenient decoder
+  or through `x5c`, which the same document carries, was not checked).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs since the full-stack run. go-jose refuses the key set ("illegal base64 data at input byte 25"), so
+  before the fix every token was rejected and every user was anonymous on the full stack (index 302 to the login,
+  API 401), with only a debug line in the log. `internal/auth/validator.go` (`parseKeySet`) now rewrites `n`, `e`,
+  `x` and `y` to base64url before parsing, skips a single key that still does not parse, and
+  `internal/auth/middleware.go` logs a key set that cannot be used at warn level
+  (`TestValidateAcceptsStandardBase64KeySet`, `TestUnusableKeySetIsLoggedAsWarning`). The minimal stack's emulator
+  serves base64url, which is why M0 to M3 never saw it.
+- `Assessment:` a bug in Authentication against the RFC; any strict JOSE library (Go, many others) fails on it.
+
+### A40. The unchecked party lookup turns every Register failure except 404 into "Unauthorized for party"
+
+- `.NET:` `Altinn.App.Core/Internal/Registers/RegisterClient.cs:98-142` (`GetPartyListUnchecked`, used by
+  `GetPartyUnchecked` `:87-96`) posts `parties/partylist?fetchSubUnits=true` (`:106`); 200 is the list, 404 an empty
+  list (`:129-132`), and anything else (a 500, a 503, a 401) is logged with the body and thrown as
+  `ServiceException(HttpStatusCode.Unauthorized, "Unauthorized for party")` (`:134-141`). At instantiation
+  `InstancesController.cs:434-441` turns that into an empty 403. `LookupParty` (`:1915-1933`) reads a party id only
+  this way, so whether the caller may act for the party is left to the PDP and Storage.
+- `Shared test:` n/a.
+- `Frontend:` an empty 403 at instantiation shows "no access", not an error.
+- `Go port:` reads the party unchecked as .NET since the full-stack run (`register.Client.GetPartyUnchecked`, used by
+  instantiate, `enriched` and the `process/next` answer; before, Go used the checked `GET parties/{id}`, see A42).
+  Failures differ: 401 is 403, other 4xx 404 "Cannot lookup party.", 5xx and transport errors 502
+  (`internal/api/instances.go` `partyLookupFailed`).
+- `Assessment:` a quirk: a Register outage looks like a missing right.
+
+### A41. Access Management gives every person `privatperson` (legacy `priv`) on their own party
+
+Localtest and Access Management, not the app library.
+
+- `.NET:` the real Access Management stores a `privatperson` assignment from each person to itself, imported from the
+  Register (seen in `authorizationdb`, `dbo.assignment`, for all three test users of go-form-app), and the PDP sees it
+  as the role code `priv`. The localtest refresh treats `privatperson`, `selvregistrert`, `hovedenhet` and
+  `rettighetshaver` as structural and never prunes them
+  (`localtest-research` `localtest/components/access-management/fakes/Sync/LocaltestRefreshService.cs:50,175-183`).
+  Consequences seen: user 30003, given only `seln` on its own party in `testData.json`, was permitted by rule 1
+  (`priv`) of the example policy and could instantiate, read and delete on its own party; and `seln` became
+  `selvregistrert`, which stayed after `seln` was removed from the file and the app re-registered.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a. The example's test data now gives 30003 `regna` on 530001 only (a role the policy does not grant),
+  and `smoke-m4-authz.sh` row 6 asks there.
+- `Assessment:` production behaviour (every person may act for themselves); the stale structural role is a localtest
+  quirk. A test user "without a role on their own party" cannot exist.
+
+### A42. Real Register's `GET parties/{id}` refuses a party the caller cannot represent; the emulator serves it
+
+- `.NET:` the full stack's Register answered, with user 30001's token and the app's platform access token: `GET
+  parties/530001` 200, `GET parties/530002` 401, `GET parties/599999` (unknown) 401, `POST
+  parties/partylist?fetchSubUnits=true` with `[530002]` 200 and the party, with `[599999]` 404 (probed
+  2026-12-13). The minimal stack's emulator serves any party on both routes
+  (`localtest-research` `localtest/localtest/Emulation/Register/RegisterEmulation.cs:53-60`, and the GET route next to it).
+  The app library never uses the checked route for the instance owner (A40).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` used `GET parties/{id}`, so on the full stack instantiating for someone else's party was 404 "Cannot lookup
+  party." instead of the PDP's/Storage's 403 (`smoke-m4-authz.sh` row 5 failed). Fixed: unchecked as .NET
+  (`TestDenyMatrixInstantiateOtherParty`, `TestGetPartyUnchecked`).
+- `Assessment:` not a .NET bug; an emulator difference that hid a Go divergence until the full stack ran.
 
 ## Maskinporten and service owner token
 

@@ -1,0 +1,10 @@
+--- ttd/go-form-app on the minimal stack
+PASS instantiate -> 201
+PASS patch the values -> 200
+PASS process/next to the end -> 200
+     process/next took 105 ms
+PASS instance ended
+PASS one ref-data-as-pdf element
+PASS download -> 200, %PDF, 602 bytes
+PASS minimal stack: the emulator's 602-byte stub
+SMOKE M4 PDF: PASS

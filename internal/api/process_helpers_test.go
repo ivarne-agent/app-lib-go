@@ -102,6 +102,7 @@ type procEnv struct {
 	store   *storagetest.Fake
 	eng     *workflowengine.Fake
 	authz   *authorization.Fake
+	reg     *register.Fake
 	pdf     *fakePDF
 	drv     *driver
 	files   *appfiles.Files
@@ -191,13 +192,19 @@ func newProcEnv(t *testing.T, o procOpts) *procEnv {
 	if wait == 0 {
 		wait = 5 * time.Second
 	}
+	// 530002 (Gro Tester) is someone else's party: a real Register refuses it on GET parties/{id} (401) and serves it on
+	// the unchecked party list, which is what the app must use.
+	other := &register.Party{PartyID: 530002, PartyUUID: new("00000000-0000-0000-0000-000000530002"), PartyTypeName: register.PartyTypePerson,
+		SSN: new("01019050269"), Name: "Gro Tester", ChildParties: []register.Party{}}
+	e.reg = register.NewFake(owner, new(digdirParty()), other)
+	e.reg.Checked = map[int]bool{530002: true}
 	var authz authorization.Authorizer = e.authz
 	if o.noAuthorizer {
 		authz = nil
 	}
 	h, err := api.New(api.Deps{Config: cfg, Files: e.files, Validator: auth.NewValidator(cfg.OpenIDWellKnownEndpoint),
 		Log: slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{Level: slog.LevelDebug})), Storage: e.store,
-		Register: register.NewFake(owner, new(digdirParty())), Parties: accessmanagement.NewFake(*owner),
+		Register: e.reg, Parties: accessmanagement.NewFake(*owner),
 		Profile: profile.NewFake(&profile.UserProfile{UserID: 30001, PartyID: 530001, Party: owner,
 			ProfileSettingPreference: &profile.ProfileSettingPreference{Language: new("nb")}}),
 		Engine: engineSpy{e.eng, e.drv}, Codes: testCodes, OrgToken: fakeOrgToken{}, PDF: e.pdf, Authorizer: authz,

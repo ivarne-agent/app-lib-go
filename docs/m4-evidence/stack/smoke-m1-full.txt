@@ -1,0 +1,42 @@
+PASS instantiate -> 201
+PASS instantiate: instance in Task_1, one skjema element, owner party
+PASS instantiate: Location header
+PASS instantiate: content type
+PASS enriched -> 200
+PASS enriched: current task flags and process tasks
+PASS parties (allowedtoinstantiatefilter) -> 200
+PASS parties: the test user's party, SSN masked
+PASS bootstrap-form -> 200
+PASS bootstrap-form: layout, schema, initial data, writable
+PASS bootstrap-form: the OnInstantiate hook of the example set eier to the owner party
+PASS patch 1: set navn -> 200
+PASS patch 1: the task hook computed fulltNavn from navn
+PASS patch 1: new model has navn, others null; instance without owner party
+PASS patch 2: add a row -> 200
+PASS patch 2: the row has the other properties as null; the data type hook made the total 0
+PASS patch 2a: set a row quantity -> 200
+PASS patch 2a: the data type hook summed the quantities
+PASS patch 2b: set a row field -> 200
+PASS patch 3: remove navn -> 200
+PASS patch 3: navn is null again
+PASS patch 4: the test op of the next edit passes -> 200
+PASS patch with a failing test op -> 409
+PASS 409 is a problem with the previous model
+PASS patch without X-XSRF-TOKEN -> 400
+PASS reload: bootstrap-form has the data -> 200
+PASS reload: initial data
+PASS GET form data from the app -> 200
+PASS app data: all properties, no row ids
+PASS GET form data with includeRowId -> 200
+PASS app data with row ids
+PASS Storage holds the data as application/json with the expected content
+PASS active instances -> 200
+PASS active: the instance, with all five properties
+PASS enriched after the patches -> 200
+PASS unknown instance is 404 -> 404
+PASS select party -> 200
+PASS select party answers the literal text
+PASS instance under another party in the path is not served -> 404
+PASS form data under another party in the path is not served -> 404
+PASS PATCH with only the .ALTINNTOKEN cookie and no XSRF header -> 400
+SMOKE M1: PASS

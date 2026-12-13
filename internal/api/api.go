@@ -155,6 +155,7 @@ func New(d Deps) (http.Handler, error) {
 
 	h := emptyUnmatched(mux)
 	h = s.csrfCheck(h)
+	h = notePrincipal(h)
 	h = auth.Middleware(d.Validator, d.Config.RuntimeCookieName, d.Log)(h)
 	h = securityHeaders(h)
 	h = s.accessLog(h)
@@ -273,15 +274,40 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
+// principalNote carries the kind of the authenticated caller from inside the auth middleware out to the access log.
+type principalNote struct{ kind string }
+
+type principalNoteKey struct{}
+
+// notePrincipal runs inside auth.Middleware and records who the caller is for accessLog.
+func notePrincipal(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if n, ok := r.Context().Value(principalNoteKey{}).(*principalNote); ok {
+			if p, ok := authFrom(r); ok {
+				n.kind = p.Kind.String()
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// accessLog logs one line per request: method, path, status, duration, the caller's kind ("anonymous" without a
+// valid token) and pdf=true for the PDF generator's browser (X-Altinn-IsPdf), so a PDF render can be checked from the
+// log alone.
 func (s *Server) accessLog(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(rec, r)
+		note := &principalNote{kind: "anonymous"}
+		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), principalNoteKey{}, note)))
 		if r.URL.Path == "/health" {
 			return
 		}
-		s.log.InfoContext(r.Context(), "request", "method", r.Method, "path", r.URL.Path, "status", rec.status, "duration", time.Since(start))
+		attrs := []any{"method", r.Method, "path", r.URL.Path, "status", rec.status, "duration", time.Since(start), "principal", note.kind}
+		if strings.EqualFold(r.Header.Get("X-Altinn-IsPdf"), "true") {
+			attrs = append(attrs, "pdf", true)
+		}
+		s.log.InfoContext(r.Context(), "request", attrs...)
 	})
 }
 

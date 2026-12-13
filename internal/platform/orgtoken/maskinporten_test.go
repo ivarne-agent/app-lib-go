@@ -1,10 +1,12 @@
 package orgtoken
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -96,6 +98,28 @@ func TestMaskinportenSourceEndToEnd(t *testing.T) {
 }
 
 // Another org: no ?test=true; no subscription key configured: no header.
+// TestMaskinportenSourceLogsNewTokens: one info line per new Altinn token, with the client and the expiry and never
+// the token; a cached token logs nothing. It is how a run on the full localtest stack shows which source the
+// workflow callbacks used (scripts/smoke-m4-token.sh).
+func TestMaskinportenSourceLogsNewTokens(t *testing.T) {
+	s := newMP(t, "ttd", "")
+	var buf bytes.Buffer
+	s.src.log = slog.New(slog.NewTextHandler(&buf, nil))
+	s.src.clientID = "client-1"
+	tok, err := s.src.Token(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.src.Token(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if strings.Count(out, "service owner token from Maskinporten") != 1 || !strings.Contains(out, "client=client-1") ||
+		!strings.Contains(out, "expires=") || strings.Contains(out, tok) || strings.Contains(out, "ey") {
+		t.Errorf("log %q", out)
+	}
+}
+
 func TestMaskinportenSourceOtherOrg(t *testing.T) {
 	s := newMP(t, "skd", "")
 	s.fake.Org = "skd"

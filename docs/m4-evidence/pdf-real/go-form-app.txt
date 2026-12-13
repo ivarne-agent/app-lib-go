@@ -1,0 +1,57 @@
+Testdepartementet
+Go skjemaapp
+
+
+Dato sendt:            13.12.2026 / 02:59
+Avsender:              010190*****-Gunnar Skjema
+Mottaker:              Testdepartementet
+Referansenummer:       0748773f3f3b
+
+
+Registrering
+
+Fornavn
+
+Kari-PDFTEST
+
+Etternavn
+
+Nordmann-PDFTEST
+
+Alder
+47
+
+Har du kommentar?
+Nei
+
+Varer
+
+Varenavn
+Eple-PDFTEST
+
+Antall
+3
+
+
+
+
+Varenavn
+Pære-PDFTEST
+
+Antall
+2
+
+Antall totalt
+5
+
+Fullt navn
+Kari-PDFTEST NORDMANN-PDFTEST
+
+Initialer
+Regnes ut fra fornavn og etternavn
+
+KN
+
+Innsender (parti-id)
+530001
+

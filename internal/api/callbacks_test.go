@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -262,5 +263,35 @@ func superseded(t *testing.T, e *procEnv, w *httptest.ResponseRecorder, guid, st
 	}
 	if mutations != 1 {
 		t.Errorf("%d mutations, want the refused acquire", mutations)
+	}
+}
+
+// TestCallbackServiceOwnerRefusedNamesThePolicy: a Storage 403 on a callback's save is retried (500, as any Storage
+// failure) and the log says that the policy must give the org read and write, as .NET's
+// ServiceOwnerAuthorizationDiagnostics does. Seen on the full localtest stack with a policy variant without org write.
+func TestCallbackServiceOwnerRefusedNamesThePolicy(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusBadGateway} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			var log bytes.Buffer
+			e := newProcEnv(t, procOpts{log: &log})
+			guid, el := e.instantiate()
+			e.fill(guid, el, dataNei)
+			state, payload := e.sealState(guid), e.acquirePayload(guid)
+			e.store.Fail = func(op string) error {
+				if op == "Mutate" {
+					return storageErr(status)
+				}
+				return nil
+			}
+			w := e.callback(cb{key: "AcquireProcessingStatus", guid: guid, bearer: "Bearer " + mintToken(t, guid, "AcquireProcessingStatus"),
+				state: &state, payload: payload})
+			if p := problemOf(t, w); w.Code != http.StatusInternalServerError || p["title"] != "Callback Failed" || p["nonRetryable"] == true {
+				t.Fatalf("%d %v", w.Code, p)
+			}
+			named := strings.Contains(log.String(), "policy.xml gives the org [org] read and write") && strings.Contains(log.String(), "org=ttd")
+			if named != (status == http.StatusForbidden) {
+				t.Errorf("policy hint in the log = %v for %d: %s", named, status, log.String())
+			}
+		})
 	}
 }

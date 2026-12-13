@@ -40,7 +40,7 @@
       "language": "nb",
       "mobileNumber": "+4799530003",
       "partyRoles": {
-        "530003": [{ "type": "altinn", "value": "seln" }]
+        "530001": [{ "type": "altinn", "value": "regna" }]
       }
     }
   ],

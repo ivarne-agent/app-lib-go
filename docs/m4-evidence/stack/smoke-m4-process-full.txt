@@ -1,0 +1,205 @@
+== app: FORMAPP_TEST_FAULTS=1, APP_PROCESS_WAIT_TIMEOUT=15s
+== F-a transient failure, retried
+PASS F-a: instantiate -> 201 (0.061015s)
+PASS F-a: patch -> 200 (0.015708s)
+PASS F-a: next -> 200 (8.920445s)
+PASS F-a: next waited for the retries: 8.920445s in [4, 15]
+PASS F-a: ended, archived, idle, one Kvittering.pdf
+PASS F-a: ExecuteServiceTask Completed with retryCount 3 and three retryable 500s
+PASS F-a: every workflow Completed
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    ExecuteServiceTask: 0 Completed retryCount 3 deferCount 0 [(500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, True, 'AppCommand execution failed with status code InternalServerError: {"de')]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-b permanent failure after the commit, resumed
+PASS F-b: instantiate -> 201 (0.042357s)
+PASS F-b: patch -> 200 (0.015181s)
+PASS F-b: next -> 500 (0.202118s)
+PASS F-b: workflowFailure.kind stepFailed
+PASS F-b: the failure names the step, resumeWorkflow on the failed workflow, and the committed state (Task_Pdf)
+PASS F-b: ExecuteServiceTask Failed (422, not retryable), its workflow Failed
+PASS F-b: enriched -> 200 (0.008358s)
+PASS F-b: enriched: in Task_Pdf, workflow failed with stepFailed and target Task_Pdf
+PASS F-b: next again -> 409 (0.005647s)
+PASS F-b: 409 resumeRequired
+PASS F-b: resume -> 200 (0.666283s)
+PASS F-b: resume answers the ended process
+PASS F-b: enriched after resume -> 200 (0.003652s)
+PASS F-b: ended, archived, idle, one Kvittering.pdf
+PASS F-b: the failed step Completed after the resume, every workflow Completed
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    ExecuteServiceTask: 0 Completed retryCount 0 deferCount 0 [(422, False, 'AppCommand failed with client error UnprocessableEntity: {"detail":"FO')]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-c permanent failure of the acquire (O1)
+PASS F-c: instantiate -> 201 (0.045232s)
+PASS F-c: patch -> 200 (0.016639s)
+PASS F-c: next -> 500 (0.049388s)
+PASS F-c: workflowFailure.kind stepFailed
+PASS F-c: the failure names the acquire, nothing committed
+PASS F-c: the acquire Failed (422), one workflow
+PASS F-c: enriched -> 200 (0.010004s)
+PASS F-c: enriched: still Task_1, Storage idle, workflow failed
+PASS F-c: next again from the same version -> 500 (0.030575s)
+PASS F-c: the engine hands back the failed acquire (O1)
+PASS F-c: still one workflow (same idempotency key)
+PASS F-c: resume -> 200 (0.911716s)
+PASS F-c: resume reruns the acquire and the transition completes
+PASS F-c: enriched after resume -> 200 (0.004870s)
+PASS F-c: ended, archived, idle, one Kvittering.pdf
+PASS F-c: every workflow Completed
+     engine: Process next: Mark instance as processing Completed
+     engine:    AcquireProcessingStatus Completed retryCount 0 deferCount 0 [(422, False, 'AppCommand failed with client error UnprocessableEntity: {"detail":"FO')]
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-c2 permanent failure of the acquire, then a change and a new process/next (O1)
+PASS F-c2: instantiate -> 201 (0.044010s)
+PASS F-c2: patch -> 200 (0.022211s)
+PASS F-c2: next -> 500 (0.052705s)
+PASS F-c2: patch -> 200 (0.018873s)
+PASS F-c2: next from the new version -> 409 (0.046992s)
+PASS F-c2: 409 resumeRequired (the new acquire depends on the failed head)
+PASS F-c2: the old acquire Failed, the new one DependencyFailed
+PASS F-c2: resume -> 200 (0.942938s)
+PASS F-c2: resume completes the transition
+PASS F-c2: enriched after resume -> 200 (0.003917s)
+PASS F-c2: ended, archived, idle, one Kvittering.pdf
+PASS F-c2: the old acquire Completed on the resume (superseded), the new acquire and its chain Completed
+     engine: Process next: Mark instance as processing Completed
+     engine:    AcquireProcessingStatus Completed retryCount 0 deferCount 0 [(422, False, 'AppCommand failed with client error UnprocessableEntity: {"detail":"FO')]
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-d transient failure beyond the wait (504)
+PASS F-d: instantiate -> 201 (0.035636s)
+PASS F-d: patch -> 200 (0.015077s)
+PASS F-d: next -> 504 (15.036327s)
+PASS F-d: 504 after the wait: 15.036327s in [14, 20]
+PASS F-d: workflowFailure.kind timeout
+PASS F-d: nothing committed
+PASS F-d: next while retrying -> 409 (0.007146s)
+PASS F-d: 409 retrying
+PASS F-d: resume while retrying -> 409 (0.004490s)
+PASS F-d: 409 retrying
+PASS F-d: enriched while retrying -> 200 (0.006381s)
+PASS F-d: enriched: processing, retrying, failed attempts counted, target Task_Pdf
+PASS F-d: after the fault is cleared the chain completes by itself (after 2 s)
+PASS F-d: ended, archived, idle, one Kvittering.pdf
+PASS F-d: CommitProcessState Completed after retryable 500s
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    CommitProcessState Completed retryCount 4 deferCount 0 [(500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, True, 'AppCommand execution failed with status code InternalServerError: {"de')]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-e retries exhausted (step retryStrategy)
+PASS F-e: instantiate -> 201 (0.037997s)
+PASS F-e: patch -> 200 (0.014888s)
+PASS F-e: next -> 500 (8.408773s)
+PASS F-e: failed within the wait: 8.408773s in [3, 15]
+PASS F-e: workflowFailure.kind stepFailed
+PASS F-e: CommitProcessState failed after 3 retries, nothing committed
+PASS F-e: the step carries the strategy and Failed after 4 attempts of 500: three retried, the last one final
+PASS F-e: next while failed -> 409 (0.006851s)
+PASS F-e: 409 resumeRequired
+PASS F-e: resume -> 200 (0.654121s)
+PASS F-e: resume completes the transition
+PASS F-e: enriched after resume -> 200 (0.003120s)
+PASS F-e: ended, archived, idle, one Kvittering.pdf
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    CommitProcessState Completed retryCount 0 deferCount 0 [(500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, True, 'AppCommand execution failed with status code InternalServerError: {"de'), (500, False, 'AppCommand execution failed with status code InternalServerError: {"de')]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-f replay of a committed step
+PASS F-f: instantiate -> 201 (0.037434s)
+PASS F-f: patch -> 200 (0.015063s)
+PASS F-f: next -> 200 (2.965190s)
+PASS F-f: ended, archived, idle, one Kvittering.pdf
+PASS F-f: both CommitProcessState steps Completed on their second attempt
+PASS F-f: the app took the replay branch (2 saves answered from the earlier attempt)
+PASS F-f: process history -> 200 (0.005334s)
+PASS F-f: every history event once (Task_1, Task_Pdf, end)
+PASS F-f: Storage logged each process event once
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    CommitProcessState Completed retryCount 1 deferCount 0 [(500, True, 'AppCommand execution failed with status code InternalServerError: {"de')]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+     engine:    CommitProcessState Completed retryCount 1 deferCount 0 [(500, True, 'AppCommand execution failed with status code InternalServerError: {"de')]
+== F-g step timeout
+PASS F-g: instantiate -> 201 (0.035490s)
+PASS F-g: patch -> 200 (0.014481s)
+PASS F-g: next -> 200 (7.371355s)
+PASS F-g: after the step timeout and one retry: 7.371355s in [5, 15]
+PASS F-g: ended, archived, idle, one Kvittering.pdf
+PASS F-g: ExecuteServiceTask cancelled once (retryable), then Completed
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    ExecuteServiceTask: 0 Completed retryCount 1 deferCount 0 [(None, True, 'The operation was canceled.')]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-h deferral (202)
+PASS F-h: instantiate -> 201 (0.053853s)
+PASS F-h: patch -> 200 (0.020954s)
+PASS F-h: next -> 202 (0.207599s)
+PASS F-h: 202 before the deferral ends: 0.207599s in [0, 9]
+PASS F-h: 202 with the instance in Task_Pdf, the workflow processing and waiting
+PASS F-h: ExecuteServiceTask deferred once
+PASS F-h: ended and idle after the deferral (after 12 s)
+PASS F-h: ended, archived, idle, one Kvittering.pdf
+PASS F-h: every workflow Completed
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    ExecuteServiceTask: 0 Completed retryCount 0 deferCount 1 []
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-k slow step beyond the wait (504 after the commit)
+PASS F-k: instantiate -> 201 (0.034466s)
+PASS F-k: patch -> 200 (0.014954s)
+PASS F-k: next -> 504 (15.023850s)
+PASS F-k: 504 after the wait: 15.023850s in [14, 20]
+PASS F-k: workflowFailure.kind timeout
+PASS F-k: the transition to Task_Pdf was committed
+PASS F-k: enriched while the step runs -> 200 (0.008249s)
+PASS F-k: enriched: Task_Pdf, processing, not retrying
+PASS F-k: ended and idle when the step is done (after 12 s)
+PASS F-k: ended, archived, idle, one Kvittering.pdf
+PASS F-k: no retry
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-l two process/next at once
+PASS F-l: instantiate -> 201 (0.035394s)
+PASS F-l: patch -> 200 (0.014270s)
+PASS F-l: both 200
+PASS F-l: enriched -> 200 (0.005352s)
+PASS F-l: ended, archived, idle, one Kvittering.pdf
+PASS F-l: one transition: one acquire and its chain, all Completed
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-i app killed mid-callback (destructive)
+PASS F-i: instantiate -> 201 (0.039368s)
+PASS F-i: patch -> 200 (0.018129s)
+PASS F-i: app (pid 25875) killed during the sleep of ExecuteServiceTask
+     the waiting process/next answered 503 after the kill
+PASS F-i: app started again
+PASS F-i: ended and idle after the restart (after 0 s)
+PASS F-i: ended, archived, idle, one Kvittering.pdf
+PASS F-i: next on the ended process -> 409 (0.002389s)
+PASS F-i: Process is ended.
+PASS F-i: ExecuteServiceTask retried after the kill (front door 503, retryable), then Completed
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    ExecuteServiceTask: 0 Completed retryCount 2 deferCount 0 [(503, True, 'AppCommand execution failed with status code ServiceUnavailable: {"typ'), (503, True, 'AppCommand execution failed with status code ServiceUnavailable: {"typ')]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+== F-j app unregistered during the chain (destructive)
+PASS F-j: instantiate -> 201 (0.042272s)
+PASS F-j: patch -> 200 (0.013944s)
+PASS F-j: app stopped and unregistered
+     the waiting process/next answered 503
+PASS F-j: app started and registered again
+PASS F-j: ended and idle after the app is back (after 8 s)
+PASS F-j: ended, archived, idle, one Kvittering.pdf
+PASS F-j: ExecuteServiceTask got the front door's unmarked 404 (retryable), then Completed
+     engine: Process next: Mark instance as processing Completed
+     engine: Process next: Task_1 -> Task_Pdf Completed
+     engine:    ExecuteServiceTask: 0 Completed retryCount 4 deferCount 0 [(503, True, 'AppCommand execution failed with status code ServiceUnavailable: {"typ'), (404, True, "AppCommand failed with NotFound and no 'nonRetryable' marker, so no ca"), (404, True, "AppCommand failed with NotFound and no 'nonRetryable' marker, so no ca"), (404, True, "AppCommand failed with NotFound and no 'nonRetryable' marker, so no ca")]
+     engine: Process next: Task_Pdf -> EndEvent_1 Completed
+SMOKE M4 PROCESS: PASS
+app restarted without fault injection

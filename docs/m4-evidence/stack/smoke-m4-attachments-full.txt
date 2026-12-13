@@ -1,0 +1,67 @@
+PASS 1: instantiate -> 201
+PASS 1: skjema element id
+PASS 2: upload Mitt vedlegg æ.pdf -> 200
+PASS 2: newDataElementId in instance.data with the decoded filename, validationIssues [], newDataModels []
+PASS 2: Storage has the filename Mitt vedlegg æ.pdf
+PASS 3: upload through data/type/vedlegg-cv -> 200
+PASS 3: newDataElementId
+PASS 4: no Content-Disposition -> 400
+PASS 4: no Content-Disposition: title, code ContentTypeNotAllowed
+PASS 4: filename without dot -> 400
+PASS 4: filename without dot: title, code InvalidFileNameFormat
+PASS 4: .exe as application/x-msdownload -> 400
+PASS 4: .exe: title, code InvalidFileNameFormat
+PASS 4: .txt as text/plain -> 400
+PASS 4: .txt: title, code ContentTypeNotAllowed
+PASS 4: 25 MB + 1 byte -> 400
+PASS 4: Content-Length above 25 MB: title, code DataElementTooLarge
+PASS 4: zero bytes -> 400
+PASS 4: zero bytes: title Invalid data
+PASS 4: chunked body above 25 MB -> 413
+PASS 4: chunked: title Request too large
+PASS 5: unknown data type -> 400
+PASS 5: unknown data type: title
+PASS 5: form data type skjema -> 501
+PASS 5: ref-data-as-pdf -> 403
+PASS 6: upload 3 of 10 -> 200
+PASS 6: vedlegg-cv has 3 elements
+PASS 6: upload 4 of 10 -> 200
+PASS 6: vedlegg-cv has 4 elements
+PASS 6: upload 5 of 10 -> 200
+PASS 6: vedlegg-cv has 5 elements
+PASS 6: upload 6 of 10 -> 200
+PASS 6: vedlegg-cv has 6 elements
+PASS 6: upload 7 of 10 -> 200
+PASS 6: vedlegg-cv has 7 elements
+PASS 6: upload 8 of 10 -> 200
+PASS 6: vedlegg-cv has 8 elements
+PASS 6: upload 9 of 10 -> 200
+PASS 6: vedlegg-cv has 9 elements
+PASS 6: upload 10 of 10 -> 200
+PASS 6: vedlegg-cv has 10 elements
+PASS 6: the 11th -> 409
+PASS 6: the 11th: title Max Count Exceeded
+PASS 7: set tags diploma, diploma -> 200
+PASS 7: tags == [diploma], validationIssues is a list with source task-Task_1-1
+PASS 7: Storage has the tag diploma
+PASS 7: invalid tag name 'a b' -> 400
+PASS 7: invalid tag: title
+PASS 7: unknown element guid -> 404
+PASS 8: patch root: SF_validate-tags true -> 200
+PASS 8: issues for Søknad and Motivasjonsbrev, not Vitnemål
+PASS 8: set tags application, motivation on another element -> 200
+PASS 8: no issues from task-Task_1-1
+PASS 9: delete an attachment -> 200
+PASS 9: instance without the element
+PASS 9: the element is gone from Storage
+PASS 9: delete again -> 404
+PASS 9: delete the skjema element -> 400
+PASS 9: title Cannot Delete main data element
+PASS 10: fill in the form -> 200
+PASS 10: next -> 200
+PASS 10: the process ended
+PASS 10: the SF_ fields are null in the stored skjema, the rest is kept
+PASS 10: upload after the process ended -> 409
+PASS 10: tags after the process ended -> 409
+PASS 10: delete after the process ended -> 409
+SMOKE M4 ATTACHMENTS: PASS

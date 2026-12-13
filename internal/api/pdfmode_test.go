@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -212,5 +213,29 @@ func TestPDFModeServiceOwnerInstanceAtTaskPdf(t *testing.T) {
 	release()
 	if w := <-done; w.Code != http.StatusOK {
 		t.Fatalf("process/next: %d %s", w.Code, w.Body)
+	}
+}
+
+// TestAccessLogNamesPrincipalAndPDF: the access log line carries the caller's kind and pdf=true for the PDF browser,
+// which is how the full-stack PDF check (scripts/smoke-m4-pdf.sh) tells that every request of the render answered 2xx
+// as the service owner.
+func TestAccessLogNamesPrincipalAndPDF(t *testing.T) {
+	var log bytes.Buffer
+	e := newProcEnv(t, procOpts{log: &log})
+	r := httptest.NewRequest(http.MethodGet, procBase+"/api/v1/applicationmetadata", nil)
+	r.Header.Set("Authorization", "Bearer "+e.soTok)
+	r.Header.Set("X-Altinn-IsPdf", "true")
+	e.handler.ServeHTTP(httptest.NewRecorder(), r)
+	e.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, procBase+"/api/v1/applicationmetadata", nil))
+	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
+	var reqs []string
+	for _, l := range lines {
+		if strings.Contains(l, "msg=request") {
+			reqs = append(reqs, l)
+		}
+	}
+	if len(reqs) != 2 || !strings.Contains(reqs[0], "status=200") || !strings.Contains(reqs[0], "principal=service-owner") ||
+		!strings.Contains(reqs[0], "pdf=true") || !strings.Contains(reqs[1], "principal=anonymous") || strings.Contains(reqs[1], "pdf=") {
+		t.Errorf("access log:\n%s", strings.Join(reqs, "\n"))
 	}
 }

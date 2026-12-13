@@ -104,6 +104,45 @@ func TestGetPartyStatuses(t *testing.T) {
 	}
 }
 
+// TestGetPartyUnchecked: .NET's RegisterClient.GetPartyListUnchecked request (POST parties/partylist?fetchSubUnits=true
+// with [id], user token and PlatformAccessToken). A real Register serves someone else's party here and refuses it on
+// GET parties/{id} (probed on the full localtest stack).
+func TestGetPartyUnchecked(t *testing.T) {
+	srv, s := server(t, 200, "["+fixture(t, "party-person.json")+"]")
+	c, _ := New(Config{BaseURL: srv.URL + "/register/api/v1/", PlatformAccessToken: func(context.Context) (string, error) { return "pat-1", nil }})
+	p, err := c.GetPartyUnchecked(context.Background(), "user-jwt", 530001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.method != "POST" || s.path != "/register/api/v1/parties/partylist" || s.rawQuery != "fetchSubUnits=true" || s.body != "[530001]" {
+		t.Errorf("request = %+v", s)
+	}
+	if s.header.Get("Authorization") != "Bearer user-jwt" || s.header.Get("PlatformAccessToken") != "pat-1" ||
+		s.header.Get("Content-Type") != "application/json" {
+		t.Errorf("headers = %v", s.header)
+	}
+	if p.PartyID != 530001 || p.Name != "Gunnar Skjema" {
+		t.Errorf("party = %+v", p)
+	}
+
+	for _, tc := range []struct {
+		status   int
+		body     string
+		notFound bool
+	}{{200, "[]", true}, {200, "[" + fixture(t, "party-person.json") + "]", true}, {404, "nope", true}, {401, "nope", false}, {400, "nope", false}, {500, "nope", false}} {
+		srv, _ := server(t, tc.status, tc.body)
+		c, _ := New(Config{BaseURL: srv.URL})
+		_, err := c.GetPartyUnchecked(context.Background(), "t", 5) // the fixture is 530001, not 5
+		var se *StatusError
+		switch {
+		case tc.notFound && !errors.Is(err, ErrPartyNotFound):
+			t.Errorf("%d %s: err = %v, want ErrPartyNotFound", tc.status, tc.body[:2], err)
+		case !tc.notFound && (!errors.As(err, &se) || se.Status != tc.status):
+			t.Errorf("%d: err = %v, want *StatusError", tc.status, err)
+		}
+	}
+}
+
 func TestLookupParty(t *testing.T) {
 	srv, s := server(t, 200, fixture(t, "party-person.json"))
 	c, _ := New(Config{BaseURL: srv.URL + "/register/api/v1"})

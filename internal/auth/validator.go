@@ -212,10 +212,54 @@ func (v *Validator) download(ctx context.Context, uri string) (string, jose.JSON
 		}
 		uri = meta.JWKSURI
 	}
-	if err := v.getJSON(ctx, uri, &set); err != nil {
+	var raw struct {
+		Keys []map[string]any `json:"keys"`
+	}
+	if err := v.getJSON(ctx, uri, &raw); err != nil {
+		return uri, set, fmt.Errorf("fetching JWKS: %w", err)
+	}
+	set, err := parseKeySet(raw.Keys)
+	if err != nil {
 		return uri, set, fmt.Errorf("fetching JWKS: %w", err)
 	}
 	return uri, set, nil
+}
+
+// base64Members are the JWK members that RFC 7518 encodes as base64url without padding.
+var base64Members = []string{"n", "e", "x", "y"}
+
+var toBase64URL = strings.NewReplacer("+", "-", "/", "_")
+
+// parseKeySet parses the keys one by one. Altinn's Authentication serves "n" and "e" in standard base64 with padding
+// (Convert.ToBase64String in its OpenIdController), which go-jose refuses while .NET's IdentityModel accepts it, so
+// those members are rewritten to base64url first. A key that still does not parse is skipped; the set is an error
+// only when no key parses.
+func parseKeySet(keys []map[string]any) (jose.JSONWebKeySet, error) {
+	var set jose.JSONWebKeySet
+	var firstErr error
+	for _, k := range keys {
+		for _, m := range base64Members {
+			if s, ok := k[m].(string); ok {
+				k[m] = strings.TrimRight(toBase64URL.Replace(s), "=")
+			}
+		}
+		b, err := json.Marshal(k)
+		if err != nil {
+			return set, err
+		}
+		var jk jose.JSONWebKey
+		if err := json.Unmarshal(b, &jk); err != nil {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("key %v: %w", k["kid"], err)
+			}
+			continue
+		}
+		set.Keys = append(set.Keys, jk)
+	}
+	if len(set.Keys) == 0 && firstErr != nil {
+		return set, firstErr
+	}
+	return set, nil
 }
 
 func (v *Validator) getJSON(ctx context.Context, url string, into any) error {

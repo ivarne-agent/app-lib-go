@@ -22,6 +22,11 @@
 # Passed through to the app, test-only (scripts/smoke-m4-process.sh sets them):
 #   FORMAPP_TEST_FAULTS=1     form-app's callback fault injection (examples/form-app/faults.go; default off)
 #   APP_PROCESS_WAIT_TIMEOUT  how long process/next waits for its chain, a Go duration (default 100s)
+#   APP_HOSTNAME              GeneralSettings__HostName instead of the front door's host; any other host than
+#                             local.altinn.cloud makes the app take the Maskinporten token source when
+#                             RUNTIME_APP_SECRETS_MASKINPORTEN_FILENAME is set (scripts/smoke-m4-token.sh)
+#   APP_PDP_URL               the PDP base URL instead of the front door's (the PDP-unreachable row of smoke-m4-authz:
+#                             APP_PDP_URL=http://127.0.0.1:1/ scripts/run-example.sh)
 # See docs/m0-localtest-runbook.md for what each variable means.
 set -euo pipefail
 
@@ -114,12 +119,12 @@ export Kestrel__EndPoints__Http__Url="http://0.0.0.0:$PORT"
 export AppSettings__OpenIdWellKnownEndpoint="$PLATFORM/authentication/api/v1/openid/"
 export GeneralSettings__ExternalAppBaseUrl="$PLATFORM/$ORG/$APP/"
 host=${PLATFORM#*://}; host=${host%%[:/]*}
-export GeneralSettings__HostName="$host"
+export GeneralSettings__HostName="${APP_HOSTNAME:-$host}"
 export PlatformSettings__ApiStorageEndpoint="$PLATFORM/storage/api/v1/"
 export PlatformSettings__ApiRegisterEndpoint="$PLATFORM/register/api/v1/"
 export PlatformSettings__ApiProfileEndpoint="$PLATFORM/profile/api/v1/"
 export PlatformSettings__ApiAuthenticationEndpoint="$PLATFORM/authentication/api/v1/"
-export PlatformSettings__ApiAuthorizationEndpoint="$PLATFORM/authorization/api/v1/"
+export PlatformSettings__ApiAuthorizationEndpoint="${APP_PDP_URL:-$PLATFORM/authorization/api/v1/}"
 export PlatformSettings__ApiEventsEndpoint="$PLATFORM/events/api/v1/"
 export PlatformSettings__ApiNotificationEndpoint="$PLATFORM/notifications/api/v1/"
 export PlatformSettings__ApiCorrespondenceEndpoint="$PLATFORM/correspondence/api/v1/"
@@ -193,7 +198,7 @@ if [[ "$code" != "200" ]]; then
 fi
 echo "registered: HTTP $code"
 if [[ "$EXAMPLE" == form-app ]]; then
-  users="users Gunnar Skjema 30001, Gro Tester 30002"
+  users="users Gunnar Skjema 30001, Gro Tester 30002, Siri Utenrolle 30003 (only regna on 530001)"
 else
   users="the app's wwwroot/testData.json, or the stack's seed when it has none (e.g. Ola Nordmann 12345)"
 fi

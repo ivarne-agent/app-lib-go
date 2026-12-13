@@ -1,0 +1,16 @@
+               total        used        free      shared  buff/cache   available
+Mem:            7949        2860        1238         435        4485        5088
+NAME                            MEM USAGE / LIMIT  CPU %
+localtest-v2-localtest          15.84MB / 8.335GB  0.42%
+localtest-v2-register           71.05MB / 8.335GB  11.22%
+localtest-v2-postgres           145.7MB / 8.335GB  4.74%
+localtest-v2-storage            132.9MB / 8.335GB  11.95%
+localtest-v2-pdf3               48.88MB / 8.335GB  4.73%
+localtest-v2-workflow-engine    87.99MB / 8.335GB  15.33%
+localtest-v2-profile            104.3MB / 8.335GB  18.97%
+localtest-v2-resource-registry  85.02MB / 8.335GB  17.93%
+localtest-v2-authorization      47.99MB / 8.335GB  8.28%
+localtest-v2-authentication     51.88MB / 8.335GB  7.24%
+localtest-v2-access-management  178.5MB / 8.335GB  60.46%
+localtest-v2-notifications      63.37MB / 8.335GB  19.74%
+localtest-v2-events             66.3MB / 8.335GB   22.46%

@@ -153,3 +153,40 @@ Questions:
 - **Open: hard delete while `processing`.** Storage refuses a hard delete (409 "Process status did not match expected status") while
   the instance's process status is `processing`, and cancelling the engine workflow does not clear it. Observed on the minimal stack
   while cleaning up a test instance parked at Task_Pdf (resume, then delete, worked).
+
+### Full localtest stack (S2, P2/P3, Z2/Z3, T2)
+
+From [`m4-full-stack-result.md`](m4-full-stack-result.md). Oddities A39 to A42 in [`dotnet-oddities.md`](dotnet-oddities.md).
+
+Defaults taken:
+
+| What | Default built | Where |
+| --- | --- | --- |
+| JWKS in standard base64 (A39) | Accept it: `n`, `e`, `x`, `y` are rewritten to base64url before go-jose parses the key set; one unparsable key is skipped, not the whole set. A key set that cannot be used at all is a warning in the log (it was a debug line, and every user was silently anonymous) | `internal/auth/validator.go`, `internal/auth/middleware.go` |
+| Instance owner lookup (A40, A42) | Unchecked, as .NET (`POST parties/partylist?fetchSubUnits=true`), for instantiate, `enriched` and the `process/next` answer; failures keep Go's mapping (5xx is 502, not .NET's 403) | `internal/platform/register/client.go`, `internal/api/instances.go`, `internal/api/process.go` |
+| A Storage 403 on a workflow callback | Still retried (500), now with an error line that names `config/authorization/policy.xml` and the org, as .NET's `ServiceOwnerAuthorizationDiagnostics` does. Should it be permanent (422 `nonRetryable`) instead? A policy fix makes the retried chain finish by itself (seen: row 10 of the deny matrix recovered once the policy was restored), which a permanent failure would not | `internal/api/callbacks.go` |
+| Access log | Every line names the caller's kind (`principal=user|service-owner|organisation|anonymous`) and marks the PDF browser's API calls (`pdf=true`, from `X-Altinn-IsPdf`); the workflow callbacks show as `anonymous` (their token is not an Altinn JWT) | `internal/api/api.go` |
+| A new Maskinporten token | One info line per new token (client, expiry, never the token) | `internal/platform/orgtoken/maskinporten.go` |
+| User 30003 | `regna` on 530001 only (a role the policy does not grant); a person always has `priv` on their own party in the real Access Management (A41) | `examples/form-app/App/wwwroot/testData.json` |
+| Cleanup in the scripts | As the instance's owner, not the service owner: the example policy gives the org no `delete`, so the real PDP refuses the org's hard delete (the permit-all emulation allowed it) | `scripts/smoke-m4-authz.sh`, `scripts/smoke-m4-pdf.sh`; the older scripts already fell back to the user's token |
+
+Strange things:
+
+- **The localtest Storage image lags its source.** `localtest-storage:sha-ed6d018` answers a denied instantiation with an empty 403
+  (`return Forbid()` at that commit), while the vendored source at HEAD and altinn-studio at `c2519eb667` answer
+  `AuthorizationProblems.Forbidden()` (`{type: instance_forbidden, ...}`). Anything measured against the image is the older behaviour.
+- **Level 2 on an existing instance** never reaches the app's own PDP check: Storage refuses the level-2 read of the instance first, so
+  `process/next` and `enriched` both answer Storage's plain 403, not "User is not authorized to perform process next…". Only
+  instantiation can tell the frontend to step up.
+- **The service owner cannot delete instances of the example app** (rule 2 has no `delete`). Should the example policy give the org
+  `delete`, as many service owners need for cleanup? Not changed.
+- **The front door does not log the fake Maskinporten's grants** at its default level in image `sha-ed6d018`, so a run shows which
+  token source was used only through the app's log.
+- **Localtest's fake Maskinporten accepts an assertion with a broken signature** (by design, `MaskinportenApi.cs` `TryReadAssertion`);
+  `smoke-m4-token.sh` shows it on every run, so the T2 result proves the call shape only.
+
+Questions:
+
+- Keep the full stack as the default for demos and the minimal stack for quick runs? Both pass every script now; the full stack costs
+  about 1 GB more (measured: containers 1.1 GB minimal, 2.1 GB full, idle).
+- Should Go answer a Register outage at instantiation as .NET does (403, A40) or keep 502?

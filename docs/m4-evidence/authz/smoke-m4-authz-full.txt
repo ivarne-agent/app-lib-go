@@ -1,0 +1,30 @@
+--- 1. control: 30001 level 3 on own party
+PASS 1 instantiate -> 201
+PASS 1 patch data -> 200
+PASS 1 enriched -> 200
+PASS 1 enriched: read and write true
+--- 2. level 2 instantiate
+PASS 2 level 2 instantiate -> 403
+PASS 2 body is {"RequiredAuthenticationLevel":"3"}
+--- 3, 4. level 2 on the control instance
+PASS 3 level 2 process/next -> 403
+PASS 4 level 2 enriched -> 403 (Storage refused the instance read)
+--- 5. 30001 level 3 on party 530002
+PASS 5 instantiate on party 530002 -> 403
+PASS 5 GET enriched of 30002's instance -> 403
+--- 6. 30003 (role regna on 530001 only) level 3
+PASS 6 instantiate on 530001 (regna, not in the policy) -> 403
+--- 7. undeclared action
+PASS 7 process/next action foo -> 403
+--- 8. org ttd
+PASS 8 org ttd GET enriched -> 200
+PASS 8 setup: patch (run B path) -> 200
+PASS 8 setup: next to Task_2 -> 200
+PASS 8 org ttd process/next confirm in Task_2 -> 403
+--- 9. org skd
+PASS 9 org skd GET enriched -> 403
+--- 10. policy variant
+SKIP 10 policy variant: only behind --policy-variant (it re-registers the app)
+--- 11. PDP unreachable
+SKIP 11 PDP unreachable: needs the app restarted with PlatformSettings__ApiAuthorizationEndpoint pointing at a dead URL; run manually
+SMOKE M4 AUTHZ: PASS

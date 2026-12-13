@@ -1,0 +1,12 @@
+Sun Dec 13 02:41:03 CET 2026
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:            7949        2767        1038         453        4796        5182
+Swap:              0           0           0
+$ docker stats --no-stream
+NAME                          MEM USAGE / LIMIT  CPU %
+localtest-v2-otel-files       90.09MB / 8.335GB  0.37%
+localtest-v2-localtest        99.79MB / 8.335GB  0.21%
+localtest-v2-postgres         295.2MB / 8.335GB  0.70%
+localtest-v2-storage          386.1MB / 8.335GB  0.63%
+localtest-v2-workflow-engine  250.8MB / 8.335GB  0.85%
