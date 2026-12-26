@@ -98,6 +98,17 @@
         "textResourceBindings": { "title": "eier.title" }
       },
       {
+        "id": "vedlegg",
+        "type": "FileUpload",
+        "displayMode": "simple",
+        "maxFileSizeInMB": 1,
+        "maxNumberOfAttachments": 3,
+        "minNumberOfAttachments": 0,
+        "hasCustomFileEndings": true,
+        "validFileEndings": ".pdf,.png",
+        "textResourceBindings": { "title": "vedlegg.title", "description": "vedlegg.description" }
+      },
+      {
         "id": "submit",
         "type": "Button",
         "textResourceBindings": { "title": "submit" }

@@ -15,6 +15,18 @@
       "enabledFileValidators": []
     },
     {
+      "id": "vedlegg",
+      "allowedContentTypes": ["application/pdf", "image/png"],
+      "taskIds": ["Task_1"],
+      "maxCount": 3,
+      "minCount": 0,
+      "maxSize": 1,
+      "enableFileScan": false,
+      "validationErrorOnPendingFileScan": false,
+      "enabledFileAnalysers": [],
+      "enabledFileValidators": ["kun-a4"]
+    },
+    {
       "id": "skjema",
       "allowedContentTypes": ["application/json"],
       "appLogic": {

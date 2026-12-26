@@ -23,6 +23,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	registerFiles(a) // the file validator kun-a4 (files.go)
 
 	// Data type hook: one document. The total is the sum of the quantities of the rows of "varer".
 	a.OnDataWrite("skjema", func(ctx context.Context, w *app.DataWrite) error {
