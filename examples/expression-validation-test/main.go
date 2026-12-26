@@ -4,19 +4,24 @@
 //
 //	EXAMPLE=expression-validation-test scripts/run-example.sh
 //
-// The app has no business logic of its own apart from one task validator. Everything else (required fields,
-// models/skjema.validation.json, the JSON schema, hidden-data removal, attachments, the PDF task) is built in.
+// The app has no business logic of its own apart from one task validator and the SSB code lists kjønn and kommuner,
+// which come from SSB as in the .NET app (services.AddAltinnCodelists() in its Program.cs). Everything else
+// (required fields, models/skjema.validation.json, the JSON schema, hidden-data removal, attachments, the PDF task)
+// is built in.
 package main
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
+	"path"
 	"slices"
 
 	"altinn.studio/app-lib-go/app"
+	"altinn.studio/app-lib-go/codelists/ssb"
 	"altinn.studio/app-lib-go/validation"
 )
 
@@ -27,22 +32,33 @@ type option struct {
 }
 
 func main() {
-	a, err := app.New(app.WithFiles(os.DirFS("."), "."))
+	a, err := newApp(os.DirFS("."), ".", ssb.NewClient())
 	if err != nil {
 		log.Fatal(err)
 	}
-	docs, err := readOptions("options/applicationdocs.json")
-	if err != nil {
-		log.Fatal(err)
-	}
-	a.Task("Task_1").Validate(allTags(docs))
 	if err := a.Run(context.Background()); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func readOptions(name string) ([]option, error) {
-	raw, err := os.ReadFile(name)
+// newApp builds the app from the App directory at root in fsys, with codes as the client of the SSB code lists.
+func newApp(fsys fs.FS, root string, codes *ssb.Client, opts ...app.Option) (*app.App, error) {
+	a, err := app.New(append([]app.Option{app.WithFiles(fsys, root)}, opts...)...)
+	if err != nil {
+		return nil, err
+	}
+	docs, err := readOptions(fsys, path.Join(root, "options/applicationdocs.json"))
+	if err != nil {
+		return nil, err
+	}
+	a.Task("Task_1").Validate(allTags(docs))
+	// kjønn and kommuner of the layouts, and the six other SSB ids of AddAltinnCodelists.
+	ssb.AddClassifications(a, codes)
+	return a, nil
+}
+
+func readOptions(fsys fs.FS, name string) ([]option, error) {
+	raw, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		return nil, err
 	}
