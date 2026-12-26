@@ -5,7 +5,10 @@ look odd or wrong. It is meant for deciding, item by item, whether .NET should c
 mirrored in Go on purpose and some are not. Compiled on 2026-12-12 from the M0 to M2 notes and the reviews, and extended
 on 2026-12-13 with the M4 items (A13 to A42, S8, M1 to M7, F1, P50 to P56) from `docs/m4-*-result.md` and
 `design/m4.md`. Every item was checked again against the source; where a line reference of an M4 note was wrong it was
-corrected, and "line not verified" marks the ones that could not be found.
+corrected, and "line not verified" marks the ones that could not be found. Extended on 2026-12-26 with the M5 items
+(L3, A43 to A64): A43 to A51 and L3 from the subforms design (`design/subforms.md`) and A52 to A64 from the SSB code
+lists (`docs/m5-ssb-codelists-result.md`). Their .NET references are as the authors gave them, from
+`origin/main` at `c4e645bea2`, and were not checked again here.
 
 The frontend/backend disagreements of this list (E1 to E4, E6, E8 to E12, V1, R1, R2, L1) and the shared tests that are
 disabled for one side were reported on 2026-12-12 as
@@ -14,7 +17,9 @@ already had [altinn-studio#22396](https://github.com/Altinn/altinn-studio/issues
 
 Sources and path conventions:
 
-- .NET: `Altinn/altinn-studio` at `c2519eb667`. Paths are relative to `src/App/backend/src/`.
+- .NET: `Altinn/altinn-studio` at `c2519eb667`. Paths are relative to `src/App/backend/src/`. The M5 items (L3, A43 to
+  A64) cite `c4e645bea2`; A52 to A64 give paths relative to `src/App/`, because `Altinn.Codelists` is in
+  `src/App/codelists/`.
 - Frontend: paths are relative to `src/App/frontend/src/` of the same commit.
 - Designer's C# model generator: paths are relative to `src/Designer/backend/src/DataModeling/`.
 - Go: paths are relative to this repository.
@@ -63,6 +68,7 @@ Each item has a one-line statement and a block with these lines:
 | E14 | Expressions | `gatewayAction` and `language` ignore extra arguments | none | yes |
 | L1 | Layout | Mutually dependent `hidden` expressions or `text` variables overflow the stack | none | no |
 | L2 | Layout | Layouts are parsed into components on every use, so a semantic error appears at the first request | timing not tested | no |
+| L3 | Layout | A missing default data element of the task folder gives no component contexts, so subform entries get no Required validation and no hidden-data removal | none | yes |
 | V1 | Expression validation | A field whose value is null is skipped (the frontend validates it) | contradicted/disabled (`ignore-value-null.json`) | yes |
 | V2 | Expression validation | Hidden check is a string prefix: hidden `form.name` also hides `form.nameExtra` | none | yes |
 | V3 | Expression validation | Validates every field in the data, also fields no component shows | none | yes |
@@ -132,6 +138,28 @@ Each item has a one-line statement and a block with these lines:
 | A40 | API/other | The unchecked party lookup turns every Register failure except 404 into "Unauthorized for party", so an outage is a 403 at instantiation | n/a | no (502) |
 | A41 | API/other | Access Management gives every person `privatperson` (legacy `priv`) on their own party; a structural role removed from the test data stays | n/a | n/a |
 | A42 | API/other | Real Register's `GET parties/{id}` refuses (401) a party the caller cannot represent; the minimal stack's emulator serves it | n/a | n/a (Go now reads unchecked, as .NET) |
+| A43 | API/other | A subform data type without `taskIds` can be created and edited in any task, but is only half validated and calculated | n/a | no (startup error, proposed) |
+| A44 | API/other | POST and DELETE of data answer with the whole instance, PATCH with only the elements the caller may read | n/a | yes |
+| A45 | API/other | `bootstrap-form/{uiFolder}` checks neither `actionRequiredToRead` nor that the folder belongs to the current task | n/a | yes (Storage decides reads) |
+| A46 | API/other | The bootstrap validates the whole task but attaches only the issues of the elements it loaded | n/a | yes |
+| A47 | API/other | Prefill and `DataCreation` run over a body the client sent; with `allowOverwrite` the prefill replaces what the client posted | n/a | yes (proposed) |
+| A48 | API/other | `PrefillSI` keeps `allowOverwrite` in an instance field, so a reused service can carry it from one data type's file to another's | n/a | no (per file) |
+| A49 | API/other | DELETE refuses a `classRef` type with `maxCount 1` and `minCount 1`, but `minCount` is checked nowhere else | n/a | yes |
+| A50 | API/other | DELETE declares `DataPostResponse` and returns `DataDeleteResponse` | n/a | n/a (OpenAPI only) |
+| A51 | API/other | Test apps set `allowUserCreate`, `allowUserDelete` and `allowInSubform`, which nothing reads | n/a | yes (ignored) |
+| A52 | API/other | An SSB outage empties a code list until midnight | n/a | no (error; the last good list is served) |
+| A53 | API/other | The SSB language fallback to `nb` never fires for KLASS's real answers | n/a | no (404 and 400) |
+| A54 | API/other | KLASS query values are not URL-escaped | n/a | no |
+| A55 | API/other | The `date` downstream parameter is in US format (`MM/dd/yyyy`) | n/a | yes |
+| A56 | API/other | A bad `date` query parameter of an SSB list is a 500 | n/a | yes |
+| A57 | API/other | `orderBy=selectCodes` sorts by substring position | n/a | yes |
+| A58 | API/other | SSB code lists sort with the server's culture | n/a | no (bytes) |
+| A59 | API/other | The SSB cache is unbounded and its keys come from the query | n/a | no (1000 entries) |
+| A60 | API/other | Every query parameter is echoed into the downstream parameters, so the loop that adds "any other parameters" adds nothing | n/a | yes |
+| A61 | API/other | The options endpoint prefers a provider over a file, the form bootstrap prefers the file | n/a | yes |
+| A62 | API/other | `kommuner` options carry the long historical notes as help text | n/a | yes |
+| A63 | API/other | The doc comment of `AddSSBClassificationCodelistProvider` names an enum value, `Custom`, that does not exist | n/a | n/a |
+| A64 | API/other | A duplicate options provider id is silently ignored | n/a | no (startup error) |
 | M1 | Maskinporten | **Security:** the grant's error and parse paths put the whole response body, possibly the token, in the exception message | n/a | no |
 | M2 | Maskinporten | The JWK's `alg` and `use` are required, and then `alg` is ignored (always RS256) | n/a | yes |
 | M3 | Maskinporten | An authority without a trailing slash loses its last path segment in the well-known lookup | n/a | yes |
@@ -199,14 +227,16 @@ Each item has a one-line statement and a block with these lines:
 
 Totals:
 
-- Items per area: Expressions 14, Layout 2, Expression validation 5, Required 3, DataAnnotations 8, Texts 1,
-  Calculations 10, API/other 42, Maskinporten 7, Frontend 1, Process and workflow engine 56. That is 149 in all (103
+- Items per area: Expressions 14, Layout 3, Expression validation 5, Required 3, DataAnnotations 8, Texts 1,
+  Calculations 10, API/other 64, Maskinporten 7, Frontend 1, Process and workflow engine 56. That is 172 in all (103
   before the M4 additions of 2026-12-13: A13 to A42, S8, M1 to M7, F1 and P50 to P56, whose `Go mirrors` column says
   what the Go code does; "not checked" means the M4 notes only have the planning entry). The P items were found while
   designing M3 (2026-12-12), from the source and (P20, P24 to P27) from the .NET run recorded in
   `docs/m3-reference/`, and their `Go mirrors` column says what the design prescribes ("design") until the code
   exists. P28 to P49 were recorded by the M3 implementers (WP1 to WP5, 2026-12-12) while building the Go code, so
-  their `Go port:` lines say what the Go code does. P50 to P56 are from M4.
+  their `Go port:` lines say what the Go code does. P50 to P56 are from M4. L3 and A43 to A64 (23 items) are from M5 (2026-12-26): L3 and
+  A43 to A51 were found by reading the source for the subforms design, so their `Go mirrors` column says what the design
+  proposes where it is not built; A52 to A64 come with the SSB code lists, built in M5.
 - Shared tests:
   - C9 is enforced in full, as a recorded difference: the test's `expectsBackend` pins the C# default and its
     `expects` the frontend's kept value.
@@ -439,6 +469,19 @@ Totals:
   (`internal/api/validation.go`, `newValidators`).
 - `Assessment:` a quirk, plus a performance cost. Calculations already show that load-time parsing is the intended
   direction.
+
+### L3. A missing default data element of the task folder gives no component contexts, so subform entries are not validated or cleaned
+
+Found while designing subforms (`design/subforms.md`, 2026-12-26, from reading source).
+
+- `.NET:` `Altinn.App.Core/Models/Layout/LayoutModel.cs:44-47`: when the task folder's own default data element is
+  missing, `GenerateComponentContexts` returns nothing. The contexts of a Subform component's entries are generated from
+  the task folder's contexts, so no entry gets Required validation or hidden-data removal.
+- `Shared test:` none.
+- `Frontend:` -
+- `Go port:` mirrors (`internal/layout/state.go:54-58`).
+- `Assessment:` a quirk. It needs a task whose data type has no element, which the minimum count of the type normally
+  prevents at `process/next`.
 
 ## Expression validation
 
@@ -1364,6 +1407,228 @@ Localtest and Access Management, not the app library.
   party." instead of the PDP's/Storage's 403 (`smoke-m4-authz.sh` row 5 failed). Fixed: unchecked as .NET
   (`TestDenyMatrixInstantiateOtherParty`, `TestGetPartyUnchecked`).
 - `Assessment:` not a .NET bug; an emulator difference that hid a Go divergence until the full stack ran.
+
+The items A43 to A51 come from the subforms design (`design/subforms.md`, 2026-12-26, from reading source only), A52 to
+A64 from the SSB code lists (`docs/m5-ssb-codelists-result.md`, 2026-12-26). Their .NET references were checked against
+`origin/main` at `c4e645bea2`, not `c2519eb667`, and were not read again for this list. The SSB items are in
+`Altinn.Codelists`, a library of its own.
+
+### A43. A subform data type without `taskIds` can be created and edited in any task, but is only half validated and calculated
+
+- `.NET:`
+  - A data type without `taskIds` passes the task check of create and edit in any task
+    (`Altinn.App.Core/Extensions/DataTypeExtensions.cs:22-23`).
+  - Calculations skip it (`Altinn.App.Core/Features/DataProcessing/DataModelFieldCalculator.cs:99-106`), while the
+    bootstrap still sends its `calculationConfig` (`FormBootstrapService.cs:283`).
+  - Expression validation skips it (`ExpressionValidator.cs:89`).
+  - DataAnnotations (`FormDataValidatorWrapper.cs:52`), Required and hidden-data removal (`SubFormComponent.cs:66-79`,
+    `TaskFormDataCleaner.cs:79-85`) reach it.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` proposed to differ: a startup error when a Subform's data type is not bound to the task of its folder
+  (`design/subforms.md` 4.4, O2), so all validation, calculation and cleanup apply to every entry. Not built.
+- `Assessment:` a bug or a configuration trap: the same entry is validated by some checks and not by others.
+
+### A44. POST and DELETE of data answer with the whole instance, PATCH with only the elements the caller may read
+
+- `.NET:` `DataController.cs:398-404,829-835` put the whole instance in the answer of
+  POST and DELETE; PATCH filters it to the elements the caller may read (`:719`).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors, without a filter (`design/subforms.md` O6; Go has no `actionRequiredToRead` filter anywhere yet).
+- `Assessment:` a quirk, an inconsistency between the three answers.
+
+### A45. `bootstrap-form/{uiFolder}` checks neither `actionRequiredToRead` nor that the folder belongs to the current task
+
+- `.NET:` `DataController.cs:473` (GET data checks `actionRequiredToRead`) against
+  `FormBootstrapController.cs:81-108` (the bootstrap does not, and does not check the folder against the task).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors; Storage decides reads.
+- `Assessment:` a quirk. Storage's own read check is the protection.
+
+### A46. The bootstrap validates the whole task but attaches only the issues of the elements it loaded
+
+- `.NET:` `FormBootstrapService.cs:471-538` runs the validation of the task and keeps the issues of the loaded data
+  elements, so issues of other subform entries are dropped.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors.
+- `Assessment:` a quirk. The other entries' issues appear when their own bootstrap runs.
+
+### A47. Prefill and `DataCreation` run over a body the client sent; with `allowOverwrite` the prefill replaces what the client posted
+
+- `.NET:` `DataController.cs:289-296`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` proposed to mirror (`design/subforms.md` 4.1 and 4.3). Not built.
+- `Assessment:` a quirk; the setting does what its name says, but it can surprise a client that posted values.
+
+### A48. `PrefillSI` keeps `allowOverwrite` in an instance field, so a reused service can carry it from one data type's file to another's
+
+- `.NET:` `PrefillSI.cs:28,86-90`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs: the setting is per prefill file (`design/subforms.md` 4.3). Not built.
+- `Assessment:` a bug if the service is registered as a singleton or reused across data types; the lifetime was not
+  checked.
+
+### A49. DELETE refuses a `classRef` type with `maxCount 1` and `minCount 1`, but `minCount` is checked nowhere else on create or delete
+
+- `.NET:` `DataElementAccessChecker.cs:251-261` ("Not sure why this restriction is required"); DELETE does not check
+  `minCount` otherwise, and create checks `maxCount` but not `minCount`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` proposed to mirror, with no `minCount` check on DELETE. Not built.
+- `Assessment:` a quirk. `DefaultTaskValidator` checks `minCount` at `process/next`.
+
+### A50. DELETE declares `DataPostResponse` and returns `DataDeleteResponse`
+
+- `.NET:` `DataController.cs:751,759` (declared) and `:830` (returned).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a (OpenAPI only).
+- `Assessment:` a bug in the generated OpenAPI document only.
+
+### A51. Test apps set `allowUserCreate`, `allowUserDelete` and `allowInSubform`, which nothing reads
+
+- `.NET:` `src/test/apps/navigation-test-subform/App/config/applicationmetadata.json` and `src/test/apps/subform-test/...`
+  set them under `appLogic`. A `git grep` over the backend, the Storage interface and the frontend found them only in
+  test data and test names. The real switches are `disallowUserCreate` and `disallowUserDelete`.
+- `Shared test:` n/a.
+- `Frontend:` not read.
+- `Go port:` mirrors: ignored.
+- `Assessment:` a quirk of the test apps, with a risk: an app author who copies them believes that creation is
+  restricted.
+
+### A52. An SSB outage empties a code list until midnight
+
+Paths of A52 to A64 are relative to `src/App/` (`codelists/src/Altinn.Codelists/...` and `backend/src/...`); a bare
+file name is in the same directory as the last full path.
+
+- `.NET:` `ClassificationsHttpClient.GetClassificationCodes` returns an empty `ClassificationCodes` for every
+  non-success answer other than a 404 it can fall back from
+  (`codelists/src/Altinn.Codelists/SSB/Clients/ClassificationsHttpClient.cs:71-90`), and
+  `ClassificationsHttpClientCached` caches whatever is not null, so a 5xx of a few seconds gives an empty dropdown until
+  midnight (`ClassificationsHttpClientCached.cs:53-75`; the `data is null` branch never runs).
+- `Shared test:` n/a (not an expression).
+- `Frontend:` -
+- `Go port:` differs. It returns an error, caches nothing, and serves the last good list when it has one
+  (`docs/m5-ssb-codelists-result.md`).
+- `Assessment:` a bug.
+
+### A53. The language fallback to `nb` never fires for KLASS's real answers
+
+- `.NET:` the fallback is only on 404 (`ClassificationsHttpClient.cs:78`), but KLASS answers 200 for `nn` and `en`
+  (falling back itself) and 400 for a language it does not know (`se`: "No enum constant ... Language.SE"), so an app
+  with a fourth language gets empty SSB lists.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It falls back on 404 and 400.
+- `Assessment:` a bug.
+
+### A54. KLASS query values are not URL-escaped
+
+- `.NET:` `ClassificationsHttpClient.cs:46-59`: a `variant` or `selectCodes` with `&`, `#` or `+` changes the request.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It escapes them (`url.Values`).
+- `Assessment:` a bug.
+
+### A55. The `date` downstream parameter is in US format
+
+- `.NET:` the provider echoes the date with `dateOnly.ToString(CultureInfo.InvariantCulture)`, which is `MM/dd/yyyy`
+  (`ClassificationCodelistProvider.cs:112`), while it sends `yyyy-MM-dd` to KLASS (`ClassificationsHttpClient.cs:50`)
+  and parses the query parameter leniently with `DateOnly.Parse` (`ClassificationCodelistProvider.cs:83`). A component
+  that stores the downstream parameters stores `date=12%2F26%2F2026`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors the format, for compatibility of stored data.
+- `Assessment:` a quirk.
+
+### A56. A bad `date` query parameter of an SSB list is a 500
+
+- `.NET:` `DateOnly.Parse` throws `FormatException` (`ClassificationCodelistProvider.cs:83`), which `OptionsController`
+  does not catch (it catches only `HttpRequestException`, `OptionsController.cs:76`).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors: 500, since a provider has no way to say 400.
+- `Assessment:` a bug; it should be a 400.
+
+### A57. `orderBy=selectCodes` sorts by substring position
+
+- `.NET:` `ClassificationCodelistProvider.cs:207-213`: `selectCodes.IndexOf(value)`. Codes not literally in the text
+  (from a wildcard `03*` or a range `03-05`) get -1 and come first, and a short code can match inside a longer one.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors.
+- `Assessment:` a bug for wildcards and ranges.
+
+### A58. SSB code lists sort with the server's culture
+
+- `.NET:` `orderBy` and `orderByDesc` sort strings through `Comparer<object>.Default`
+  (`ClassificationCodelistProvider.cs:199-230`), culture-sensitive with the process's current culture, so Æ, Ø and Å
+  sort differently under invariant, nb-NO or ICU-less globalization.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It sorts by bytes (ordinal). Which order .NET gives in practice was not checked.
+- `Assessment:` a quirk.
+
+### A59. The SSB cache is unbounded and its keys come from the query
+
+- `.NET:` the cache key contains `language`, `date`, `level`, `variant` and `selectCodes` from the query
+  (`ClassificationsHttpClientCached.cs:51,81-91`) in an `IMemoryCache` without a size limit, so a client can grow it at
+  will (each new key also costs an SSB call).
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It bounds the cache at 1000 entries.
+- `Assessment:` a bug (memory, and load on SSB).
+
+### A60. Every query parameter is echoed into the downstream parameters
+
+- `.NET:` `Parameters` start as a copy of all query parameters (`ClassificationCodelistProvider.cs:105`); the loop that
+  adds "any other parameters" afterwards (`:117-125`) therefore never adds anything.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` same result; it copies once.
+- `Assessment:` a quirk, harmless.
+
+### A61. The options endpoint prefers a registered provider over a file, the form bootstrap prefers the file
+
+- `.NET:` `AppOptionsFactory.cs:28-42` (endpoint) against `FormBootstrapService.cs:404-420` (bootstrap). An app with
+  both for one id shows the file's list on load and the provider's after any refetch.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors both.
+- `Assessment:` a bug.
+
+### A62. `kommuner` options carry the long historical notes as help text
+
+- `.NET:` `MapNotesToHelpText` defaults to true (`ClassificationOptions.cs:45`), so the options carry notes such as "I
+  1980 ble del av 0231 Skedsmo overført til 0301 Oslo ..." as help text.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` mirrors.
+- `Assessment:` a quirk; a surprising default.
+
+### A63. The doc comment of `AddSSBClassificationCodelistProvider` names an enum value that does not exist
+
+- `.NET:` the comment says "otherwise Custom will be used as enum value"
+  (`codelists/src/Altinn.Codelists/SSB/Extensions/ServiceCollectionExtensions.cs:82,111,137`), but `Classification` has
+  no `Custom`.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` n/a.
+- `Assessment:` a wrong comment only.
+
+### A64. A duplicate options provider id is silently ignored
+
+- `.NET:` `AppOptionsFactory` returns the first provider whose id matches, ignoring case (`AppOptionsFactory.cs:31-38`);
+  calling `AddAltinnCodelists()` and registering an own `kommuner` provider after it silently keeps SSB's.
+- `Shared test:` n/a.
+- `Frontend:` -
+- `Go port:` differs. It refuses a duplicate at startup.
+- `Assessment:` a quirk that hides a mistake.
 
 ## Maskinporten and service owner token
 

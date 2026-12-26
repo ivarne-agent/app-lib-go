@@ -275,7 +275,7 @@ serves every folder (`GO/internal/appfiles/documents.go:80-111`).
   validation takes every element, Go's takes the bound ones); `DefaultTaskValidator` counts (`GO/internal/validate/datacount.go:89-127`).
   A subform data type without `taskIds` gets Required and nothing else, as in .NET except for the schema.
 - **Data types.** Only `taskIds` binds (`GO/internal/appfiles/model.go:13-17`). `allowUserCreate`, `allowUserDelete`
-  and `allowInSubform`, which the test apps write, are not read by Go, .NET or the frontend (SF9).
+  and `allowInSubform`, which the test apps write, are not read by Go, .NET or the frontend (A51).
 - **Task end** (`GO/internal/api/callback_commands.go:51-88`): row ids and shadow fields per bound element, hidden data
   through the task model, as .NET.
 - **Callback state** carries every form data element of the instance (`GO/internal/api/process.go:606-615`), so ten
@@ -352,7 +352,7 @@ not have stops the start, as `calculation.json` does) and apply it to a document
   for auto-created data (removes the `prefill at task start is not supported` failure), and on POST.
 - Register and Profile are read with the user's token in a request. In a callback there is no user: ER and DSF need the
   service owner token, and `UserProfile` needs the acting user's id from the callback state. Open question O4.
-- Unlike .NET, the `allowOverwrite` setting is per file, not kept on a shared service (SF6).
+- Unlike .NET, the `allowOverwrite` setting is per file, not kept on a shared service (A48).
 
 ### 4.4 Layout model and startup checks
 
@@ -364,7 +364,7 @@ models (`GO/internal/api/formlogic.go`), each an error that names the file:
 3. The folder is not a task's folder (as `SubformPdfServiceTask.cs:105-110` checks for its own config).
 4. The data type's `taskIds` include the task of every task folder that shows it. This is the deliberate difference:
    .NET lets a subform type without `taskIds` be created in any task, and then validates and cleans it only in part
-   (SF1). With the check, Required, expression, schema, count validation, calculations and task-end cleanup all apply to
+   (A43). With the check, Required, expression, schema, count validation, calculations and task-end cleanup all apply to
    every entry.
 5. A warning, not an error, when the data type has `maxCount 1` (a subform of at most one entry works, but is usually a
    mistake).
@@ -407,13 +407,13 @@ file name evaluated in the entry's context, metadata on the created element, and
 | JSON or XML body | JSON only, 415 for anything else | Scope: no XML |
 | `IInstantiationProcessor.DataCreation` for every creation | `OnFormDataCreated(dataType)`; `OnInstantiate` stays for instantiation | One hook shape per purpose; settles Q6 |
 | Staged create, all hooks before the write | Creation hooks before the write, task hooks after it with the real id, compensating delete | Hooks can use the id |
-| A subform type without `taskIds` is allowed and half validated | Refused at startup | SF1 |
-| Prefill's `allowOverwrite` kept on the service | Per file | SF6 |
+| A subform type without `taskIds` is allowed and half validated | Refused at startup | A43 |
+| Prefill's `allowOverwrite` kept on the service | Per file | A48 |
 | `subformPdf` | Later, optional | O3 |
 
 Mirrored on purpose: validation on POST and DELETE only with `ignoredValidators` (A27); no `minCount` check on DELETE;
-`disallowUserCreate`/`disallowUserDelete` as 400; the full instance in the POST and DELETE answers (SF2, until the owner
-decides); bootstrap drops issues of other entries (SF4).
+`disallowUserCreate`/`disallowUserDelete` as 400; the full instance in the POST and DELETE answers (A44, until the owner
+decides); bootstrap drops issues of other entries (A46).
 
 ## 5. Work breakdown
 
@@ -451,7 +451,7 @@ could be used, and only after S5.
 | O3 | Build the `subformPdf` service task (S5), or only the task PDF that shows all entries? | Task PDF only; S5 later |
 | O4 | Prefill in a workflow callback (auto-create at a later task): `UserProfile` of which user, read with which token? | ER and DSF with the service owner token; `UserProfile` of the user who sent `process/next`, from the callback state |
 | O5 | Task hooks after the Storage create with a compensating delete (4.1), or all staged before the write as .NET? | After, with the real id |
-| O6 | Filter the `instance` of the POST and DELETE answers by read access, as PATCH does in .NET (SF2)? | Mirror .NET (no filter); Go has no `actionRequiredToRead` filter anywhere yet |
+| O6 | Filter the `instance` of the POST and DELETE answers by read access, as PATCH does in .NET (A44)? | Mirror .NET (no filter); Go has no `actionRequiredToRead` filter anywhere yet |
 | O7 | S6 (`subform-test`) in this round? | After S4, if wanted |
 
 ## 7. Not verified
@@ -476,6 +476,8 @@ Everything here is from reading source. Nothing was built or run, and no .NET ap
 
 ## For docs/to-discuss.md
 
+Merged on 2026-12-26 into `docs/to-discuss.md`, section "M5 (2026-12-26)", "Subforms".
+
 Under "M4 (2026-12-13)" → "Attachments", after the decided subforms line:
 
 - **Subforms design** ([`design/subforms.md`](../design/subforms.md)): the layout model, validation and bootstrap already
@@ -486,19 +488,22 @@ Under "M4 (2026-12-13)" → "Attachments", after the decided subforms line:
 
 ## For docs/dotnet-oddities.md
 
-Proposed ids SF1 to SF10 in the "API/other" table (renumber to the next free A ids on merge). A21, A24, A27, A32 and A38
+Merged on 2026-12-26 into `docs/dotnet-oddities.md` as A43 to A51 (the former SF1 to SF9) and L3 (the former SF10); the rows
+below carry the permanent ids.
+
+Proposed ids SF1 to SF10 in the "API/other" table. A21, A24, A27, A32 and A38
 already cover the dead `dataType` check of DELETE, the contributor entry without `:`, opt-in validation, DELETE without
 a task and the bootstrap's 500.
 
 | ID | Area | What | Shared test | Go mirrors |
 | --- | --- | --- | --- | --- |
-| SF1 | API/other | A subform data type without `taskIds` can be created and edited in any task (`NET/Core/Extensions/DataTypeExtensions.cs:22-23`), but calculations skip it (`NET/Core/Features/DataProcessing/DataModelFieldCalculator.cs:99-106`) while the bootstrap still sends its `calculationConfig` (`FormBootstrapService.cs:283`), expression validation skips it (`ExpressionValidator.cs:89`), and DataAnnotations (`FormDataValidatorWrapper.cs:52`), Required and hidden-data removal (`SubFormComponent.cs:66-79`, `TaskFormDataCleaner.cs:79-85`) reach it | n/a | no (startup error, proposed) |
-| SF2 | API/other | POST and DELETE of data answer with the whole instance (`DataController.cs:398-404,829-835`), PATCH with only the elements the caller may read (`:719`) | n/a | yes |
-| SF3 | API/other | `bootstrap-form/{uiFolder}` checks neither `actionRequiredToRead` (GET data does, `DataController.cs:473`) nor that the folder belongs to the current task (`FormBootstrapController.cs:81-108`) | n/a | yes (Storage decides reads) |
-| SF4 | API/other | The bootstrap validates the whole task but attaches only the issues of the elements it loaded; issues of other subform entries are dropped (`FormBootstrapService.cs:471-538`) | n/a | yes |
-| SF5 | API/other | Prefill and `DataCreation` run over a body the client sent (`DataController.cs:289-296`); with `allowOverwrite` the prefill replaces what the client posted | n/a | yes (proposed) |
-| SF6 | API/other | `PrefillSI` keeps `allowOverwrite` in an instance field (`PrefillSI.cs:28,86-90`), so a reused service can carry it from one data type's file to another's | n/a | no (per file) |
-| SF7 | API/other | DELETE refuses a `classRef` type with `maxCount 1` and `minCount 1` "Not sure why this restriction is required" (`DataElementAccessChecker.cs:251-261`), but checks `minCount` nowhere else; create checks `maxCount` but not `minCount` | n/a | yes |
-| SF8 | API/other | DELETE declares `DataPostResponse` (`DataController.cs:751,759`) and returns `DataDeleteResponse` (`:830`) | n/a | n/a (OpenAPI only) |
-| SF9 | API/other | Test apps (`APPS/navigation-test-subform/App/config/applicationmetadata.json`, `APPS/subform-test/...`) set `appLogic.allowUserCreate`, `allowUserDelete` and `allowInSubform`, which no backend, Storage interface or frontend code reads; the real switches are `disallowUserCreate`/`disallowUserDelete` | n/a | yes (ignored) |
-| SF10 | Layout | When the task folder's own default data element is missing, `GenerateComponentContexts` returns nothing (`NET/Core/Models/Layout/LayoutModel.cs:44-47`), so subform entries get no Required validation and no hidden-data removal | none | yes (`GO/internal/layout/state.go:54-58`) |
+| A43 | API/other | A subform data type without `taskIds` can be created and edited in any task (`NET/Core/Extensions/DataTypeExtensions.cs:22-23`), but calculations skip it (`NET/Core/Features/DataProcessing/DataModelFieldCalculator.cs:99-106`) while the bootstrap still sends its `calculationConfig` (`FormBootstrapService.cs:283`), expression validation skips it (`ExpressionValidator.cs:89`), and DataAnnotations (`FormDataValidatorWrapper.cs:52`), Required and hidden-data removal (`SubFormComponent.cs:66-79`, `TaskFormDataCleaner.cs:79-85`) reach it | n/a | no (startup error, proposed) |
+| A44 | API/other | POST and DELETE of data answer with the whole instance (`DataController.cs:398-404,829-835`), PATCH with only the elements the caller may read (`:719`) | n/a | yes |
+| A45 | API/other | `bootstrap-form/{uiFolder}` checks neither `actionRequiredToRead` (GET data does, `DataController.cs:473`) nor that the folder belongs to the current task (`FormBootstrapController.cs:81-108`) | n/a | yes (Storage decides reads) |
+| A46 | API/other | The bootstrap validates the whole task but attaches only the issues of the elements it loaded; issues of other subform entries are dropped (`FormBootstrapService.cs:471-538`) | n/a | yes |
+| A47 | API/other | Prefill and `DataCreation` run over a body the client sent (`DataController.cs:289-296`); with `allowOverwrite` the prefill replaces what the client posted | n/a | yes (proposed) |
+| A48 | API/other | `PrefillSI` keeps `allowOverwrite` in an instance field (`PrefillSI.cs:28,86-90`), so a reused service can carry it from one data type's file to another's | n/a | no (per file) |
+| A49 | API/other | DELETE refuses a `classRef` type with `maxCount 1` and `minCount 1` "Not sure why this restriction is required" (`DataElementAccessChecker.cs:251-261`), but checks `minCount` nowhere else; create checks `maxCount` but not `minCount` | n/a | yes |
+| A50 | API/other | DELETE declares `DataPostResponse` (`DataController.cs:751,759`) and returns `DataDeleteResponse` (`:830`) | n/a | n/a (OpenAPI only) |
+| A51 | API/other | Test apps (`APPS/navigation-test-subform/App/config/applicationmetadata.json`, `APPS/subform-test/...`) set `appLogic.allowUserCreate`, `allowUserDelete` and `allowInSubform`, which no backend, Storage interface or frontend code reads; the real switches are `disallowUserCreate`/`disallowUserDelete` | n/a | yes (ignored) |
+| L3 | Layout | When the task folder's own default data element is missing, `GenerateComponentContexts` returns nothing (`NET/Core/Models/Layout/LayoutModel.cs:44-47`), so subform entries get no Required validation and no hidden-data removal | none | yes (`GO/internal/layout/state.go:54-58`) |

@@ -171,6 +171,10 @@ Visible change for this app: `kommuner` options now carry SSB's notes as help te
 
 ## For docs/dotnet-oddities.md
 
+Merged on 2026-12-26 into `docs/dotnet-oddities.md` as A52 to A64, in the order of the list below (outage A52, language
+fallback A53, escaping A54, US date A55, bad date A56, `selectCodes` order A57, culture A58, cache A59, echoed
+parameters A60, precedence A61, help text A62, doc comment A63, duplicate ids A64).
+
 - **SSB outage empties the list until midnight.** `ClassificationsHttpClient.GetClassificationCodes` returns an empty
   `ClassificationCodes` for every non-success answer other than a 404 it can fall back from
   (`codelists/src/Altinn.Codelists/SSB/Clients/ClassificationsHttpClient.cs:71-90`), and
@@ -220,6 +224,8 @@ None of these is enforced by a shared test in `/testdata` (they are not expressi
 
 ## For docs/to-discuss.md
 
+Merged on 2026-12-26 into `docs/to-discuss.md`, section "M5 (2026-12-26)", "SSB code lists".
+
 - **Provider errors are always 500.** .NET maps the status of an `HttpRequestException` (e.g. 404 from the library
   API) to the problem status. Go has no way for a provider to answer 400 (bad `date`) or 502 (upstream down). Add an
   error type with a status to the public API, or keep 500?
@@ -233,6 +239,8 @@ None of these is enforced by a shared test in `/testdata` (they are not expressi
   SSB (help texts on `kommuner` are new; the specs pick Oslo by `/Oslo/`).
 
 ## For README.md
+
+Merged on 2026-12-26 into `README.md` (the package list and the section "M5").
 
 - Public packages: `app` gains `App.OptionsProvider` (code lists from code, the counterpart of
   `IAppOptionsProvider`); new package `codelists/ssb` (SSB KLASS classifications, the SSB part of

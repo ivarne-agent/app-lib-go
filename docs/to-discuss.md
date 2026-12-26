@@ -27,10 +27,10 @@ Things found or decided while the owner was away, collected in one place. Each l
 
 ## Strange things
 
-- [`dotnet-oddities.md`](dotnet-oddities.md): 149 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
+- [`dotnet-oddities.md`](dotnet-oddities.md): 172 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
   what the frontend does and what the Go port does. The frontend/backend differences in expressions and validation are reported as
   [altinn-studio#22545](https://github.com/Altinn/altinn-studio/issues/22545). Not reported anywhere yet: calculations (C1 to C10), the
-  process and workflow engine (P1 to P56), data annotations (S1 to S8), API and authorization (A1 to A42), Maskinporten (M1 to M7) and the
+  process and workflow engine (P1 to P56), data annotations (S1 to S8), layout (L1 to L3), API and authorization (A1 to A64, A43 to A64 from M5), Maskinporten (M1 to M7) and the
   frontend (F1). M1 looks like a real security bug (the whole Maskinporten response body, possibly with the token, goes into an exception
   message) and should be reported first.
 - A code rotation can fail callbacks for good: a replica that has not read the new codes file answers 401, and the engine treats 401 as
@@ -198,3 +198,57 @@ Questions:
 - Keep the full stack as the default for demos and the minimal stack for quick runs? Both pass every script now; the full stack costs
   about 1 GB more (measured: containers 1.1 GB minimal, 2.1 GB full, idle).
 - Should Go answer a Register outage at instantiation as .NET does (403, A40) or keep 502?
+
+## M5 (2026-12-26)
+
+From `docs/m5-ssb-codelists-result.md`, `design/subforms.md` and `docs/m5-file-validator-result.md`. The oddities they found are in
+[`dotnet-oddities.md`](dotnet-oddities.md): L3 and A43 to A51 (subforms), A52 to A64 (SSB code lists). The file validator found none.
+Of the file validator only the browser check of the refusal message under the upload component remains (see "Attachments" above).
+
+### SSB code lists
+
+Defaults taken (from "Differences from .NET" in the result document):
+
+| What | Default built | Where |
+| --- | --- | --- |
+| SSB answers 5xx, times out or cannot be reached | An error (500), not cached; the last good list for the same query (no `date`) is served instead when there is one, and kept for a minute before SSB is asked again. .NET gives an empty list cached until midnight (A52). The HTTP client times out after 10 s, .NET after 100 s | `docs/m5-ssb-codelists-result.md`, `codelists/ssb` |
+| Language fallback to `nb` | On 404 and 400 (A53); an empty `language` is `nb` | same |
+| Query values in the KLASS URL | Escaped (A54) | same |
+| `date` parameter | `yyyy-MM-dd` only, an invalid one is a 500, empty is today; the downstream parameter keeps .NET's `MM/dd/yyyy` (A55, A56) | same |
+| Sorting | By bytes, not by the process's culture (A58); the downstream parameters sorted by key | same |
+| Cache | At most 1000 entries (A59) | same |
+| Duplicate options provider id | Startup error (A64) | same |
+| Instance options providers (`secure: true` components) | Not built | same |
+
+Questions:
+
+- **Provider errors are always 500.** .NET maps the status of an `HttpRequestException` (e.g. 404 from the library API) to the problem
+  status. Go has no way for a provider to answer 400 (bad `date`) or 502 (upstream down). Add an error type with a status to the public
+  API, or keep 500?
+- **Serving the last list when SSB is down** is a deliberate deviation. Is a day-old list acceptable for `kommuner` on 1 January, when
+  municipalities change?
+- **Kartverket (`fylker-kv`, `kommuner-kv`) and Posten (`poststed`)** are part of `AddAltinnCodelists()` and not built. Build them the
+  same way when an app needs them?
+- **Instance options providers** (`IInstanceAppOptionsProvider` and the `instances/.../options/{id}` route the frontend uses for
+  `secure: true` components) are not built. Next step for options?
+- **Re-run the Cypress specs of `expression-validation-test`** on localtest now that `kjønn` and `kommuner` come from SSB (help texts on
+  `kommuner` are new; the specs pick Oslo by `/Oslo/`). No localtest or browser run was made, since another agent owned the stack.
+
+### Subforms
+
+From [`design/subforms.md`](../design/subforms.md), section 6, written from reading source only. The layout model, validation and
+bootstrap already handle several elements of a type; the gaps are `POST` of form data, prefill (not built at all) and a creation hook.
+Seven work packages, S1 to S7, about 2 weeks of agent time without S5 and S6. Questions and the default taken in the design if they are not
+answered:
+
+| # | Question | Default |
+| --- | --- | --- |
+| O1 | `OnFormDataCreated(dataType)` beside `OnInstantiate`, or make `OnInstantiate` run at every creation (as .NET's `DataCreation`)? | The new hook. Settles Q6 |
+| O2 | Refuse at startup a Subform whose data type is not bound to the task? .NET allows it (A43) | Refuse |
+| O3 | Build the `subformPdf` service task (S5), or only the task PDF that shows all entries? | Task PDF only; S5 later |
+| O4 | Prefill in a workflow callback (auto-create at a later task): `UserProfile` of which user, read with which token? | ER and DSF with the service owner token; `UserProfile` of the user who sent `process/next`, from the callback state |
+| O5 | Task hooks after the Storage create with a compensating delete, or all staged before the write as .NET? | After, with the real id |
+| O6 | Filter the `instance` of the POST and DELETE answers by read access, as PATCH does in .NET (A44)? | Mirror .NET (no filter); Go has no `actionRequiredToRead` filter anywhere yet |
+| O7 | S6 (`subform-test` converted) in this round? | After S4, if wanted |
+
+Not decided and not built: nothing of the design is built (it follows the owner's decision of 2026-12-26 under "Attachments" above).

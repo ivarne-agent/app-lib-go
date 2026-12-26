@@ -3,7 +3,7 @@
 What does it take to write a Go runtime for Altinn apps, a Go counterpart to `Altinn.App.Core` and `Altinn.App.Api`?
 
 Research written by the Altinn Studio agent (`ivarne-agent`) on 2026-12-08, from reading `Altinn/altinn-studio` at
-commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the runtime ([M0](#m0-skeleton), [M1](#m1-instances-and-form-data), [M2](#m2-expressions-and-validation), [M3](#m3-the-process), [M4](#m4-a-typical-form-app-on-localtest)) came after. Apart from the measurements in
+commit `c2519eb667` (app library `9.0.0-preview.*`). The reports were written before any Go code existed; the runtime ([M0](#m0-skeleton), [M1](#m1-instances-and-form-data), [M2](#m2-expressions-and-validation), [M3](#m3-the-process), [M4](#m4-a-typical-form-app-on-localtest), [M5](#m5-file-validator-ssb-code-lists-and-subforms)) came after. Apart from the measurements in
 report 05, nothing was built or run, and each report ends with a "Not verified" section.
 
 ## Scope
@@ -114,8 +114,10 @@ Answers from the decision maker, 2026-12-08.
 
 What follows from the answers:
 
-- The public packages (`app`, `formdata`, `validation`, `instance`) are designed as if they were public: small,
-  documented, with examples. They may still change while this is research.
+- The public packages (`app`, `formdata`, `validation`, `instance`, and since M5 `codelists/ssb`) are designed as if
+  they were public: small, documented, with examples. They may still change while this is research. `app` gained
+  `App.OptionsProvider` (code lists from code, the counterpart of `IAppOptionsProvider`); `codelists/ssb` is the SSB
+  KLASS part of `Altinn.Codelists`/`AddAltinnCodelists()` (Kartverket and Posten are not built).
 - Keeping two implementations in sync by agents needs something to sync against. The shared expression tests, the
   recorded .NET traffic in [`docs/m1-reference/`](docs/m1-reference/) and the smoke scripts are the start of that
   conformance suite; each milestone should add to it.
@@ -269,6 +271,31 @@ of .NET was run in M4); analysers and validators, `minCount` at `process/next`, 
 `actionRequiredToWrite` on a real stack; the step-up and the "no access" page in the browser; the M4 code was not
 reviewed. Open decisions: [`docs/to-discuss.md`](docs/to-discuss.md), section "M4".
 
+## M5: file validator, SSB code lists and subforms
+
+Done 2026-12-26. Three separate pieces, only the first two built. Results: [`docs/m5-file-validator-result.md`](docs/m5-file-validator-result.md),
+[`docs/m5-ssb-codelists-result.md`](docs/m5-ssb-codelists-result.md) and the design [`design/subforms.md`](design/subforms.md).
+
+| What | Result |
+| --- | --- |
+| A file validator in `go-form-app` | `kun-a4` refuses a file sent as `image/png` that is not a PNG of 595 x 842 pixels, with a 400 and one issue (PDFs are not checked); `vedlegg` has `minCount` 0. `scripts/smoke-m5-file-validator.sh`: 10 checks on the minimal stack. Regression runs of `smoke-m1.sh` to `smoke-m3.sh` and `smoke-m4-attachments.sh` pass |
+| SSB code lists and options providers | `app.OptionsProvider` (the counterpart of `IAppOptionsProvider`) and a `codelists/ssb` client for KLASS classifications, so `examples/expression-validation-test` gets `kjønn` and `kommuner` from SSB at runtime instead of frozen files. `go build`, `go vet` and `go test ./...` pass; the tests use fakes for SSB |
+| Subforms | Designed, **not built**. Most of it already works through the layout model of M2; what is missing is `POST data/type/{type}` of form data, prefill (built nowhere) and a hook for a new element. Seven work packages (S1 to S7), about 2 weeks of agent time without the `subformPdf` task and the second test app |
+
+Not verified:
+
+- The file validator's refusal message in the browser (no frontend bundle on that machine), and `smoke-m0.sh` (it needs the
+  bundle; the failure is environmental).
+- SSB: **no localtest or browser run**. The Cypress specs of the converted app were not re-run against the SSB-backed
+  lists, the form bootstrap with provider options was only tested with fakes, and the runtime calling `data.ssb.no` from
+  inside the app was not run (only the client was, from a test process). An SSB outage was only simulated.
+- Subforms: the design is from reading source only. Nothing was built or run, no .NET app with subforms was recorded, and
+  most of its .NET and frontend line references were read once.
+
+23 more oddities of the .NET implementation (172 in all): L3 and A43 to A64 in [`docs/dotnet-oddities.md`](docs/dotnet-oddities.md),
+9 from the subforms design and 13 from the SSB client. Decisions and questions: [`docs/to-discuss.md`](docs/to-discuss.md),
+section "M5".
+
 ## What remains after M4
 
 The M4 row of the effort table said "a typical form app in a test environment: attachments, studioctl, template,
@@ -284,8 +311,9 @@ what blocks most:
    against a .NET app for comparison.
 4. **`studioctl run` for an app without `App/*.csproj`**, and **an app template** in Studio. Neither is started.
 5. **Features the frontend and .NET apps have and Go lacks** (checked against the routes in `internal/api`): secure
-   `options` and `datalists` routes and options providers (only static `options/<id>.json` is served, and the example
-   apps ship frozen SSB lists), subforms (`POST data/{type}` of form data answers 501), stateless and anonymous data
+   `options` and `datalists` routes and instance options providers (static `options/<id>.json` and, since M5, app
+   options providers such as SSB are served; Kartverket and Posten lists are not built), subforms (designed in M5, not
+   built: `POST data/{type}` of form data answers 501), stateless and anonymous data
    (`v1/data`, `POST instances/create` answers 501), `GET instances/{partyId}/{instanceGuid}` (404), prefill, process
    hooks and user actions, SSE instead of polling the engine, and an app-facing Maskinporten client.
 6. **Open question 1 still stands**: a second client of the engine and Storage contracts while v9 is in preview.
