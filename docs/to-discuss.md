@@ -30,7 +30,7 @@ Things found or decided while the owner was away, collected in one place. Each l
 - [`dotnet-oddities.md`](dotnet-oddities.md): 172 and counting, by area, each with the .NET file and line, whether a shared test enforces it,
   what the frontend does and what the Go port does. The frontend/backend differences in expressions and validation are reported as
   [altinn-studio#22545](https://github.com/Altinn/altinn-studio/issues/22545). Not reported anywhere yet: calculations (C1 to C10), the
-  process and workflow engine (P1 to P56), data annotations (S1 to S8), layout (L1 to L3), API and authorization (A1 to A64, A43 to A64 from M5), Maskinporten (M1 to M7) and the
+  process and workflow engine (P1 to P56), data annotations (S1 to S8), layout (L3), API and authorization (A1 to A64), Maskinporten (M1 to M7) and the
   frontend (F1). M1 looks like a real security bug (the whole Maskinporten response body, possibly with the token, goes into an exception
   message) and should be reported first.
 - A code rotation can fail callbacks for good: a replica that has not read the new codes file answers 401, and the engine treats 401 as
@@ -251,4 +251,4 @@ answered:
 | O6 | Filter the `instance` of the POST and DELETE answers by read access, as PATCH does in .NET (A44)? | Mirror .NET (no filter); Go has no `actionRequiredToRead` filter anywhere yet |
 | O7 | S6 (`subform-test` converted) in this round? | After S4, if wanted |
 
-Not decided and not built: nothing of the design is built (it follows the owner's decision of 2026-12-26 under "Attachments" above).
+Nothing of the design is built. It carries out the owner's decision of 2026-12-26 under "Attachments" above.
