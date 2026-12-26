@@ -51,6 +51,8 @@ type Deps struct {
 	Hooks DataHooks
 	// Orgs supplies orgName and orgLogoUrl of the global data. Nil leaves both out.
 	Orgs OrgDirectory
+	// Options are the app's options providers. Nil means the app registered none: only options/<id>.json is served.
+	Options OptionsProviders
 
 	// Process is the checked process definition. Nil builds it from Files.
 	Process *process.Model
@@ -95,6 +97,7 @@ type Server struct {
 	parties  accessmanagement.Client
 	hooks    DataHooks
 	orgs     OrgDirectory
+	options  OptionsProviders
 	mux      *http.ServeMux
 
 	logic *formLogic
@@ -123,7 +126,7 @@ func New(d Deps) (http.Handler, error) {
 		return nil, fmt.Errorf("parsing index template: %w", err)
 	}
 	s := &Server{cfg: d.Config, files: d.Files, log: d.Log, frontend: d.Frontend, refresher: d.Refresher, csrf: c, index: idx,
-		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks, orgs: d.Orgs,
+		storage: d.Storage, register: d.Register, profile: d.Profile, parties: d.Parties, hooks: d.Hooks, orgs: d.Orgs, options: d.Options,
 		process: d.Process, engine: d.Engine, codes: d.Codes, orgToken: d.OrgToken, pdf: d.PDF, authz: d.Authorizer,
 		now: d.Now, waitTimeout: d.WaitTimeout, stepOverride: d.StepOverride}
 	if s.logic, err = newFormLogic(d.Files, d.Log); err != nil {
@@ -144,6 +147,9 @@ func New(d Deps) (http.Handler, error) {
 	}
 	if s.hooks == nil {
 		s.hooks = noHooks{}
+	}
+	if s.options == nil {
+		s.options = noOptionsProviders{}
 	}
 	if s.refresher == nil {
 		s.refresher = newHTTPRefresher(d.Config.Platform.Authentication)

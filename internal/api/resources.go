@@ -153,24 +153,6 @@ func (s *Server) handleFooter(w http.ResponseWriter, r *http.Request) {
 	writeBytes(w, http.StatusOK, contentTypeText, b)
 }
 
-// GET api/options/{optionsIdOrLibraryRef}: options from options/<id>.json only.
-func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("optionsIdOrLibraryRef")
-	if strings.HasPrefix(id, "lib**") {
-		// The Altinn 3 library code lists need an outbound call to the library API.
-		s.notImplemented(w, "library code lists ("+id+")", "M3")
-		return
-	}
-	opts, ok := s.files.Options(id)
-	if !ok {
-		writeNotFound(w)
-		return
-	}
-	// A static file provider has no downstream parameters, so the header is present and empty.
-	w.Header().Set("Altinn-DownstreamParameters", "")
-	writeJSON(w, http.StatusOK, opts)
-}
-
 // fail logs and answers 500 with a problem body that does not leak the cause.
 func (s *Server) fail(w http.ResponseWriter, r *http.Request, what string, err error) {
 	s.log.ErrorContext(r.Context(), what, "error", err)

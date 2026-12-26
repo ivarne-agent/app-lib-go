@@ -152,6 +152,28 @@ a.FileValidator("kun-a4", func(ctx context.Context, c *app.FileCheck) ([]validat
   appLogic when it is given no paths. Such a request is incremental: data type validators of form data that did not
   change do not run.
 
+## Options providers
+
+Added in M5 (`app/optionsprovider.go`, `docs/m5-ssb-codelists-result.md`). A code list can come from code,
+registered by options id like `IAppOptionsProvider`:
+
+```go
+a.OptionsProvider("frukt", func(ctx context.Context, r *app.OptionsRequest) (*app.OptionList, error) {
+	// r.Language, r.Query (every query parameter, language included)
+	return &app.OptionList{Options: []app.OptionItem{{Value: "eple", Label: "Eple"}}}, nil
+})
+```
+
+- Ids match ignoring case, as `AppOptionsFactory` does; an id may be registered once (a second registration stops
+  the start, .NET takes the first one registered).
+- At `api/options/{id}` a provider wins over `options/<id>.json`. The form bootstrap does the reverse, as .NET: the
+  file when there is one, otherwise the provider for ids whose components have no `mapping` and no
+  `queryParameters`, in the user's language with no query parameters; a failing provider is left out there.
+- A nil `*OptionList` is 404; an error is logged and answered 500. `Parameters` become the
+  `Altinn-DownstreamParameters` header, sorted by key.
+- Instance options providers (`IInstanceAppOptionsProvider`, `instances/{party}/{guid}/options/{id}`) are not built.
+- `codelists/ssb` registers SSB KLASS classifications through it, the SSB part of `AddAltinnCodelists()`.
+
 ## Open
 
 1. Whether instantiation hooks are registered on the app (`a.OnInstantiate`) or on the first task.

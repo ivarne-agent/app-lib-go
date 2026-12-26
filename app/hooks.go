@@ -179,6 +179,8 @@ type hooks struct {
 
 	fileAnalyzers  map[string]fileAnalyzerReg
 	fileValidators map[string]fileValidatorReg
+
+	optionsProviders []optionsProviderReg // app/optionsprovider.go
 }
 
 // registry returns the hook registry of the app.
