@@ -109,6 +109,8 @@ Strange things:
 - **PATCH got stricter**: it now runs the full `GetUpdateProblem` (PDF type, `allowedContributors`), as .NET does.
 - **A file validator in `go-form-app`** (A5's `kun-a4`): not added, since `examples/form-app` was owned by the concurrent process work. Add it
   once that work is merged, with a smoke check on the real stack.
+  **Done 2026-12-26:** added with `scripts/smoke-m5-file-validator.sh` (10 checks on the minimal stack), see
+  `docs/m5-file-validator-result.md`. `minCount` is 0, not the plan's 1. The upload was not tried in the browser.
 
 ### Token (Maskinporten)
 
