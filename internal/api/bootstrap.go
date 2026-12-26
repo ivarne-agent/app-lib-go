@@ -61,7 +61,7 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	layouts := s.files.Layouts(folder)
-	types, options := analyzeLayouts(layouts, defaultType)
+	types, options, static := analyzeLayouts(layouts, defaultType)
 
 	// pdf is the bool query parameter, which ASP.NET binds ignoring case. A PDF render gets no validation and no
 	// validation or calculation config (FormBootstrapService.GetInstanceFormBootstrap and LoadInstanceDataModels).
@@ -143,16 +143,15 @@ func (s *Server) handleBootstrapForm(w http.ResponseWriter, r *http.Request) {
 		models[id] = b
 	}
 
-	staticOptions := map[string]any{}
-	for _, id := range options {
-		if opts, ok := s.files.Options(id); ok {
-			staticOptions[id] = map[string]any{"options": opts}
-		}
+	language := r.URL.Query().Get("language")
+	if language == "" {
+		language = "nb" // FormBootstrapController: [FromQuery] string language = "nb"
 	}
+	staticOptions := s.loadStaticOptions(r.Context(), options, static, language)
 	writeJSON(w, http.StatusOK, struct {
 		Layouts          json.RawMessage            `json:"layouts"`
 		DataModels       map[string]json.RawMessage `json:"dataModels"`
-		StaticOptions    map[string]any             `json:"staticOptions"`
+		StaticOptions    map[string]staticOptionSet `json:"staticOptions"`
 		ValidationIssues []validation.Issue         `json:"validationIssues,omitempty"`
 	}{Layouts: layouts, DataModels: models, StaticOptions: staticOptions, ValidationIssues: taskIssues})
 }
@@ -168,12 +167,15 @@ func instanceElement(data []instance.DataElement, id string) (instance.DataEleme
 
 // analyzeLayouts is LayoutAnalysisService: the data types the layouts refer to (the default one, binding objects with a
 // dataType, and ["dataModel", path, dataType] expressions) and the options ids (optionsId properties and
-// ["optionLabel", id, ...] expressions). Both sorted.
-func analyzeLayouts(layouts []byte, defaultType string) (types, options []string) {
+// ["optionLabel", id, ...] expressions). Both sorted. static are the options ids that GetStaticOptionsReferences
+// counts as statically configured: those of an optionLabel expression or of at least one component with neither
+// mapping nor queryParameters (missing, null or {}).
+func analyzeLayouts(layouts []byte, defaultType string) (types, options []string, static map[string]bool) {
 	set, opts := map[string]bool{defaultType: true}, map[string]bool{}
+	static = map[string]bool{}
 	var root any
 	if json.Unmarshal(layouts, &root) != nil {
-		return []string{defaultType}, nil
+		return []string{defaultType}, nil, static
 	}
 	var walk func(v any)
 	walk = func(v any) {
@@ -190,6 +192,9 @@ func analyzeLayouts(layouts []byte, defaultType string) (types, options []string
 			}
 			if id, ok := x["optionsId"].(string); ok && id != "" {
 				opts[id] = true
+				if missingNullOrEmpty(x, "mapping") && missingNullOrEmpty(x, "queryParameters") {
+					static[id] = true
+				}
 			}
 			for _, c := range x {
 				walk(c)
@@ -208,6 +213,7 @@ func analyzeLayouts(layouts []byte, defaultType string) (types, options []string
 				if a, ok := x[0].(string); ok && a == "optionLabel" {
 					if id, ok := x[1].(string); ok && id != "" {
 						opts[id] = true
+						static[id] = true
 					}
 				}
 			}
@@ -225,5 +231,15 @@ func analyzeLayouts(layouts []byte, defaultType string) (types, options []string
 	}
 	slices.Sort(types)
 	slices.Sort(options)
-	return types, options
+	return types, options, static
+}
+
+// missingNullOrEmpty is LayoutAnalysisService.IsMissingNullOrEmptyObject.
+func missingNullOrEmpty(obj map[string]any, prop string) bool {
+	v, ok := obj[prop]
+	if !ok || v == nil {
+		return true
+	}
+	m, isObj := v.(map[string]any)
+	return isObj && len(m) == 0
 }

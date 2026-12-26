@@ -53,7 +53,8 @@ const shutdownTimeout = 20 * time.Second
 
 // App is a configured app runtime.
 //
-// Register hooks ([App.OnDataWrite], [App.Validate], [App.OnInstantiate], [App.Task]) between New and Run. Run checks
+// Register hooks ([App.OnDataWrite], [App.Validate], [App.OnInstantiate], [App.Task]) and options providers
+// ([App.OptionsProvider]) between New and Run. Run checks
 // the registrations against the app files and fails with every mistake listed. The registry is sealed when Run
 // starts (or, for a handler used without Run, at the first request that runs a hook); a hook registered after that is
 // ignored and a warning is logged.
@@ -170,6 +171,7 @@ func New(opts ...Option) (*App, error) {
 		Parties:    pc.parties,
 		Orgs:       api.NewCDNOrgs(files.Org(), cfg.OrgListURL),
 		Hooks:      a.registry(),
+		Options:    a.registry(),
 		Engine:     pc.engine,
 		Codes:      pc.codes,
 		OrgToken:   pc.orgToken,
