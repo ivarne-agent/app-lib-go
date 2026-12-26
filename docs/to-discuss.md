@@ -59,9 +59,11 @@ From the M4 result documents (`docs/m4-cypress-app-result.md`, `docs/m4-failure-
 - **Frozen SSB lists.** The Go app ships a copy of SSB's `kjønn` and `kommuner` as of 2026-12-12. Keep that for test apps, or should the
   runtime get a small code-list provider (an `options` hook, or a built-in SSB client like `Altinn.Codelists`)? Apps in production use
   `AddAltinnCodelists` and expect current lists.
+  **Decided 2026-12-26:** the runtime gets a built-in SSB client, like `Altinn.Codelists`. Not built yet.
 - **Test users of the converted app.** The app has no `testData.json`, as the .NET app, so the localtest Register serves its whole seed
   beside `go-form-app`'s two users while this app is registered (only when every app posts test data is the seed left out). Should the
   Go example ship a `testData.json` with Ola Nordmann, to keep the user list small and deterministic?
+  **Decided 2026-12-26:** no, keep it as the .NET app, without `testData.json`.
 - **Keeping the frontend worktree.** `/home/agent/code/.worktrees/as-cypress` (altinn-studio at `c2519eb667`, with `node_modules` and the
   Cypress 15.20.1 binary in `~/.cache/Cypress`) was kept for re-running the six tests. Remove it with
   `git -C /home/agent/code/altinn-studio worktree remove --force /home/agent/code/.worktrees/as-cypress` when no longer needed.
@@ -85,6 +87,7 @@ Strange things:
 
 - A persistent acquire failure has no way out short of `abandon` against the engine. The frontend offers none, and tells the user to contact
   support. Should `process/resume` abandon and restart an acquire whose transition never committed? (P45 update)
+  **Decided 2026-12-26:** no. Go mirrors .NET; P45 and P50 are to be reported upstream as oddities.
 - `process/next` answers 500 the second time and 409 `resumeRequired` after a change, for the same stuck state (P50).
 - The front door answers 503 for an app that was killed, and 404 without the marker for an app that was unregistered; both are retried, so a
   restart or redeploy during a chain is harmless (F-i, F-j). The `process/next` that was waiting at that moment answered 503 to the user (its
@@ -95,7 +98,10 @@ Strange things:
 
 - **Form data through `POST data/{type}`** (subforms): 501 now. Build it with prefill and `OnInstantiate`-like hooks, or keep subforms out of
   scope?
+  **Decided 2026-12-26:** build all of it: create and delete of form data elements with prefill and a hook, and the
+  Subform component in the layout model, validation and PDF. Not built yet.
 - **Locked elements**: .NET and Storage let a user delete or retag a locked element (A22). Mirror (done) or refuse in Go?
+  **Decided 2026-12-26:** leave it as it is. Locked elements are deprecated in v9, so it does not matter much.
 - **Validation after upload/delete**: mirror .NET's "only with `ignoredValidators`" (done, A27), or always validate incrementally, which would
   refresh attachment-only validators without a follow-up PATCH?
 - **Upload atomicity**: the element is created before the task hooks run; a hook error leaves it. Stage it (needs the `mutations` endpoint,
